@@ -1,5 +1,6 @@
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/notification/monitor_sink.dart';
+import 'package:at_secondary/src/notification/notification_key_length.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 import 'package:at_telemetry/at_telemetry.dart';
 
@@ -73,6 +74,17 @@ base class NotificationTelemetry {
   void _emit(String name, AtNotification n, Map<String, Object?> attributes) {
     _telemetry.emitEvent(name,
         attributes: attributes,
-        notificationIds: <String>[if (n.id case final String id) id]);
+        notificationIds: <String>[if (n.id case final String id) id],
+        keys: <String>[if (_reportableKey(n) case final String key) key]);
+  }
+
+  static String? _reportableKey(AtNotification n) {
+    final String? key = n.notification;
+    if (key == null ||
+        n.messageType == MessageType.text ||
+        key.length > maxNotificationKeyLength) {
+      return null;
+    }
+    return key;
   }
 }

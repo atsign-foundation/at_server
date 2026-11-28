@@ -11,7 +11,10 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   to, one entry per enrollment, and push_count counts them. A connection
   authenticated by CRAM is neither listed nor counted. A legacy pkam
   connection is listed as primary. Each event carries the notification id
-  (atsign.notification.ids). The atServer sends no connection events.
+  (atsign.notification.ids) and the notification's key (atsign.keys). The
+  key is left out when it is longer than 255 characters, and for a text
+  notification, whose key holds the message itself. The atServer sends no
+  connection events.
 
   data:success also answers five kinds of drop on the receiving atServer
   (text notifications, keys that are not well formed, reserved
@@ -36,12 +39,17 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   before it is stored (unchanged), so it is not reported twice.
   DoS: every attribute is bounded: ids at 36 characters for notifications
   accepted since that bound (one stored earlier keeps its id), atSigns at 55,
-  enrollment ids are UUIDs or primary that this atServer generated, and
+  keys at 255 (a longer one is left out, since a peer's key that is not
+  cached is bounded on receipt only by the inbound buffer), enrollment ids
+  are UUIDs or primary that this atServer generated, and
   pushed_to has at most one entry per enrollment holding a live monitor
   connection, itself at most inbound_max_limit.
   Forgery: atsign.notification.from is the atSign that passed pol;
   pushed_to holds only enrollment ids this atServer assigned at pkam;
-  nothing in it comes from a peer or from a client's own claims.
+  nothing in it comes from a peer or from a client's own claims. The key,
+  like the id, is the one the sender chose, and on the receiving atServer
+  it is the key the notification was stored under.
+  Privacy: a text notification's key is its message, so it is never sent.
   Impersonation: a CRAM connection that ran enroll:request carries the
   new enrollment's id but is not that device; it is not listed.
 
@@ -50,6 +58,13 @@ Feature: An atServer with telemetry on reports what becomes of notifications
     When @bob's atServer delivers a notification all four may read
     Then notification.received has push_count 2
     And pushed_to is [{"atsign.enrollment.id": e1}, {"atsign.enrollment.id": e2}]
+    And atsign.keys is ["@alice:phone.wavi@bob"]
+
+  Scenario: A received notification whose key is too long is reported without it
+    Given @bob's atServer delivers a notification, not cached, whose key has 256 characters
+    When it is reported
+    Then notification.received has no atsign.keys
+    And the notification was stored with the whole key
 
   Scenario: A legacy pkam connection is listed as primary
     Given a monitor connection authenticated by legacy pkam
@@ -96,13 +111,24 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   Scenario Outline: The sending atServer reports the outcome of each notification it sends
     Given @alice's atServer is sending notification n1 to @bob
     When <outcome>
-    Then it sends <event> with atsign.notification.to "@bob" and atsign.notification.ids ["n1"]
+    Then it sends <event> with atsign.notification.to "@bob", atsign.notification.ids ["n1"] and atsign.keys ["@bob:phone.wavi@alice"]
 
     Examples:
       | outcome                              | event                                  |
       | @bob's atServer answers data:success | atsign.atserver.notification.delivered |
       | n1 expires before it is delivered    | atsign.atserver.notification.expired   |
       | @bob is not in the atDirectory       | atsign.atserver.notification.error     |
+
+  Scenario Outline: The sending atServer reports a key only when it may
+    Given @alice's atServer is sending notification n1 to @bob, <key>
+    When <outcome>
+    Then it sends <event> <carries>
+
+    Examples:
+      | key                                      | outcome                              | event                                  | carries                     |
+      | whose key has 255 characters             | @bob's atServer answers data:success | atsign.atserver.notification.delivered | with the key in atsign.keys |
+      | whose key has 256 characters             | it is refused before sending         | atsign.atserver.notification.error     | with no atsign.keys         |
+      | a text notification stored before 3.18.0 | @bob's atServer answers data:success | atsign.atserver.notification.delivered | with no atsign.keys         |
 
   Scenario Outline: The atServer sends no connection events
     Given an atServer with telemetry on

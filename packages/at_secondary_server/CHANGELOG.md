@@ -15,6 +15,13 @@
   next heartbeat. If the connections cannot be read, the heartbeat is sent
   without either attribute and a warning is logged.
 
+- feat: an atServer whose telemetry is on names the notification's key in
+  `atsign.keys` on `notification.delivered`, `notification.received`,
+  `notification.expired` and `notification.error`, beside its id in
+  `atsign.notification.ids`. The key is left out when it is longer than 255
+  characters, and for a text notification stored before 3.18.0, whose key
+  holds the message itself.
+
 # 3.20.0
 - ⚠️ BREAKING: `keys:` answers only an enrollment's own two encryption
   keys, `keys:get:keyName:<enrollmentId>.default_enc_private_key.__manage@<atSign>`
