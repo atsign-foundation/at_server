@@ -26,7 +26,7 @@ Decide per connection, from the ClientHello, whether to request a certificate.
 5. Every other case requests a certificate, as today: no ALPN, `atProtocol/1.0` offered, a parse failure, a first record over 16 KiB, a ClientHello that spans more than one record, a non-handshake first byte, or no complete record within 5 seconds.
 6. Invariant: a connection that was not asked for a certificate and negotiated anything other than `http/1.1` is closed before any verb runs.
 7. A non-self `from:` over `/ws` is refused, since that connection has no TLS peer certificate.
-8. A pre-handshake limiter allows at most 64 sockets in the peek phase. A socket over the limit skips the peek and is handshaken with the request. It is never closed for the limit.
+8. A pre-handshake limiter allows at most 64 sockets in the peek phase. A socket over the limit skips the peek and is handshaken with the request. It is never closed for the limit. A per-source limit also applies: at most 4 sockets from one source address may be in the peek phase at once. A fifth from that address skips the peek and is handshaken with the request, exactly like the global limit, and is never closed for the limit. This keeps browser connections classified correctly under load.
 
 A new at_server-local wrapper around `ServerSocket` replaces `PseudoServerSocket`'s `SecureServerSocket` argument, so the change needs no at_utils release.
 
@@ -35,7 +35,7 @@ A new at_server-local wrapper around `ServerSocket` replaces `PseudoServerSocket
 - Browsers that offer only `http/1.1` are not sent a CertificateRequest, so `/ws` opens with no picker.
 - Peer atServers, native clients and every connection that reaches the verb path are asked for a certificate exactly as today. `from:` verification is unchanged.
 - The accept loop gains a ClientHello parser. Every failure of it falls back to requesting a certificate.
-- The change adds a pre-handshake limiter, a peek timeout and a byte cap.
+- The change adds a pre-handshake limiter (global and per source address), a peek timeout and a byte cap.
 - A certificate reload still applies, because each handshake reads the current default context.
 - A TLS 1.3 HelloRetryRequest needs no handling. The decision is fixed on the connection before the handshake starts, and a forced HelloRetryRequest was observed to behave the same.
 - No new port, no root directory change and no client change.

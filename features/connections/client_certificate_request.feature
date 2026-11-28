@@ -24,7 +24,9 @@ Feature: The atServer asks a client for a certificate unless its ClientHello off
   At most 64 sockets wait in the peek phase at once. A socket that arrives
   when 64 are waiting skips the peek and is handshaken with the
   CertificateRequest. The atServer never closes a socket because of that
-  limit.
+  limit. At most 4 sockets from one source address wait in the peek phase at
+  once. A fifth from that address skips the peek and is handshaken with the
+  CertificateRequest, and the atServer never closes it because of that limit.
 
   Races: each connection's decision is made from its own first record and
   shared with no other connection. The atServer reads nothing from the socket
@@ -34,8 +36,9 @@ Feature: The atServer asks a client for a certificate unless its ClientHello off
   Replay: nothing is stored or spent; a resent ClientHello is decided again
   from its own bytes.
   DoS: the peek holds a socket for at most 5 seconds and reads at most one
-  16 KiB record. At most 64 sockets are in the peek phase; a further socket
-  is handshaken with the request at once and is not held. A socket in the
+  16 KiB record. At most 64 sockets are in the peek phase, and at most 4
+  from one source address; a further socket is handshaken with the request
+  at once and is not held. A socket in the
   peek phase that reaches end of stream, errors, times out or finishes its
   handshake frees its slot. A handshake that fails closes its socket and
   never stops the listener.
@@ -190,6 +193,15 @@ Feature: The atServer asks a client for a certificate unless its ClientHello off
       | http/1.1       |
       | atProtocol/1.0 |
       | no ALPN        |
+
+  Scenario: The per-source limit never closes a socket
+    Given 4 sockets from one source address are waiting in the peek phase
+    When a fifth socket from that address connects offering http/1.1
+    Then it skips the peek
+    And the atServer handshakes it, and sends it a CertificateRequest
+    And the atServer does not close it because of the limit
+    And a socket from another source address offering only http/1.1 is still peeked
+    And it is sent no CertificateRequest
 
   Scenario Outline: Slots in the peek phase are freed
     Given 64 sockets are waiting in the peek phase
