@@ -105,6 +105,20 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
     When a CRAM connection installs K2 as the legacy credential
     Then no enrollment event is sent
 
+  Scenario Outline: Only a connection that proved an enrollment with pkam is reported as by
+    Given a connection <connection>
+    When it acts on an enrollment
+    Then atsign.enrollment.by is <by>
+
+    Examples:
+      | connection                                                      | by        |
+      | authenticated by APKAM as e1                                    | e1        |
+      | authenticated by legacy pkam, as primary                        | primary   |
+      | authenticated by CRAM and carrying e1 after enroll:request      | left out  |
+      | that authenticated by APKAM as e1 and then failed a later pkam  | left out  |
+      | authenticated by pol as @bob                                    | left out  |
+      | authenticated by APKAM with an empty enrollment id              | left out  |
+
   Scenario: Nothing is sent while telemetry is off
     Given an atServer with telemetry off
     When enrollments are approved, revoked and unrevoked

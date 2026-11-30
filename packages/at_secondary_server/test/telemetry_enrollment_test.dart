@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
+import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
+import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_telemetry/at_telemetry.dart';
@@ -291,6 +293,62 @@ void main() {
 
     expect(await events(), isEmpty);
   });
+
+  for (final (String what, InboundConnectionMetadata md, String? by) in [
+    (
+      'authenticated by APKAM as e1',
+      InboundConnectionMetadata()
+        ..isAuthenticated = true
+        ..authType = AuthType.apkam
+        ..enrollmentId = 'e1',
+      'e1'
+    ),
+    (
+      'authenticated by legacy pkam, as primary',
+      InboundConnectionMetadata()
+        ..isAuthenticated = true
+        ..authType = AuthType.pkamLegacy
+        ..enrollmentId = primary,
+      primary
+    ),
+    (
+      'authenticated by CRAM and carrying e1 after enroll:request',
+      InboundConnectionMetadata()
+        ..isAuthenticated = true
+        ..authType = AuthType.cram
+        ..enrollmentId = 'e1',
+      null
+    ),
+    (
+      'that authenticated by APKAM as e1 and then failed a later pkam',
+      InboundConnectionMetadata()
+        ..isAuthenticated = false
+        ..authType = AuthType.apkam
+        ..enrollmentId = 'e1',
+      null
+    ),
+    (
+      'authenticated by pol as @bob',
+      InboundConnectionMetadata()
+        ..isPolAuthenticated = true
+        ..fromAtSign = '@bob'.toAtsign(),
+      null
+    ),
+    (
+      'authenticated by APKAM with an empty enrollment id',
+      InboundConnectionMetadata()
+        ..isAuthenticated = true
+        ..authType = AuthType.apkam
+        ..enrollmentId = '',
+      null
+    ),
+  ]) {
+    test(
+        'Given a connection $what, when it acts on an enrollment, then by is ${by ?? 'left out'}',
+        () {
+      expect(EnrollmentTelemetry.actorOf(md), by);
+    });
+  }
 
   test('Nothing is sent while telemetry is off', () async {
     await serverTelemetry.shutdown();
