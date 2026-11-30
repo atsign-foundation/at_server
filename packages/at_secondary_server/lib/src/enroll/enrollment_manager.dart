@@ -1356,13 +1356,15 @@ class EnrollmentManager {
   /// Must be called inside [serialiseMutation]. [byEnrollmentId] is the
   /// enrollment on the acting connection, null for a CRAM connection;
   /// [cascadedFrom] the enrollment a revoke command named, null otherwise;
-  /// [at] one timestamp for the set.
+  /// [at] one timestamp for the set. [onRevoked] is called with each id as
+  /// its record is written.
   Future<List<String>> revokeAll(Iterable<String> enrollmentIds,
       {required String? byEnrollmentId,
       required String? cascadedFrom,
       required DateTime at,
       EnrollmentRevocationEventType type =
-          EnrollmentRevocationEventType.revoked}) async {
+          EnrollmentRevocationEventType.revoked,
+      void Function(String enrollmentId)? onRevoked}) async {
     final List<String> revoked = [];
     // The grants each one held, and its mark, captured before the write,
     // because the event outlives the record they are stored on.
@@ -1423,6 +1425,7 @@ class EnrollmentManager {
           assertedTimestamps: storedExpiry == null
               ? null
               : AtAssertedTimestamps(expiresAt: storedExpiry));
+      onRevoked?.call(id);
     }
     return revoked;
   }

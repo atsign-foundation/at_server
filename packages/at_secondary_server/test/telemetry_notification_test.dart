@@ -565,6 +565,40 @@ void main() {
     expect(timers, 0);
   });
 
+  test(
+      "Given the atServer's telemetry is on, when the notification manager it builds reports n1 delivered, then the event goes out through the atServer's telemetry",
+      () async {
+    await verbTestsSetUp();
+    addTearDown(verbTestsTearDown);
+    enableRecording(atServer.telemetry, exporter);
+    addTearDown(atServer.telemetry.shutdown);
+    final NotificationManager manager =
+        atServer.newNotificationManager(MockNotifyConnectionsPool());
+    addTearDown(manager.close);
+
+    manager.telemetry.settled((AtNotificationBuilder()
+          ..id = 'n1'
+          ..toAtSign = bob
+          ..notificationStatus = NotificationStatus.delivered)
+        .build());
+    await pumpEventQueue();
+
+    expect(<List<Object?>>[
+      for (final AtTelemetryLogRecord record in exporter.records)
+        if (record.eventName?.startsWith('atsign.atserver.notification.') ??
+            false)
+          <Object?>[record.eventName, record.attributes],
+    ], [
+      [
+        'atsign.atserver.notification.delivered',
+        {
+          'atsign.notification.to': '@bob',
+          'atsign.notification.ids': ['n1'],
+        }
+      ],
+    ]);
+  });
+
   test('Nothing is sent while telemetry is off', () async {
     await verbTestsSetUp();
     addTearDown(verbTestsTearDown);

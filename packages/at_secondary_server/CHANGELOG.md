@@ -5,6 +5,9 @@
   `atsign.notification.ids`. The key is sent only for a key notification,
   and only when it has at most 255 characters, so a text notification stored
   before 3.18.0, whose key holds the message itself, never reports it.
+  **Operators:** `atsign.keys` carries the notification's key, so the record
+  name and namespace now reach the telemetry endpoint, beside the two atSigns
+  it already gets.
 
 - feat: an atServer whose telemetry is on sends `enrollment.approved`,
   `enrollment.revoked` and `enrollment.unrevoked` each time an enrollment
@@ -12,13 +15,16 @@
   on the spot, a retrofit and its superseded predecessor, a revoke and each
   enrollment it takes by cascade, `enroll:unrevoke`, and `primary` minted or
   reinstated from the legacy credential. `primary` minted at startup, before
-  telemetry starts, is not reported. Each event carries the enrollment's id
-  in `atsign.enrollment.id`, and `atsign.enrollment.by` with the enrollment
-  that acted when that connection proved it with pkam. A revocation by
-  cascade also carries `atsign.enrollment.cascaded_from`, the enrollment the
-  revoke named. Requests, denials, deletions and expiries send nothing,
-  since an unauthenticated connection holding a passcode can cause them in
-  bulk.
+  telemetry starts, is not reported. Each event is sent once the enrollment's
+  record is written, so an act whose write fails sends nothing, and a revoke
+  that fails part-way through its cascade still reports each enrollment it
+  wrote; running it again reports the rest. Each event carries the
+  enrollment's id in `atsign.enrollment.id`, and `atsign.enrollment.by` with
+  the enrollment that acted when that connection proved it with pkam. A
+  revocation by cascade also carries `atsign.enrollment.cascaded_from`, the
+  enrollment the revoke named. Requests, denials, deletions and expiries send
+  nothing, since an unauthenticated connection holding a passcode can cause
+  them in bulk.
 
 # 3.21.0
 - fix: an atServer closes the connection, writing nothing, when a client sends
