@@ -350,6 +350,28 @@ void main() {
     });
   }
 
+  test(
+      "Given the atServer's telemetry is on, when the enrollment manager it builds reports e1 approved, then the event goes out through the atServer's telemetry",
+      () async {
+    final RecordingExporter serverExporter = RecordingExporter();
+    enableRecording(atServer.telemetry, serverExporter);
+    addTearDown(atServer.telemetry.shutdown);
+
+    atServer.newEnrollmentManager().telemetry.approved('e1', by: null);
+    await pumpEventQueue();
+
+    expect(<List<Object?>>[
+      for (final AtTelemetryLogRecord record in serverExporter.records)
+        if (record.eventName == approved)
+          <Object?>[record.eventName, record.attributes],
+    ], [
+      [
+        approved,
+        {'atsign.enrollment.id': 'e1'}
+      ],
+    ]);
+  });
+
   test('Nothing is sent while telemetry is off', () async {
     await serverTelemetry.shutdown();
     exporter.records.clear();

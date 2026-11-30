@@ -168,6 +168,11 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
     return _isRunning == true;
   }
 
+  @visibleForTesting
+  EnrollmentManager newEnrollmentManager() =>
+      EnrollmentManager(keyValueStore, currentAtSign,
+          telemetry: EnrollmentTelemetry(telemetry));
+
   /// Starts the secondary server, secured or unsecured according to
   /// configuration. Throws [AtServerException] if the server cannot be
   /// started.
@@ -208,8 +213,7 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       throw AtServerException('Secondary keystore is not initialized');
     }
 
-    enrollmentManager = EnrollmentManager(keyValueStore, currentAtSign,
-        telemetry: EnrollmentTelemetry(telemetry));
+    enrollmentManager = newEnrollmentManager();
     List<String> deletedKeys =
         await enrollmentManager.removeLegacyApkamPublicKeys();
     if (deletedKeys.isNotEmpty) {

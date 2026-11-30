@@ -119,6 +119,11 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
       | authenticated by pol as @bob                                    | left out  |
       | authenticated by APKAM with an empty enrollment id              | left out  |
 
+  Scenario: The atServer's enrollment manager reports through the atServer's telemetry
+    Given the atServer's telemetry is on
+    When the enrollment manager the atServer builds at start reports enrollment e1 approved
+    Then enrollment.approved for e1 goes out through the atServer's telemetry
+
   Scenario: Nothing is sent while telemetry is off
     Given an atServer with telemetry off
     When enrollments are approved, revoked and unrevoked
