@@ -20,6 +20,16 @@
   since an unauthenticated connection holding a passcode can cause them in
   bulk.
 
+- feat: each entry in a `lifecycle.heartbeat`'s
+  `atsign.atserver.connected_enrollments` also carries the app name the
+  enrollment was approved with, in `atsign.enrollment.app_name`, and whether
+  its namespaces include `__manage`, in `atsign.enrollment.manage`. Both are
+  read from the enrollment record when the connection authenticates with
+  `pkam:`, not from the app name a client claims in `from:`, so the heartbeat
+  reads no enrollment records. Nothing else from the record is sent; the
+  device name never is. An entry whose app name or manage flag is not known
+  leaves that attribute out.
+
 # 3.21.0
 - fix: an atServer closes the connection, writing nothing, when a client sends
   `@exit`, rather than answering it with AT0003.

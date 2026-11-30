@@ -94,7 +94,10 @@ class CramVerbHandler extends AbstractVerbHandler {
       atConnection.metaData.authType = AuthType.cram;
       // NOTE a CRAM connection stands over no enrollment, so any id an earlier
       // `enroll:request` left on this connection is cleared.
-      (atConnection.metaData as InboundConnectionMetadata).enrollmentId = null;
+      (atConnection.metaData as InboundConnectionMetadata)
+        ..enrollmentId = null
+        ..enrollmentAppName = null
+        ..enrollmentManage = null;
       try {
         await accessLog.insert(atSign, cram.name());
       } on DataStoreException catch (e) {

@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:at_secondary/src/connection/inbound/connected_enrollment.dart';
 import 'package:at_telemetry/at_telemetry.dart' show AtTelemetryAttributes;
 
 import 'at_server_telemetry.dart';
 import 'at_server_telemetry_constants.dart';
 
-/// How many open device connections each enrollment has now, by id.
-typedef ConnectedEnrollments = Map<String, int> Function();
+/// Each enrollment with open device connections now, by id.
+typedef ConnectedEnrollments = Map<String, ConnectedEnrollment> Function();
 
 /// Sends the heartbeat event every [interval], the first after a random
 /// [offset] so that atServers started together don't send together.
@@ -85,20 +86,18 @@ final class AtServerHeartbeatScheduler {
       return const <String, Object?>{};
     }
     try {
-      final List<MapEntry<String, int>> connected =
+      final List<MapEntry<String, ConnectedEnrollment>> connected =
           connectedEnrollments().entries.toList();
-      connected.sort((MapEntry<String, int> a, MapEntry<String, int> b) =>
+      connected.sort((MapEntry<String, ConnectedEnrollment> a,
+              MapEntry<String, ConnectedEnrollment> b) =>
           a.key.compareTo(b.key));
       return <String, Object?>{
         connectedEnrollmentCountAttribute: connected.length,
         if (connected.isNotEmpty)
           connectedEnrollmentsAttribute: <Map<String, Object?>>[
-            for (final MapEntry<String, int> enrollment
+            for (final MapEntry<String, ConnectedEnrollment> enrollment
                 in connected.take(maxListedEnrollments))
-              <String, Object?>{
-                AtTelemetryAttributes.enrollmentId: enrollment.key,
-                connectionCountAttribute: enrollment.value,
-              },
+              _enrollmentEntry(enrollment.key, enrollment.value),
           ],
       };
     } on Object catch (error) {
@@ -106,6 +105,18 @@ final class AtServerHeartbeatScheduler {
           .warning('Heartbeat sent without its connected enrollments: $error');
       return const <String, Object?>{};
     }
+  }
+
+  static Map<String, Object?> _enrollmentEntry(
+      String enrollmentId, ConnectedEnrollment enrollment) {
+    return <String, Object?>{
+      AtTelemetryAttributes.enrollmentId: enrollmentId,
+      connectionCountAttribute: enrollment.connectionCount,
+      if (enrollment.appName case final String appName)
+        enrollmentAppNameAttribute: appName,
+      if (enrollment.manage case final bool manage)
+        enrollmentManageAttribute: manage,
+    };
   }
 
   static Duration _randomOffset(Duration interval, Random random) {

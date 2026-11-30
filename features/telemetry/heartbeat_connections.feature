@@ -8,13 +8,23 @@ Feature: An atServer with telemetry on reports in each heartbeat which enrollmen
   (pol), or not at all is not counted, and neither is one that is closed or
   invalid. When the count is above 0 the heartbeat also carries
   connected_enrollments, one entry per enrollment sorted by id, each
-  holding the enrollment id (atsign.enrollment.id) and how many of its
-  connections are open (atsign.connection.count). The list holds at most
-  100 entries, the first 100 by id; the count is always the full total, so
-  a reader can tell the list was cut. A heartbeat without
+  holding the enrollment id (atsign.enrollment.id), how many of its
+  connections are open (atsign.connection.count), the app name the
+  enrollment was approved with (atsign.enrollment.app_name), and whether
+  its namespaces include __manage (atsign.enrollment.manage). The app name
+  and manage flag are read from the enrollment record when a connection
+  authenticates with pkam, not from the app name a client claims in from:,
+  and nothing else from the record is sent, the device name included. An
+  entry whose app name or manage flag is not known leaves that attribute
+  out, and a reader treats it as it did before either existed. The list
+  holds at most 100 entries, the first 100 by id; the count is always the
+  full total, so a reader can tell the list was cut. A heartbeat without
   connected_enrollment_count comes from an atServer that predates this
   feature, so a reader takes it as unknown, not as no enrollment connected.
   lifecycle.started and lifecycle.stopped carry neither.
+
+  Privacy: the app name an enrollment was approved with reaches the
+  telemetry of a tenant that turned telemetry on; its device name does not.
 
   Revoking an enrollment closes its open connections, so the next
   heartbeat no longer lists it. Reinstating it opens nothing; it is listed
@@ -34,6 +44,9 @@ Feature: An atServer with telemetry on reports in each heartbeat which enrollmen
   Forgery: only connections this atServer authenticated with pkam are
   counted; an id a client carries on a connection it has not proved with
   pkam, such as a CRAM connection that ran enroll:request, is not listed.
+  The app name and manage flag come from the approved record, not from
+  anything the client sends on the connection, and enroll:update cannot
+  change either.
 
   Scenario: A heartbeat with no device connected counts 0 and lists none
     Given no connection is open
@@ -50,7 +63,37 @@ Feature: An atServer with telemetry on reports in each heartbeat which enrollmen
   Scenario: A legacy pkam connection is listed as primary
     Given a connection authenticated by legacy pkam
     When the heartbeat is sent
-    Then connected_enrollments is [{"atsign.enrollment.id": "primary", "atsign.connection.count": 1}]
+    Then connected_enrollments is [{"atsign.enrollment.id": "primary", "atsign.connection.count": 1, "atsign.enrollment.app_name": "legacy", "atsign.enrollment.manage": true}]
+
+  Scenario: An APKAM connection is listed with its enrollment's app name and manage flag
+    Given a connection authenticated by APKAM as enrollment e1, approved for app cc_management without __manage
+    And the connection's from: claimed another app name
+    When the heartbeat is sent
+    Then connected_enrollments is [{"atsign.enrollment.id": e1, "atsign.connection.count": 1, "atsign.enrollment.app_name": "cc_management", "atsign.enrollment.manage": false}]
+
+  Scenario: An enrollment holding __manage is listed with manage true
+    Given a connection authenticated by APKAM as enrollment e1, approved for app cc_management without __manage
+    And a connection authenticated by APKAM as enrollment e2, approved for app cc_management with *:rw and __manage:rw
+    When the heartbeat is sent
+    Then both are listed with app name cc_management, e1 with manage false and e2 with manage true
+
+  Scenario: An app name or manage flag that is not known is left out of its entry
+    Given connections authenticated by APKAM as enrollments e1, e2 and e3
+    And neither e1's app name nor its manage flag is known, only e2's app name is, and only e3's manage flag is
+    When the heartbeat is sent
+    Then all three are listed with their id and connection count
+    And e1's entry has neither attribute, e2's has only atsign.enrollment.app_name and e3's only atsign.enrollment.manage
+
+  Scenario: An enrollment's app name and manage flag come from whichever of its connections knows them
+    Given two connections authenticated by APKAM as enrollment e1, only one of which knows its app name and manage flag
+    When the heartbeat is sent
+    Then e1 is listed once, counting both, with that app name and manage flag
+
+  Scenario: The enrollment's device name is never sent
+    Given a connection authenticated by APKAM as enrollment e1, whose record names device d
+    When the heartbeat is sent
+    Then d appears nowhere in the heartbeat
+    And e1's entry holds only its id, connection count, app name and manage flag
 
   Scenario: A CRAM connection is neither listed nor counted
     Given a connection authenticated by CRAM, and a CRAM connection that ran enroll:request, approved on the spot as enrollment e3

@@ -6,6 +6,7 @@ import 'package:at_chops/at_chops.dart' show MlDsa65PureDartAlgo;
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
+import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/telemetry/at_server_heartbeat_scheduler.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
@@ -99,6 +100,42 @@ Future<void> legacyPkam(DummyInboundConnection connection) async {
           'pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
       connection);
   expect(response.data, 'success', reason: 'precondition: legacy pkam');
+}
+
+Future<String> apkamPkam(DummyInboundConnection connection,
+    {required String appName,
+    required String deviceName,
+    required Map<String, String> namespaces}) async {
+  final ({Uint8List publicKey, Uint8List secretKey}) keyPair =
+      await MlDsa65PureDartAlgo().generateKeyPair();
+  final String enrollmentId = Uuid().v4();
+  final EnrollDataStoreValue enrollment = EnrollDataStoreValue(
+      'enroll-session', appName, deviceName, base64Encode(keyPair.publicKey))
+    ..namespaces = namespaces
+    ..signingAlgo = 'mldsa65'
+    ..approval = EnrollApproval(EnrollmentStatus.approved.name);
+  await enMgr.put(
+      enrollmentId,
+      AtData()..data = jsonEncode(enrollment.toJson()),
+      EnrollmentStatus.approved);
+  final String sessionId = 'apkam-${Uuid().v4()}';
+  const String challenge = 'a-per-connection-challenge';
+  await keyValueStore.put(
+      'private:$sessionId$alice', AtData()..data = challenge);
+  final Uint8List signature = await MlDsa65PureDartAlgo().signBytes(
+      Uint8List.fromList(utf8.encode('$sessionId$alice:$challenge')),
+      secretKey: keyPair.secretKey);
+  connection.metadata.sessionID = sessionId;
+  final Response response = Response();
+  await PkamVerbHandler(keyValueStore).processVerb(
+      response,
+      getVerbParam(
+          VerbSyntax.pkam,
+          'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
+          '${base64Encode(signature)}'),
+      connection);
+  expect(response.data, 'success', reason: 'precondition: APKAM pkam');
+  return enrollmentId;
 }
 
 /// Sends an enroll:request on CRAM [connection], approved on the spot, and
