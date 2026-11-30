@@ -6,6 +6,7 @@ import 'package:at_persistence_secondary_server/at_persistence_secondary_server.
 import 'package:at_secondary/src/enroll/apsk_links.dart';
 import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/enroll/enrollment_revocation_event.dart';
+import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/utils/apkam_signature_verifier.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_utils/at_logger.dart';
@@ -18,6 +19,7 @@ import 'package:uuid/uuid.dart';
 class EnrollmentManager {
   final AtKeyValueStore<String, AtData, AtMetaData?> keyStore;
   final String atSign;
+  final EnrollmentTelemetry telemetry;
 
   /// The atSign's ONE enrollment-mutation critical section; reads are
   /// deliberately outside it.
@@ -55,7 +57,9 @@ class EnrollmentManager {
   /// invalidated by every enrollment write and by [postRemoveHook].
   final Map<String, (AtData, Map<String, dynamic>)> atDataCache = {};
 
-  EnrollmentManager(this.keyStore, this.atSign);
+  EnrollmentManager(this.keyStore, this.atSign,
+      {EnrollmentTelemetry? telemetry})
+      : telemetry = telemetry ?? EnrollmentTelemetry();
 
   /// The enrollment [enId] names, an elapsed one reported `expired`. Throws
   /// [KeyNotFoundException] when there is no such record.
@@ -186,6 +190,7 @@ class EnrollmentManager {
       ..signingAlgo = signingAlgo;
     await put(primaryEnrollmentId, AtData()..data = jsonEncode(value.toJson()),
         EnrollmentStatus.approved);
+    telemetry.approved(primaryEnrollmentId, by: null);
     logger.shout('Minted enrollment $primaryEnrollmentId from the atSign\'s '
         'flat legacy credential; a legacy pkam: now authenticates as it');
   }
@@ -203,7 +208,8 @@ class EnrollmentManager {
     EnrollmentStatus status =
         EnrollmentStatus.values.asNameMap()[primary.approval?.state ?? ''] ??
             EnrollmentStatus.approved;
-    if (reapprove && status == EnrollmentStatus.revoked) {
+    final bool reapproved = reapprove && status == EnrollmentStatus.revoked;
+    if (reapproved) {
       status = EnrollmentStatus.approved;
       primary.approval = EnrollApproval(EnrollmentStatus.approved.name);
       logger.info('Re-approved enrollment $primaryEnrollmentId: the caller '
@@ -217,6 +223,9 @@ class EnrollmentManager {
         assertedTimestamps: storedExpiry == null
             ? null
             : AtAssertedTimestamps(expiresAt: storedExpiry));
+    if (reapproved) {
+      telemetry.unrevoked(primaryEnrollmentId, by: null);
+    }
     logger.shout('Rotated enrollment $primaryEnrollmentId onto the key the '
         'atSign\'s flat legacy credential held');
   }
@@ -322,6 +331,7 @@ class EnrollmentManager {
         assertedTimestamps: storedExpiry == null
             ? null
             : AtAssertedTimestamps(expiresAt: storedExpiry));
+    telemetry.unrevoked(primaryEnrollmentId, by: null);
     logger.shout('Re-approved enrollment $primaryEnrollmentId, which already '
         'holds the key being installed; the caller holds the atSign\'s '
         'creation secret');
@@ -1475,6 +1485,9 @@ class EnrollmentManager {
             cascadedFrom: null,
             at: now,
             type: EnrollmentRevocationEventType.superseded);
+        for (final String id in revoked) {
+          telemetry.revoked(id, by: successorEnrollmentId);
+        }
         logger.info(revoked.isEmpty
             ? 'Enrollment $predecessorId was no longer approved when its '
                 'supersession by $successorEnrollmentId came to be written'

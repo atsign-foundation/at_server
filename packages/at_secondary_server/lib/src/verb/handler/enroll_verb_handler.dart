@@ -13,6 +13,7 @@ import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry_key_guard.dart';
+import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/utils/apkam_signature_verifier.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
@@ -438,6 +439,7 @@ class EnrollVerbHandler extends AbstractVerbHandler {
       AtData enrollData = AtData()..data = jsonEncode(enrollmentValue.toJson());
 
       await enMgr.put(newEnrollmentId, enrollData, EnrollmentStatus.approved);
+      enMgr.telemetry.approved(newEnrollmentId, by: null);
       return;
     }
 
@@ -564,6 +566,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
           assertedTimestamps: boundedDeadline == null
               ? null
               : AtAssertedTimestamps(expiresAt: boundedDeadline));
+      enMgr.telemetry.approved(newEnrollmentId,
+          by: EnrollmentTelemetry.actorOf(inboundConnectionMetadata));
 
       // NOTE the predecessor is NOT settled here; that happens at the
       // successor's FIRST PKAM authentication.
@@ -757,6 +761,11 @@ class EnrollVerbHandler extends AbstractVerbHandler {
         ? const []
         : await enMgr.revokeAll(cascadeIds,
             byEnrollmentId: callerId, cascadedFrom: enId, at: commandAt);
+    final String? actor =
+        EnrollmentTelemetry.actorOf(inboundConnectionMetadata);
+    for (final String id in cascaded) {
+      enMgr.telemetry.revoked(id, by: actor, cascadedFrom: enId);
+    }
     if (cascaded.isNotEmpty) {
       logger.info(
           'Revoking $enId cascaded to ${cascaded.length} enrollment(s) that '
@@ -828,6 +837,14 @@ class EnrollVerbHandler extends AbstractVerbHandler {
 
     await enMgr.put(enId, atData, newEnrollmentStatus,
         assertedTimestamps: expiryCarry);
+    switch (operation) {
+      case 'approve':
+        enMgr.telemetry.approved(enId, by: actor);
+      case 'revoke':
+        enMgr.telemetry.revoked(enId, by: actor);
+      case 'unrevoke':
+        enMgr.telemetry.unrevoked(enId, by: actor);
+    }
 
     if (operation == 'unrevoke') {
       await enMgr.recordRevocationEvents([revocationEvent!]);

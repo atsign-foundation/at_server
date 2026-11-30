@@ -22,6 +22,17 @@
   characters, and for a text notification stored before 3.18.0, whose key
   holds the message itself.
 
+- feat: an atServer whose telemetry is on sends `enrollment.approved`,
+  `enrollment.revoked` and `enrollment.unrevoked` each time an enrollment
+  changes to that state, by any path: `enroll:approve`, a CRAM
+  `enroll:request` approved on the spot, a retrofit and its superseded
+  predecessor, a revoke and each enrollment it takes by cascade,
+  `enroll:unrevoke`, and `primary` minted or reinstated from the legacy
+  credential. Each carries the enrollment's id in `atsign.enrollment.id`, and
+  `atsign.enrollment.by` with the enrollment that acted when that connection
+  proved it with pkam. A revocation by cascade also carries
+  `atsign.enrollment.cascaded_from`, the enrollment the revoke named.
+
 # 3.20.0
 - ⚠️ BREAKING: `keys:` answers only an enrollment's own two encryption
   keys, `keys:get:keyName:<enrollmentId>.default_enc_private_key.__manage@<atSign>`
