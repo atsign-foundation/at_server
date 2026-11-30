@@ -12,9 +12,10 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   authenticated by CRAM is neither listed nor counted. A legacy pkam
   connection is listed as primary. Each event carries the notification id
   (atsign.notification.ids) and the notification's key (atsign.keys). The
-  key is left out when it is longer than 255 characters, and for a text
-  notification, whose key holds the message itself. The atServer sends no
-  connection events.
+  key is sent only for a key notification, and only when it has at most 255
+  characters: a text notification's key holds the message itself, and a
+  notification stored with no message type is not known to be a key
+  notification. The atServer sends no connection events.
 
   data:success also answers five kinds of drop on the receiving atServer
   (text notifications, keys that are not well formed, reserved
@@ -49,7 +50,8 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   nothing in it comes from a peer or from a client's own claims. The key,
   like the id, is the one the sender chose, and on the receiving atServer
   it is the key the notification was stored under.
-  Privacy: a text notification's key is its message, so it is never sent.
+  Privacy: only a key notification's key is sent, so a text notification's
+  key, which is its message, never is.
   Impersonation: a CRAM connection that ran enroll:request carries the
   new enrollment's id but is not that device; it is not listed.
 
@@ -129,6 +131,7 @@ Feature: An atServer with telemetry on reports what becomes of notifications
       | whose key has 255 characters             | @bob's atServer answers data:success | atsign.atserver.notification.delivered | with the key in atsign.keys |
       | whose key has 256 characters             | it is refused before sending         | atsign.atserver.notification.error     | with no atsign.keys         |
       | a text notification stored before 3.18.0 | @bob's atServer answers data:success | atsign.atserver.notification.delivered | with no atsign.keys         |
+      | stored with no message type              | @bob's atServer answers data:success | atsign.atserver.notification.delivered | with no atsign.keys         |
 
   Scenario Outline: The atServer sends no connection events
     Given an atServer with telemetry on

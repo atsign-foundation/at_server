@@ -34,7 +34,14 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
   primary already holds writes nothing and sends nothing.
   DoS: one event per enrollment whose state changes; enrollment ids are
   UUIDs or primary that this atServer generated, so every attribute is
-  bounded.
+  bounded. Requests, denials, deletions and expiries are left out on
+  purpose: enroll:request is the one enroll operation an unauthenticated
+  connection may run, needing only an OTP or the reusable semi-permanent
+  passcode, and denials, deletions and expiries mostly act on those
+  requests, so an event for any of them would let whoever holds a passcode
+  drive unbounded volume into the telemetry pipeline. Every event that is
+  sent needs the atSign's own authority (CRAM, or an approved enrollment
+  holding __manage) or a device it already approved.
   Forgery: atsign.enrollment.by is read off the acting connection, never
   off the request; cascaded_from is the enrollment the revoke named, which
   must exist to be revoked.

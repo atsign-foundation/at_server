@@ -81,7 +81,7 @@ base class NotificationTelemetry {
   static String? _reportableKey(AtNotification n) {
     final String? key = n.notification;
     if (key == null ||
-        n.messageType == MessageType.text ||
+        n.messageType != MessageType.key ||
         key.length > maxNotificationKeyLength) {
       return null;
     }

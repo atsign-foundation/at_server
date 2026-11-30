@@ -46,7 +46,7 @@ void main() {
     AtNotification n1({
       DateTime? expiresAt,
       String key = '@bob:phone.wavi@alice',
-      MessageType messageType = MessageType.key,
+      MessageType? messageType = MessageType.key,
     }) =>
         (AtNotificationBuilder()
               ..id = 'n1'
@@ -143,6 +143,21 @@ void main() {
 
       await send(
           n1(key: '@bob:a private message', messageType: MessageType.text));
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.delivered']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+      });
+    });
+
+    test(
+        "Given n1 was stored with no message type, when @bob's atServer answers data:success, then notification.delivered carries no atsign.keys",
+        () async {
+      bobAnswersSuccess();
+
+      await send(n1(messageType: null));
 
       expect(eventNames(exporter.records),
           ['atsign.atserver.notification.delivered']);
