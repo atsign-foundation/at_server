@@ -43,17 +43,30 @@ void main() {
     late AtServerTelemetry telemetry;
     late NotificationManager sender;
 
-    AtNotification n1({DateTime? expiresAt}) => (AtNotificationBuilder()
-          ..id = 'n1'
-          ..type = NotificationType.sent
-          ..fromAtSign = alice
-          ..toAtSign = bob
-          ..notification = '@bob:phone.wavi@alice'
-          ..expiresAt = expiresAt)
-        .build();
+    AtNotification n1({
+      DateTime? expiresAt,
+      String key = '@bob:phone.wavi@alice',
+      MessageType? messageType = MessageType.key,
+    }) =>
+        (AtNotificationBuilder()
+              ..id = 'n1'
+              ..type = NotificationType.sent
+              ..fromAtSign = alice
+              ..toAtSign = bob
+              ..notification = key
+              ..messageType = messageType
+              ..expiresAt = expiresAt)
+            .build();
 
     Future<void> send(AtNotification n) =>
         sender.getPerAtSignNotifSender(bob).send(n);
+
+    void bobAnswersSuccess() {
+      final OutboundClient client = MockOutboundClient();
+      when(() => sender.notifyConnectionsPool.getOutboundClient(bob))
+          .thenAnswer((_) async => client);
+      when(() => client.notify(any())).thenAnswer((_) async => 'data:success');
+    }
 
     setUp(() {
       telemetry = AtServerTelemetry(heartbeatInterval: null);
@@ -71,10 +84,7 @@ void main() {
     });
 
     test("@bob's atServer answers data:success", () async {
-      final OutboundClient client = MockOutboundClient();
-      when(() => sender.notifyConnectionsPool.getOutboundClient(bob))
-          .thenAnswer((_) async => client);
-      when(() => client.notify(any())).thenAnswer((_) async => 'data:success');
+      bobAnswersSuccess();
 
       await send(n1());
 
@@ -83,6 +93,7 @@ void main() {
       expect(exporter.records.single.attributes, {
         'atsign.notification.to': '@bob',
         'atsign.notification.ids': ['n1'],
+        'atsign.keys': ['@bob:phone.wavi@alice'],
       });
     });
 
@@ -92,6 +103,64 @@ void main() {
 
       expect(eventNames(exporter.records),
           ['atsign.atserver.notification.expired']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+        'atsign.keys': ['@bob:phone.wavi@alice'],
+      });
+    });
+
+    test(
+        "Given n1's key has 255 characters, when @bob's atServer answers data:success, then notification.delivered carries the key",
+        () async {
+      bobAnswersSuccess();
+      final String key = _keyOf(255, forAtSign: bob, owner: alice);
+
+      await send(n1(key: key));
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.delivered']);
+      expect(exporter.records.single.attributes['atsign.keys'], [key]);
+    });
+
+    test(
+        "Given n1's key has 256 characters, when it is refused before sending, then notification.error carries no atsign.keys",
+        () async {
+      await send(n1(key: _keyOf(256, forAtSign: bob, owner: alice)));
+
+      expect(
+          eventNames(exporter.records), ['atsign.atserver.notification.error']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+      });
+    });
+
+    test(
+        "Given n1 is a text notification stored before 3.18.0, when @bob's atServer answers data:success, then notification.delivered carries no atsign.keys",
+        () async {
+      bobAnswersSuccess();
+
+      await send(
+          n1(key: '@bob:a private message', messageType: MessageType.text));
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.delivered']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+      });
+    });
+
+    test(
+        "Given n1 was stored with no message type, when @bob's atServer answers data:success, then notification.delivered carries no atsign.keys",
+        () async {
+      bobAnswersSuccess();
+
+      await send(n1(messageType: null));
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.delivered']);
       expect(exporter.records.single.attributes, {
         'atsign.notification.to': '@bob',
         'atsign.notification.ids': ['n1'],
@@ -114,6 +183,7 @@ void main() {
       expect(exporter.records.single.attributes, {
         'atsign.notification.to': '@bob',
         'atsign.notification.ids': ['n1'],
+        'atsign.keys': ['@bob:phone.wavi@alice'],
       });
     });
   });
@@ -138,14 +208,14 @@ void main() {
       await verbTestsTearDown();
     });
 
-    Future<Response> deliver(String id, {Atsign? from}) async {
+    Future<Response> deliver(String id, {Atsign? from, String? key}) async {
       final Atsign sender = from ?? bob;
       final DummyInboundConnection peer = DummyInboundConnection()
         ..metadata.isPolAuthenticated = true
         ..metadata.fromAtSign = sender;
       return notify.processInternal(
           'notify:id:$id:update:messageType:key:notifier:system'
-          ':ttln:60000:@alice:phone.wavi$sender:v',
+          ':ttln:60000:${key ?? '@alice:phone.wavi$sender'}:v',
           peer);
     }
 
@@ -184,11 +254,28 @@ void main() {
           {'atsign.enrollment.id': e2},
         ],
         'atsign.notification.ids': ['n-1'],
+        'atsign.keys': ['@alice:phone.wavi@bob'],
       });
       for (final _MonitorConnection connection in connections) {
         expect(connection.ids, ['n-1'],
             reason: 'all four were written it, CRAM included');
       }
+    });
+
+    test(
+        "Given @bob's atServer delivers a notification whose key has 256 characters, when it is reported, then notification.received carries no atsign.keys",
+        () async {
+      final String key = _keyOf(256, forAtSign: alice, owner: bob);
+
+      await deliver('n-long', key: key);
+
+      expect(await report(), {
+        'atsign.notification.from': '@bob',
+        'atsign.notification.push_count': 0,
+        'atsign.notification.ids': ['n-long'],
+      });
+      expect((await notificationManager.get('n-long'))?.notification, key,
+          reason: 'control: it was stored with the whole key');
     });
 
     test('A legacy pkam connection is listed as primary', () async {
@@ -620,6 +707,11 @@ class _MonitorConnection extends DummyInboundConnection {
       _firstWrite.complete();
     }
   }
+}
+
+String _keyOf(int length, {required Atsign forAtSign, required Atsign owner}) {
+  final String name = 'k' * (length - '$forAtSign:.wavi$owner'.length);
+  return '$forAtSign:$name.wavi$owner';
 }
 
 _MonitorConnection _cram() => _MonitorConnection()

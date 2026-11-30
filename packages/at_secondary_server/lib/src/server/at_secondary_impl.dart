@@ -28,6 +28,7 @@ import 'package:at_secondary/src/server/server_context.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry_exporter.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry_http_exporter.dart';
+import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_telemetry/at_telemetry.dart' show AtTelemetrySequence;
 import 'package:at_secondary/src/utils/logging_util.dart';
@@ -167,6 +168,11 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
     return _isRunning == true;
   }
 
+  @visibleForTesting
+  EnrollmentManager newEnrollmentManager() =>
+      EnrollmentManager(keyValueStore, currentAtSign,
+          telemetry: EnrollmentTelemetry(telemetry));
+
   /// Starts the secondary server, secured or unsecured according to
   /// configuration. Throws [AtServerException] if the server cannot be
   /// started.
@@ -207,7 +213,7 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       throw AtServerException('Secondary keystore is not initialized');
     }
 
-    enrollmentManager = EnrollmentManager(keyValueStore, currentAtSign);
+    enrollmentManager = newEnrollmentManager();
     List<String> deletedKeys =
         await enrollmentManager.removeLegacyApkamPublicKeys();
     if (deletedKeys.isNotEmpty) {

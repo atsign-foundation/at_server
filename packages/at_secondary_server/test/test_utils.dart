@@ -29,6 +29,7 @@ import 'package:at_secondary/src/notification/notify_connection_pool.dart';
 import 'package:at_secondary/src/notification/stats_notification_service.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry.dart';
+import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_server_spec/at_server_spec.dart';
@@ -432,8 +433,9 @@ verbTestsSetUp(
   AtSecondaryServerImpl.getInstance().signingKey =
       bobServerSigningKeypair.privateKey.toString();
 
-  AtSecondaryServerImpl.getInstance().enrollmentManager =
-      enMgr = EnrollmentManager(keyValueStore, alice);
+  AtSecondaryServerImpl.getInstance().enrollmentManager = enMgr =
+      EnrollmentManager(keyValueStore, alice,
+          telemetry: EnrollmentTelemetry(serverTelemetry));
   enMgr.logger.level = 'shout';
   keyValueStore.preRemoveHooks.add(enMgr.preRemoveHook);
   keyValueStore.postRemoveHooks.add(enMgr.postRemoveHook);

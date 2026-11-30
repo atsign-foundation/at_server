@@ -16,6 +16,12 @@ const String atServerNotificationErrorEventName =
     '$atServerTelemetryEventPrefix.notification.error';
 const String atServerNotificationReceivedEventName =
     '$atServerTelemetryEventPrefix.notification.received';
+const String atServerEnrollmentApprovedEventName =
+    '$atServerTelemetryEventPrefix.enrollment.approved';
+const String atServerEnrollmentRevokedEventName =
+    '$atServerTelemetryEventPrefix.enrollment.revoked';
+const String atServerEnrollmentUnrevokedEventName =
+    '$atServerTelemetryEventPrefix.enrollment.unrevoked';
 
 // attributes
 const String notificationFromAttribute = 'atsign.notification.from';
@@ -27,3 +33,6 @@ const String connectedEnrollmentCountAttribute =
 const String connectedEnrollmentsAttribute =
     'atsign.atserver.connected_enrollments';
 const String connectionCountAttribute = 'atsign.connection.count';
+const String enrollmentByAttribute = 'atsign.enrollment.by';
+const String enrollmentCascadedFromAttribute =
+    'atsign.enrollment.cascaded_from';
