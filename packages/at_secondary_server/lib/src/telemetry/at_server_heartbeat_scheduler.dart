@@ -19,6 +19,7 @@ typedef ConnectedEnrollments = Map<String, ConnectedEnrollment> Function();
 final class AtServerHeartbeatScheduler {
   static const Duration defaultInterval = Duration(seconds: 60);
   static const int maxListedEnrollments = 100;
+  static const int maxAppNameLength = 64;
   static const Duration _minimumInterval = Duration(milliseconds: 1);
 
   final AtServerTelemetry _telemetry;
@@ -112,7 +113,8 @@ final class AtServerHeartbeatScheduler {
     return <String, Object?>{
       AtTelemetryAttributes.enrollmentId: enrollmentId,
       connectionCountAttribute: enrollment.connectionCount,
-      if (enrollment.appName case final String appName)
+      if (enrollment.appName case final String appName
+          when appName.length <= maxAppNameLength)
         enrollmentAppNameAttribute: appName,
       if (enrollment.manage case final bool manage)
         enrollmentManageAttribute: manage,

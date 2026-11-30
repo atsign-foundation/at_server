@@ -188,6 +188,42 @@ void main() {
   });
 
   test(
+      'An app name longer than 64 characters is left out, and its entry is '
+      'kept', () async {
+    final String e1 = Uuid().v4();
+    final String e2 = Uuid().v4();
+    final String longest = 'a' * 64;
+    final String overlong = 'b' * 65;
+    open([
+      _apkam(e1)
+        ..metadata.enrollmentAppName = longest
+        ..metadata.enrollmentManage = false,
+      _apkam(e2)
+        ..metadata.enrollmentAppName = overlong
+        ..metadata.enrollmentManage = false,
+    ]);
+
+    final Map<String, Object?> heartbeat = await nextHeartbeat();
+
+    expect(heartbeat['atsign.atserver.connected_enrollment_count'], 2);
+    expect(
+        heartbeat['atsign.atserver.connected_enrollments'],
+        unorderedEquals([
+          {
+            'atsign.enrollment.id': e1,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.app_name': longest,
+            'atsign.enrollment.manage': false,
+          },
+          {
+            'atsign.enrollment.id': e2,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.manage': false,
+          },
+        ]));
+  });
+
+  test(
       "An enrollment's app name and manage flag come from whichever of its "
       'connections knows them', () async {
     final String e1 = Uuid().v4();

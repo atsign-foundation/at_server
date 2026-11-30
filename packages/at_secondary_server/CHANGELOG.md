@@ -21,14 +21,14 @@
   bulk.
 
 - feat: each entry in a `lifecycle.heartbeat`'s
-  `atsign.atserver.connected_enrollments` also carries the app name the
-  enrollment was approved with, in `atsign.enrollment.app_name`, and whether
-  its namespaces include `__manage`, in `atsign.enrollment.manage`. Both are
+  `atsign.atserver.connected_enrollments` also carries the app name on the
+  enrollment's record, in `atsign.enrollment.app_name`, and whether its
+  namespaces include `__manage`, in `atsign.enrollment.manage`. Both are
   read from the enrollment record when the connection authenticates with
   `pkam:`, not from the app name a client claims in `from:`, so the heartbeat
   reads no enrollment records. Nothing else from the record is sent; the
-  device name never is. An entry whose app name or manage flag is not known
-  leaves that attribute out.
+  device name never is. An entry whose app name or manage flag is not known,
+  or whose app name has more than 64 characters, leaves that attribute out.
 
 # 3.21.0
 - fix: an atServer closes the connection, writing nothing, when a client sends
