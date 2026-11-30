@@ -10,8 +10,9 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
   successor's first authentication. It sends enrollment.unrevoked each time
   a revoked enrollment becomes approved again: enroll:unrevoke, and a CRAM
   install of the legacy credential that reinstates a revoked primary. A
-  request that stays pending, a denial, a deletion and an expiry send
-  nothing.
+  legacy pkam that rotates a revoked primary onto the flat legacy credential
+  leaves it revoked, so it sends nothing. A request that stays pending, a
+  denial, a deletion and an expiry send nothing.
 
   Each event carries the enrollment's id (atsign.enrollment.id). It carries
   atsign.enrollment.by, the enrollment that acted, only when the connection
@@ -26,9 +27,12 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
   the atSign's enrollment-mutation section, so a refused or failed act
   sends nothing, and an act that fails after the write still reports the
   state it wrote. A revoke writes its cascade first, so each cascaded
-  enrollment is reported before the one the revoke named. Sending never
-  throws into the act: a failure is logged and the event dropped. primary
-  minted at startup, before telemetry starts, is not reported.
+  enrollment is reported before the one the revoke named, and reports each
+  one as its record is written, so a revoke that fails part-way through its
+  cascade reports each enrollment it wrote, and running it again reports the
+  rest. Sending never throws into the act: a failure is logged and the event
+  dropped. primary minted at startup, before telemetry starts, is not
+  reported.
   Replay: approving, revoking or unrevoking an enrollment already in that
   state is refused, so it sends nothing; installing the key an approved
   primary already holds writes nothing and sends nothing.
@@ -63,16 +67,58 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
     When it approves e1
     Then enrollment.approved is {"atsign.enrollment.id": e1}
 
+  Scenario: A CRAM connection's revoke and its cascade carry no by
+    Given p approved e1, which holds __manage, e1 approved e2, and a CRAM connection carrying the id of enrollment p
+    When it revokes e1
+    Then enrollment.revoked is {"atsign.enrollment.id": e2, "atsign.enrollment.cascaded_from": e1}
+    And then enrollment.revoked is {"atsign.enrollment.id": e1}
+
+  Scenario: A CRAM connection's unrevoke carries no by
+    Given p revoked e1, and a CRAM connection carrying the id of enrollment p
+    When it unrevokes e1
+    Then enrollment.unrevoked is {"atsign.enrollment.id": e1}
+
   Scenario: A revoke reports each enrollment its cascade takes, then the one it named
     Given p approved e1, which holds __manage, and e1 approved e2
     When p revokes e1
     Then enrollment.revoked is sent for e2 with by p and cascaded_from e1
     And then enrollment.revoked is sent for e1 with by p and no cascaded_from
 
+  Scenario: A revoke that fails part-way through its cascade reports each enrollment it wrote
+    Given p approved e1, which holds __manage, and e1 approved e2 and e3
+    When p revokes e1, and the write of the second enrollment its cascade takes fails
+    Then enrollment.revoked is sent for the first, with by p and cascaded_from e1, and for nothing else
+    When p revokes e1 again
+    Then enrollment.revoked is sent for the second, with by p and cascaded_from e1
+    And then enrollment.revoked is sent for e1 with by p and no cascaded_from
+
   Scenario: An unrevoke names who unrevoked
     Given p revoked e1
     When p unrevokes e1
     Then enrollment.unrevoked is {"atsign.enrollment.id": e1, "atsign.enrollment.by": p}
+
+  Scenario Outline: An act whose write fails sends nothing
+    Given e1 is <state>
+    When p <act> e1, and the write of e1's record fails
+    Then no enrollment event is sent
+
+    Examples:
+      | state    | act       |
+      | pending  | approves  |
+      | approved | revokes   |
+      | revoked  | unrevokes |
+
+  Scenario Outline: Acting on an enrollment already in the state the act leaves it in sends nothing
+    Given e1 is <state>
+    When p <act> it
+    Then the act is refused
+    And no enrollment event is sent
+
+    Examples:
+      | state    | act       |
+      | approved | approves  |
+      | revoked  | revokes   |
+      | approved | unrevokes |
 
   Scenario: A request and its denial send nothing
     Given a pending enrollment e1
@@ -100,10 +146,32 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
       | K   |
       | K2  |
 
-  Scenario: A CRAM install that rotates an approved primary sends nothing
+  Scenario Outline: A CRAM install into an approved primary sends nothing
     Given an approved primary holding key K
-    When a CRAM connection installs K2 as the legacy credential
+    When a CRAM connection installs <key> as the legacy credential
     Then no enrollment event is sent
+
+    Examples:
+      | key |
+      | K2  |
+      | K   |
+
+  Scenario Outline: A CRAM install whose write of primary fails sends nothing
+    Given <primary>
+    When a CRAM connection installs <key> as the legacy credential, and the write of primary fails
+    Then no enrollment event is sent
+
+    Examples:
+      | primary                         | key |
+      | no primary                      | K   |
+      | a revoked primary holding key K | K   |
+      | a revoked primary holding key K | K2  |
+
+  Scenario: A legacy pkam that rotates a revoked primary leaves it revoked and sends nothing
+    Given a revoked primary holding key K, and the flat legacy credential K2
+    When a legacy pkam absorbs the flat key into primary
+    Then primary holds K2 and is still revoked
+    And no enrollment event is sent
 
   Scenario Outline: Only a connection that proved an enrollment with pkam is reported as by
     Given a connection <connection>

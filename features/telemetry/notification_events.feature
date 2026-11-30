@@ -146,6 +146,11 @@ Feature: An atServer with telemetry on reports what becomes of notifications
       | an authenticated connection runs monitor       |
       | an authenticated connection closes             |
 
+  Scenario: The atServer's notification manager reports through the atServer's telemetry
+    Given the atServer's telemetry is on
+    When the notification manager the atServer builds at start reports notification n1 delivered to @bob
+    Then notification.delivered for n1 goes out through the atServer's telemetry
+
   Scenario: Nothing is sent while telemetry is off
     Given an atServer with telemetry off
     When a notification is delivered, received and pushed

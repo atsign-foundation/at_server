@@ -757,15 +757,16 @@ class EnrollVerbHandler extends AbstractVerbHandler {
     // The cascade goes FIRST, before the target's own write, so a part-way
     // failure is finished by re-running. One moment for the whole command.
     final DateTime commandAt = DateTime.now().toUtc();
+    final String? actor =
+        EnrollmentTelemetry.actorOf(inboundConnectionMetadata);
     final List<String> cascaded = cascadeIds.isEmpty
         ? const []
         : await enMgr.revokeAll(cascadeIds,
-            byEnrollmentId: callerId, cascadedFrom: enId, at: commandAt);
-    final String? actor =
-        EnrollmentTelemetry.actorOf(inboundConnectionMetadata);
-    for (final String id in cascaded) {
-      enMgr.telemetry.revoked(id, by: actor, cascadedFrom: enId);
-    }
+            byEnrollmentId: callerId,
+            cascadedFrom: enId,
+            at: commandAt,
+            onRevoked: (String id) =>
+                enMgr.telemetry.revoked(id, by: actor, cascadedFrom: enId));
     if (cascaded.isNotEmpty) {
       logger.info(
           'Revoking $enId cascaded to ${cascaded.length} enrollment(s) that '

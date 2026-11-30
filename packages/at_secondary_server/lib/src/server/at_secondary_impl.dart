@@ -173,6 +173,13 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       EnrollmentManager(keyValueStore, currentAtSign,
           telemetry: EnrollmentTelemetry(telemetry));
 
+  @visibleForTesting
+  NotificationManager newNotificationManager(
+          NotifyConnectionsPool notifyConnectionsPool) =>
+      NotificationManager(
+          currentAtSign, notificationKeystore, notifyConnectionsPool,
+          telemetry: NotificationTelemetry(telemetry));
+
   /// Starts the secondary server, secured or unsecured according to
   /// configuration. Throws [AtServerException] if the server cannot be
   /// started.
@@ -275,15 +282,11 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       poolSize: serverContext!.outboundConnectionLimit,
     );
 
-    notificationManager = NotificationManager(
-        currentAtSign,
-        notificationKeystore,
-        NotifyConnectionsPool(
-          secondaryAddressFinder,
-          outboundConnectionFactory,
-          poolSize: serverContext!.outboundConnectionLimit,
-        ),
-        telemetry: NotificationTelemetry(telemetry));
+    notificationManager = newNotificationManager(NotifyConnectionsPool(
+      secondaryAddressFinder,
+      outboundConnectionFactory,
+      poolSize: serverContext!.outboundConnectionLimit,
+    ));
 
     cacheManager = AtCacheManager(serverContext!.currentAtSign!, keyValueStore,
         outboundClientManager, notificationManager);
