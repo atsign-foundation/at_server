@@ -33,6 +33,8 @@ const String connectedEnrollmentCountAttribute =
 const String connectedEnrollmentsAttribute =
     'atsign.atserver.connected_enrollments';
 const String connectionCountAttribute = 'atsign.connection.count';
+const String enrollmentAppNameAttribute = 'atsign.enrollment.app_name';
+const String enrollmentManageAttribute = 'atsign.enrollment.manage';
 const String enrollmentByAttribute = 'atsign.enrollment.by';
 const String enrollmentCascadedFromAttribute =
     'atsign.enrollment.cascaded_from';
