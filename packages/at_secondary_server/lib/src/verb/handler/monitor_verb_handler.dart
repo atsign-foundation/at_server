@@ -182,13 +182,21 @@ class _MonitorFeed implements MonitorSink {
     _drainSoon();
   }
 
-  /// Whether `monitor:<sinceMillis>` replays [n] to this feed. Replay
-  /// matches the key alone; live delivery also matches the sender.
-  bool replays(AtNotification n, int sinceMillis) =>
-      !n.isExpired() &&
-      (n.notificationDateTime?.millisecondsSinceEpoch ?? 0) > sinceMillis &&
-      _takesType(n) &&
-      (n.notification?.contains(_regex) ?? false);
+  /// Whether `monitor:<sinceMillis>` replays [n] to this feed. The replay
+  /// includes a notification stamped exactly at [sinceMillis]. A notification
+  /// with no timestamp is never replayed: [AtNotification.isExpired] holds
+  /// for it. Replay matches the key alone; live delivery also matches the
+  /// sender.
+  bool replays(AtNotification n, int sinceMillis) {
+    final DateTime? stamp = n.notificationDateTime;
+    final String? text = n.notification;
+    return !n.isExpired() &&
+        stamp != null &&
+        stamp.millisecondsSinceEpoch >= sinceMillis &&
+        _takesType(n) &&
+        text != null &&
+        text.contains(_regex);
+  }
 
   /// Writes [backlog] once the feed this one replaced has settled, then
   /// releases the live pushes queued behind it. Each stored notification

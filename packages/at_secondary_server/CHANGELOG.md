@@ -36,6 +36,8 @@
   device name never is. An entry whose app name or manage flag is not known,
   or whose app name has more than 64 characters, leaves that attribute out.
 
+- fix: `monitor:<since>` also replays the notification stamped exactly at `since`.
+
 # 3.21.0
 - fix: an atServer closes the connection, writing nothing, when a client sends
   `@exit`, rather than answering it with AT0003.
