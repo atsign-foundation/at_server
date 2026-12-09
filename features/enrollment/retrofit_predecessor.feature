@@ -19,8 +19,9 @@ Feature: A retrofit leaves the enrollment it replaced, and what it approved, whe
   shown for a successor are whatever its request said. Revoking the
   predecessor also revokes what it approved and stops copies of its keyfile
   that have not yet retrofitted; a fully privileged predecessor can be
-  revoked over an enrollment's connection only while another permanent fully
-  privileged enrollment remains; a CRAM connection is not held to that.
+  revoked only while another permanent fully privileged enrollment remains,
+  unless the connection carries no enrollment id (a CRAM connection that has
+  not enrolled).
 
   Races: a retrofit and a revoke of its predecessor run in the atSign's
   enrollment-mutation section, so a revoke that lands first refuses the
@@ -40,10 +41,11 @@ Feature: A retrofit leaves the enrollment it replaced, and what it approved, whe
   working once its successor authenticated; now every copy, whenever
   obtained, acts as the predecessor and may mint successors until the
   predecessor is revoked, is revoked by cascade from its approver, or
-  expires. A successor minted before that revoke outlives it, as it did
-  before. A retrofit to a post-quantum key leaves the predecessor's RSA key
-  valid until the predecessor is revoked, so the RSA key's quantum exposure
-  ends only when its owner retires it. The retirement above is the remedy.
+  expires. A successor minted before the predecessor is revoked outlives
+  that revoke, as it did before; a revoke of the approver they share takes
+  both. A retrofit to a post-quantum key leaves the predecessor's RSA key
+  valid until the predecessor is revoked or expires, so the RSA key's
+  quantum exposure ends only when its owner retires it. The retirement above is the remedy.
 
   Scenario: A scoped predecessor stays approved when its successor first authenticates
     Given an approved enrollment E1 holding "wavi:rw"

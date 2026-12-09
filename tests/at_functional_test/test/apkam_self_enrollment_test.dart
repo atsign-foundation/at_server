@@ -818,8 +818,6 @@ void main() {
     });
 
     test('a successor may not itself retrofit', () async {
-      // NOTE a two-link retrofit chain cannot be built over the wire, so the
-      // cascade's transitivity is pinned only by unit tests on stored records.
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});

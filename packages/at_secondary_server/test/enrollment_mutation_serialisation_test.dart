@@ -164,7 +164,7 @@ void main() {
     });
   });
 
-  group('a revoke and a settlement writing the same record', () {
+  group('a revoke and a stamp writing the same record', () {
     /// A successor of `primary` that published an `_apsk`.
     Future<String> lostUpdateArrangement() async {
       final successor = await selfEnroll(etu.primaryEnId,
@@ -180,7 +180,7 @@ void main() {
     }
 
     // NOTE this arm stays green with the critical section removed: nothing in
-    // a test can park the settlement between its read and its write, so what
+    // a test can park the stamp between its read and its write, so what
     // it pins is the outcome, not the serialisation.
     test('run together, the store holds the revoke the verb answered',
         () async {
@@ -209,7 +209,7 @@ void main() {
           reason: 'it belongs at the parked address');
     });
 
-    test('SERIAL CONTROL: revoking then settling leaves the record revoked',
+    test('SERIAL CONTROL: revoking then stamping leaves the record revoked',
         () async {
       final successor = await lostUpdateArrangement();
 
@@ -217,7 +217,7 @@ void main() {
       await enMgr.stampFirstAuthentication(successor);
 
       expect(await stateOf(successor), EnrollmentStatus.revoked.name,
-          reason: 'the settlement reads the record it is about to write, so run '
+          reason: 'the stamp reads the record it is about to write, so run '
               'after the revoke it carries the revoked state forward — no '
               'serialisation needed, so this stays green when the critical '
               'section is removed');
@@ -325,7 +325,7 @@ void main() {
       expect(reachedTheSection, isTrue);
     });
 
-    test('settling takes no section when there is nothing to settle',
+    test('stamping takes no section when there is nothing to stamp',
         () async {
       final plain = await addUnexpiringRoot('replaced-nothing');
 
@@ -338,7 +338,7 @@ void main() {
       await held;
 
       expect(sw.elapsedMilliseconds, lessThan(200),
-          reason: 'an enrollment that replaced nothing has nothing to settle, so '
+          reason: 'an enrollment that replaced nothing has nothing to stamp, so '
               'it must answer while a mutation is in flight rather than queue '
               'behind it');
     });

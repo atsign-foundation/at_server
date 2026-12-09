@@ -2077,6 +2077,24 @@ void main() {
               'move');
     });
 
+    test('two first authentications at once write the stamp once', () async {
+      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
+      final (successorId, _) = await retrofitWithRealKey(predecessorId);
+      final int writesBefore = EnrollmentManager.cacheInvalidations;
+
+      await Future.wait([
+        enMgr.stampFirstAuthentication(successorId),
+        enMgr.stampFirstAuthentication(successorId),
+      ]);
+
+      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
+          isNotNull,
+          reason: 'control: the stamp was written');
+      expect(EnrollmentManager.cacheInvalidations - writesBefore, 1,
+          reason: 'the second stamp re-reads the record inside the mutation '
+              'section and finds it already stamped');
+    });
+
     test('an enrollment that replaced nothing is not stamped', () async {
       await enMgr.stampFirstAuthentication(etu.primaryEnId);
 

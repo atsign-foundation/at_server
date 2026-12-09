@@ -2,8 +2,8 @@
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
   one keyfile on other devices keep working and each retrofits in its own
   time. The old enrollment also keeps the enrollments it approved; they no
-  longer move to the new one, and its RSA key keeps working until it is
-  revoked. It is retired only by `enroll:revoke`, which
+  longer move to the new one, and its key, RSA included, keeps working until
+  it is revoked or expires. It is retired only by `enroll:revoke`, which
   also revokes everything it approved and stops every copy of its keyfile
   that has not retrofitted. To retire a lost device, revoke its new
   enrollment and the one it replaced, then every other enrollment that

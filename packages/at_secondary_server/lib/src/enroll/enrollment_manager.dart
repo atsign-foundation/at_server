@@ -1302,7 +1302,8 @@ class EnrollmentManager {
   /// one history event of [type] each, and returns the ids it revoked.
   ///
   /// Must be called inside [serialiseMutation]. [byEnrollmentId] is the
-  /// enrollment on the acting connection, null for a CRAM connection;
+  /// enrollment on the acting connection, null for a connection carrying no
+  /// enrollment id (a CRAM connection that has not enrolled);
   /// [cascadedFrom] the enrollment a revoke command named, null otherwise;
   /// [at] one timestamp for the set. [onRevoked] is called with each id as
   /// its record is written.
@@ -1411,11 +1412,11 @@ class EnrollmentManager {
       // successor may authenticate at once.
       if (successor.predecessorSettledAt != null) return;
 
-      // NOTE atServers from 3.16.4 to 3.21.x revoke a scoped predecessor and
-      // move its children at a successor's first authentication unless that
-      // successor carries this stamp, so one rolled back to such a build
-      // leaves a predecessor alone at the next authentication of a successor
-      // stamped here.
+      // NOTE atServers from 3.16.4 to 3.21.x move a predecessor's children,
+      // and revoke a scoped predecessor, at a successor's first
+      // authentication unless that successor carries this stamp, so one
+      // rolled back to such a build leaves a predecessor alone at the next
+      // authentication of a successor stamped here.
       final EnrollmentStatus? successorStatus =
           EnrollmentStatus.values.asNameMap()[successor.approval?.state ?? ''];
       if (successorStatus == null) {
