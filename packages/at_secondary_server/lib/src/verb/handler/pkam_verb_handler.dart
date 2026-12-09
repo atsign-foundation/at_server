@@ -133,8 +133,6 @@ class PkamVerbHandler extends AbstractVerbHandler {
       response.data = 'success';
       enrollId = atConnectionMetadata.enrollmentId;
 
-      // NOTE a retrofit predecessor is settled here, on the first
-      // authentication proving the successor's private half is usable.
       if (enrollId != null && enrollId.isNotEmpty) {
         final enMgr = AtSecondaryServerImpl.getInstance().enrollmentManager;
         await enMgr.settlePredecessorOnFirstAuth(enrollId);

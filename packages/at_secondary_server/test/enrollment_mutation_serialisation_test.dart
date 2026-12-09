@@ -228,94 +228,47 @@ void main() {
     });
   });
 
-  group('adopting a superseded approver\'s children', () {
-    /// A predecessor P that admitted three children, and a short-lived
-    /// successor S of P. Returns P, one child, and S.
-    Future<(String, String, String)> adoptionArrangement() async {
-      final predecessor = await etu.createPendingEnrollment(
-          appName: 'approver',
-          deviceName: 'device',
-          namespaces: {
-            EnrollmentConstants.enrollManageNamespace: 'rw',
-            'wavi': 'rw',
-          },
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(etu.primaryEnId, predecessor);
-
-      String? child;
-      for (var i = 0; i < 3; i++) {
-        child = await etu.createPendingEnrollment(
-            appName: 'child$i',
-            deviceName: 'device',
-            namespaces: {'wavi': 'rw'},
-            apkamKeysExpiryDuration: null);
-        await etu.approveEnrollment(predecessor, child);
-      }
-      expect(await enMgr.descendantsOf(predecessor), contains(child),
-          reason: 'precondition: the child really does hang off the '
-              'predecessor');
-
-      final successor = await selfEnroll(predecessor,
-          appName: 'approver', apkamKeysExpiryDuration: Duration(minutes: 1));
-      return (predecessor, child!, successor);
-    }
-
-    Future<String?> approverOf(String id) async =>
-        EnrollDataStoreValue.fromJson(jsonDecode(
-                (await keyValueStore.get(enMgr.buildEnrollmentKey(id)))!.data!))
-            .parentEnrollmentId;
-
-    test('the stamp, the revoke and the adoption are all inside the section',
-        () async {
-      final (predecessor, child, successor) = await adoptionArrangement();
+  group('stamping a successor', () {
+    test('the stamp is written inside the section', () async {
+      final successor = await selfEnroll(etu.primaryEnId,
+          apkamKeysExpiryDuration: Duration(minutes: 1));
 
       final gate = Completer<void>();
       final holder = enMgr.serialiseMutation(() => gate.future);
-      final settling = enMgr.settlePredecessorOnFirstAuth(successor);
+      final stamping = enMgr.settlePredecessorOnFirstAuth(successor);
       await Future<void>.delayed(Duration(milliseconds: 100));
 
-      final settledDuringHold =
+      final stampedDuringHold =
           (await enMgr.getEnrollmentById(successor)).predecessorSettledAt;
-      final predecessorDuringHold = await stateOf(predecessor);
-      final approverDuringHold = await approverOf(child);
 
       gate.complete();
-      await Future.wait([holder, settling]);
+      await Future.wait([holder, stamping]);
 
-      expect(approverDuringHold, predecessor,
-          reason: 'the re-parent must not happen while another mutation holds '
-              'the section: it is a read-modify-write of a whole child '
-              'record, and the write that overtakes it is never repeated');
-      expect(settledDuringHold, isNull,
-          reason: 'nor the stamp on the successor');
-      expect(predecessorDuringHold, EnrollmentStatus.approved.name,
-          reason: 'nor the revoke of the predecessor');
-
-      expect(await approverOf(child), successor,
-          reason: 'and all three land once the section is free — otherwise '
-              'this would be measuring a settlement that simply never ran');
+      expect(stampedDuringHold, isNull,
+          reason: 'the stamp is a read-modify-write of the successor\'s '
+              'record, so it must not land while another mutation holds the '
+              'section');
       expect(
           (await enMgr.getEnrollmentById(successor)).predecessorSettledAt,
-          isNotNull);
-      expect(await stateOf(predecessor), EnrollmentStatus.revoked.name);
+          isNotNull,
+          reason: 'and it lands once the section is free — otherwise this '
+              'would be measuring a stamp that simply never ran');
     });
 
-    test('SERIAL CONTROL: revoking then settling leaves both writes standing',
-        () async {
-      final (predecessor, child, successor) = await adoptionArrangement();
+    test('LATENCY CONTROL: unobstructed, the stamp lands inside the same '
+        'window', () async {
+      final successor = await selfEnroll(etu.primaryEnId,
+          apkamKeysExpiryDuration: Duration(minutes: 1));
 
-      expect(await revoke(etu.primaryEnId, child), isNull);
-      await enMgr.settlePredecessorOnFirstAuth(successor);
+      final stamping = enMgr.settlePredecessorOnFirstAuth(successor);
+      await Future<void>.delayed(Duration(milliseconds: 100));
+      final stampedDuringWindow =
+          (await enMgr.getEnrollmentById(successor)).predecessorSettledAt;
+      await stamping;
 
-      expect(await stateOf(predecessor), EnrollmentStatus.revoked.name);
-      expect(await approverOf(child), successor,
-          reason: 'the adoption reads each child immediately before writing '
-              'it, so run after the revoke it re-parents the revoked child '
-              'rather than skipping it — no serialisation needed, so this '
-              'stays green when the critical section is removed');
-      expect(await stateOf(child), EnrollmentStatus.revoked.name,
-          reason: 'and carries the revoked state forward rather than writing '
-              'an older snapshot back over it');
+      expect(stampedDuringWindow, isNotNull,
+          reason: 'the window is ample for the stamp, so "not stamped" above '
+              'is a statement about the lock rather than about latency');
     });
   });
 

@@ -445,7 +445,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
 
     // A connection already holding an enrollment retrofits itself: a FRESH
     // enrollment that REPLACES the one it authenticated as, auto-approved
-    // with no OTP, holding exactly the predecessor's grants.
+    // with no OTP, holding exactly the predecessor's grants. The predecessor
+    // stays approved, and each copy of its keyfile may retrofit it.
     //
     // ⚠️ Keyed on the enrollment the connection carries rather than on the
     // auth type, and placed AFTER the CRAM auto-approve.
@@ -459,13 +460,6 @@ class EnrollVerbHandler extends AbstractVerbHandler {
             'Predecessor enrollment $predecessorId does not exist or has '
             'expired');
       }
-      if (!predecessor.isRootEnrollment &&
-          await _predecessorAlreadySettled(enMgr, predecessorId)) {
-        throw UnAuthorizedException(
-            'Enrollment $predecessorId has already been replaced, and its '
-            'replacement has authenticated; a second replacement is not '
-            'allowed. A sibling clone of this keyfile enrols over an OTP');
-      }
       if (predecessor.approval?.state != EnrollmentStatus.approved.name) {
         throw UnAuthorizedException(
             'Predecessor enrollment $predecessorId is not approved');
@@ -476,7 +470,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
             'replacement carries exactly the grants of the enrollment it '
             'replaces, so it would hold none either');
       }
-      // A retrofit is a ONCE-OFF: one no-approver migration per device.
+      // A successor may not itself retrofit: one no-approver migration per
+      // keyfile.
       if (predecessor.retrofitPredecessorEnrollmentId != null) {
         throw UnAuthorizedException(
             'Enrollment $predecessorId is itself a replacement, and a '
@@ -489,7 +484,7 @@ class EnrollVerbHandler extends AbstractVerbHandler {
       enrollmentValue.namespaces = Map.of(predecessor.namespaces);
 
       enrollmentValue.approval = EnrollApproval(EnrollmentStatus.approved.name);
-      // What this successor REPLACED, which the settlement reads.
+      // What this successor REPLACED.
       // ⛔ Not for revocation: the revoke path does NOT walk this edge.
       enrollmentValue.retrofitPredecessorEnrollmentId = predecessorId;
       // A retrofit takes the predecessor's place in the approval graph.
@@ -568,9 +563,6 @@ class EnrollVerbHandler extends AbstractVerbHandler {
               : AtAssertedTimestamps(expiresAt: boundedDeadline));
       enMgr.telemetry.approved(newEnrollmentId,
           by: EnrollmentTelemetry.actorOf(inboundConnectionMetadata));
-
-      // NOTE the predecessor is NOT settled here; that happens at the
-      // successor's FIRST PKAM authentication.
       return;
     }
 
@@ -1699,24 +1691,6 @@ class EnrollVerbHandler extends AbstractVerbHandler {
   static bool carriesEnrollment(InboundConnectionMetadata md) {
     final String? id = md.enrollmentId;
     return md.isAuthenticated && id != null && id.isNotEmpty;
-  }
-
-  /// Whether a stored enrollment that replaced [predecessorId] has already
-  /// settled it.
-  Future<bool> _predecessorAlreadySettled(
-      EnrollmentManager enMgr, String predecessorId) async {
-    final String canonical =
-        EnrollmentManager.canonicalEnrollmentId(predecessorId);
-    for (final (_, EnrollDataStoreValue existing)
-        in await enMgr.storedEnrollments()) {
-      if (existing.predecessorSettledAt == null) continue;
-      if (EnrollmentManager.canonicalEnrollmentIdOrNull(
-              existing.retrofitPredecessorEnrollmentId) ==
-          canonical) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /// Refuses a request whose (appName, deviceName) an approved or pending

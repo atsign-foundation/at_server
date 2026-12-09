@@ -1,4 +1,11 @@
 # 3.22.0
+- feat: a retrofit no longer revokes the enrollment it replaced, so copies of
+  one keyfile on other devices keep working and each retrofits in its own
+  time. An old enrollment is retired only by `enroll:revoke`: to retire a lost
+  device, revoke both its new enrollment and the one it replaced. An
+  enrollment an earlier atServer revoked this way stays revoked;
+  `enroll:unrevoke` restores it.
+
 - feat: an atServer whose telemetry is on names the notification's key in
   `atsign.keys` on `notification.delivered`, `notification.received`,
   `notification.expired` and `notification.error`, beside its id in
@@ -12,7 +19,7 @@
 - feat: an atServer whose telemetry is on sends `enrollment.approved`,
   `enrollment.revoked` and `enrollment.unrevoked` each time an enrollment
   changes to that state: `enroll:approve`, a CRAM `enroll:request` approved
-  on the spot, a retrofit and its superseded predecessor, a revoke and each
+  on the spot, a retrofit's successor, a revoke and each
   enrollment it takes by cascade, `enroll:unrevoke`, and `primary` minted or
   reinstated from the legacy credential. `primary` minted at startup, before
   telemetry starts, is not reported. Each event is sent once the enrollment's

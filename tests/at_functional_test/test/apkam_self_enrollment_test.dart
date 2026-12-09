@@ -140,8 +140,8 @@ void main() {
     return response;
   }
 
-  /// Opens a fresh connection and authenticates it as [enrollmentId], which
-  /// is what settles the enrollment it replaced.
+  /// Opens a fresh connection and authenticates it as [enrollmentId]; a
+  /// retrofit successor's first authentication stamps it.
   Future<void> authenticateAsEnrollment(String enrollmentId) async {
     OutboundConnectionFactory conn = await newConnection();
     expect(
@@ -151,8 +151,7 @@ void main() {
                 privateKey: privateKeyOf(enrollmentId)))
             .trim(),
         'data:success',
-        reason: 'the successor must be able to authenticate, or the arming '
-            'this drives never happens');
+        reason: 'the successor must be able to authenticate');
   }
 
   /// A connection APKAM-authenticated as [enrollmentId], so that enrollment
@@ -276,8 +275,7 @@ void main() {
 
       final successor = await enrollmentRecord(owner, successorId);
       expect(successor.value['retrofitPredecessorEnrollmentId'], predecessorId,
-          reason: 'the replacement edge, which the settlement needs; it '
-              'does NOT cascade');
+          reason: 'the replacement edge, which does NOT cascade');
       expect(successor.value['parentEnrollmentId'], approverId,
           reason: 'a retrofit produces a PEER, so the successor stands where '
               'its predecessor stood: whoever admitted the predecessor '
@@ -565,7 +563,7 @@ void main() {
     });
   });
 
-  group('The predecessor is revoked when its successor first authenticates',
+  group('A successor\'s first authentication leaves its predecessor approved',
       () {
     Future<String> stateOf(OutboundConnectionFactory owner, String id) async =>
         (await enrollmentRecord(owner, id)).value['approval']['state'];
@@ -584,35 +582,65 @@ void main() {
       }
     }
 
-    test('a SUPERSEDED predecessor no longer authenticates', () async {
+    test(
+        'A scoped predecessor stays approved when its successor first '
+        'authenticates', () async {
       OutboundConnectionFactory owner = await ownerConnection();
-      String predecessorId =
-          await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
+      String predecessorId = await createApprovedEnrollment(owner,
+          namespaces: {'wavi': 'rw'}, apkamKeysExpiryInMillis: 3600000);
+      final String? expiryBefore =
+          (await enrollmentRecord(owner, predecessorId)).metaData['expiresAt'];
+      expect(expiryBefore, isNotNull,
+          reason: 'precondition: the predecessor carries a deadline, so '
+              '"where it was" compares a moment');
       String successorId = await selfEnrollId(predecessorId);
-      expect(await tryAuthenticateAs(predecessorId), 'data:success',
-          reason: 'control: the predecessor authenticates until its successor '
-              'does');
 
       await authenticateAsEnrollment(successorId);
 
-      expect(await stateOf(owner, predecessorId), 'revoked',
-          reason: 'the successor\'s first authentication revokes what it '
-              'replaced');
-      final String refusal = await tryAuthenticateAs(predecessorId);
-      expect(refusal, isNot('data:success'),
-          reason: 'every other holder of the predecessor\'s keyfile is cut '
-              'off at that moment; got: $refusal');
-      expect(refusal, contains('AT0027'),
-          reason: 'refused as revoked, the code a client shows for it');
+      expect(
+          (await enrollmentRecord(owner, successorId))
+              .value['predecessorSettledAt'],
+          isA<String>(),
+          reason: 'precondition: the successor\'s first authentication '
+              'reached the code that runs at it');
+      expect(await stateOf(owner, predecessorId), 'approved',
+          reason: 'a successor\'s first authentication changes nothing about '
+              'its predecessor');
+      expect((await enrollmentRecord(owner, predecessorId)).metaData['expiresAt'],
+          expiryBefore,
+          reason: 'its record expires exactly when it did');
+      expect(await tryAuthenticateAs(predecessorId), 'data:success',
+          reason: 'a new connection authenticates as the predecessor');
     });
 
-    test('the successor records WHEN it settled, under a stable at-rest name',
+    test('A connection authenticated as the predecessor keeps working',
+        () async {
+      OutboundConnectionFactory owner = await ownerConnection();
+      String predecessorId =
+          await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
+      OutboundConnectionFactory c = await connectionAs(predecessorId);
+      String key = 'retrofit-probe-${Uuid().v4().hashCode}.wavi$atSign';
+      expect(await c.sendRequestToServer('update:$key keeps-working'),
+          startsWith('data:'),
+          reason: 'precondition: C is live and authorised for wavi');
+      String successorId = await selfEnrollId(predecessorId);
+
+      await authenticateAsEnrollment(successorId);
+
+      String answer = await c.sendRequestToServer('llookup:$key');
+      expect(answer, contains('data:keeps-working'),
+          reason: 'C is still authenticated as an approved predecessor, so its '
+              'next command is answered. Got: $answer');
+    });
+
+    test('the successor records WHEN it first authenticated, under a stable '
+        'at-rest name',
         () async {
       // Raw-literal pin. Every other assertion reads this through the typed
       // getter, so writer and reader are the same hand-maintained pair in
       // enroll_datastore_value.g.dart: rename the JSON key symmetrically and
       // they all still pass, while every already-stored record silently loses
-      // its stamp and settles once more.
+      // its stamp.
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
@@ -620,8 +648,9 @@ void main() {
 
       expect((await enrollmentRecord(owner, successorId)).value,
           isNot(contains('predecessorSettledAt')),
-          reason: 'absent until it settles, so an unsettled successor is '
-              'distinguishable from a settled one at rest');
+          reason: 'absent until the successor first authenticates, so an '
+              'unstamped successor is distinguishable from a stamped one at '
+              'rest');
 
       await authenticateAsEnrollment(successorId);
 
@@ -704,68 +733,40 @@ void main() {
       await selfEnrollId(predecessorId);
 
       expect(await stateOf(owner, predecessorId), 'approved',
-          reason: 'storing a successor proves only that the atServer wrote a '
-              'record. The successor\'s APKAM private half lives '
-              'client-side, so a keyfile write that failed would leave it '
-              'existing here and nowhere else, and the predecessor is by '
-              'then the only credential that still works');
+          reason: 'storing a successor leaves its predecessor approved');
       expect((await enrollmentRecord(owner, predecessorId)).metaData['expiresAt'],
           isNull, reason: 'and nothing puts it on a clock either');
     });
 
     test(
-        'two siblings that enrolled before either authenticated both settle '
-        'the predecessor, and the second still authenticates', () async {
+        'Each copy of a scoped predecessor\'s keyfile retrofits into its own '
+        'successor', () async {
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
-          await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
-
-      // NOTE both siblings enrol before either authenticates: once the first
-      // has settled the predecessor, the predecessor no longer splits.
+          await createApprovedEnrollment(owner, namespaces: {'sshnp': 'rw'});
       String firstId = await selfEnrollId(predecessorId);
-      String secondId = await selfEnrollId(predecessorId);
       await authenticateAsEnrollment(firstId);
-      expect(await stateOf(owner, predecessorId), 'revoked',
-          reason: 'the first sibling to authenticate supersedes it');
-
-      expect(await tryAuthenticateAs(secondId), 'data:success',
-          reason: 'the second sibling is a live successor in its own right; '
-              'finding the predecessor already revoked must not refuse it');
-      expect((await enrollmentRecord(owner, secondId)).value['predecessorSettledAt'],
+      expect(
+          (await enrollmentRecord(owner, firstId)).value['predecessorSettledAt'],
           isA<String>(),
-          reason: 'and it is settled too, or every later authentication '
-              're-asks');
-    });
+          reason: 'precondition: the first successor has authenticated');
 
-    test('an un-revoked predecessor is not revoked again by its successor '
-        're-authenticating', () async {
-      OutboundConnectionFactory owner = await ownerConnection();
-      String predecessorId =
-          await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
-      String successorId = await selfEnrollId(predecessorId);
-      await authenticateAsEnrollment(successorId);
-      expect(await stateOf(owner, predecessorId), 'revoked',
-          reason: 'precondition: superseded');
+      String secondId = await selfEnrollId(predecessorId);
 
-      String response = await owner.sendRequestToServer(
-          'enroll:unrevoke:{"enrollmentId":"$predecessorId"}');
-      expect(response, startsWith('data:'),
-          reason: 'a superseded enrollment may be un-revoked like any other; '
-              'got: $response');
+      expect(secondId, isNot(firstId));
+      expect(
+          (await enrollmentRecord(owner, secondId))
+              .value['retrofitPredecessorEnrollmentId'],
+          predecessorId,
+          reason: 'the second successor replaces the same predecessor');
       expect(await stateOf(owner, predecessorId), 'approved');
-
-      await authenticateAsEnrollment(successorId);
-
-      expect(await stateOf(owner, predecessorId), 'approved',
-          reason: 'a successor authenticates on every reconnect; settling on '
-              'each one would overturn the operator\'s un-revoke');
-      expect(await tryAuthenticateAs(predecessorId), 'data:success',
-          reason: 'and the revived credential works beside its successor');
+      expect(await stateOf(owner, firstId), 'approved');
+      expect(await stateOf(owner, secondId), 'approved');
     });
   });
 
-  /// Revoking an enrollment revokes everything that replaced it, to any
-  /// depth. The unit suite pins the decisions; only over the wire is the
+  /// Revoking an enrollment revokes everything it approved, to any depth,
+  /// and nothing that replaced it. The unit suite pins the decisions; only over the wire is the
   /// CONSEQUENCE observable — a cascaded enrollment stops authenticating.
   group('Revocation cascades to descendants', () {
     Future<String> stateOf(OutboundConnectionFactory owner, String id) async =>
@@ -786,20 +787,13 @@ void main() {
       }
     }
 
-    test('a successor KEEPS authenticating when the enrollment it replaced is '
-        'revoked', () async {
-      // Behaviour CHANGED; this test previously asserted the opposite. A
-      // retrofit produces a PEER — the same principal re-keyed — not a child,
-      // so revoking the superseded credential must not take the one that
-      // superseded it. An operator retiring an old key would otherwise kill
-      // the device's current one.
+    test('Revoking a predecessor leaves its successors approved', () async {
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
       String successorId = await selfEnrollId(predecessorId);
-      expect(await stateOf(owner, successorId), 'approved',
-          reason: 'precondition: the successor is stored approved and has '
-              'not yet authenticated, so the predecessor still stands');
+      String siblingId = await selfEnrollId(predecessorId);
+      await authenticateAsEnrollment(successorId);
 
       String response = await owner
           .sendRequestToServer('enroll:revoke:{"enrollmentId":"$predecessorId"}');
@@ -815,9 +809,11 @@ void main() {
           reason: 'control: the named target really was revoked, so a passing '
               'assertion below is not a revoke that did nothing');
       expect(await stateOf(owner, successorId), 'approved');
+      expect(await stateOf(owner, siblingId), 'approved');
       expect(await tryAuthenticateAs(successorId), 'data:success',
-          reason: 'the successor is a peer of what it replaced, not a '
+          reason: 'a successor is a peer of what it replaced, not a '
               'descendant of it');
+      expect(await tryAuthenticateAs(siblingId), 'data:success');
     });
 
     test('a successor may not itself retrofit', () async {

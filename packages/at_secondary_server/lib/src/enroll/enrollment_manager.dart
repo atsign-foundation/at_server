@@ -1298,58 +1298,6 @@ class EnrollmentManager {
     return found;
   }
 
-  /// Moves every enrollment [predecessorId] approved onto [successorId],
-  /// never onto itself.
-  ///
-  /// Must be called inside [serialiseMutation]: this pass's omissions are
-  /// permanent, because nothing ever re-parents twice.
-  Future<void> _adoptApprovalChildren(
-      String predecessorId, String successorId) async {
-    for (final ek in await getAllEnrollmentKeys(includeExpired: true)) {
-      final String childId = getIdFromKey(ek);
-      if (childId == successorId) continue;
-      final AtData? record;
-      try {
-        record = await keyStore.get(ek);
-      } on KeyNotFoundException {
-        continue;
-      }
-      final String? raw = record?.data;
-      if (record == null || raw == null) continue;
-      final EnrollDataStoreValue child;
-      try {
-        child = EnrollDataStoreValue.fromJson(jsonDecode(raw));
-      } catch (e) {
-        logger.warning('Not re-parenting $childId onto $successorId: its '
-            'record could not be decoded: $e');
-        continue;
-      }
-      if (canonicalEnrollmentIdOrNull(child.parentEnrollmentId) !=
-          canonicalEnrollmentIdOrNull(predecessorId)) {
-        continue;
-      }
-
-      final EnrollmentStatus? status =
-          EnrollmentStatus.values.asNameMap()[child.approval?.state ?? ''];
-      if (status == null) {
-        logger.warning('Not re-parenting $childId onto $successorId: its '
-            'approval state ${child.approval?.state} is unreadable');
-        continue;
-      }
-
-      child.parentEnrollmentId = successorId;
-      record.data = jsonEncode(child.toJson());
-      // NOTE the child's own expiry must not move.
-      final DateTime? storedExpiry = record.metaData?.expiresAt;
-      await put(childId, record, status,
-          assertedTimestamps: storedExpiry == null
-              ? null
-              : AtAssertedTimestamps(expiresAt: storedExpiry));
-      logger.info('Enrollment $childId was approved by $predecessorId; it '
-          'now hangs off the successor $successorId');
-    }
-  }
-
   /// Revokes each of [enrollmentIds] that is currently approved, recording
   /// one history event of [type] each, and returns the ids it revoked.
   ///
@@ -1430,10 +1378,9 @@ class EnrollmentManager {
     return revoked;
   }
 
-  /// Settles what the enrollment [successorEnrollmentId] replaced, ONCE, at
-  /// the successor's first authentication: the predecessor's approval
-  /// children move onto the successor, a predecessor that is approved and not
-  /// fully privileged is revoked as superseded, and the successor is stamped.
+  /// Stamps [EnrollDataStoreValue.predecessorSettledAt] on the retrofit
+  /// successor [successorEnrollmentId], ONCE, at its first authentication.
+  /// Nothing about the predecessor changes.
   ///
   /// A no-op for an enrollment that replaced nothing, and it never throws.
   Future<void> settlePredecessorOnFirstAuth(
@@ -1456,56 +1403,17 @@ class EnrollmentManager {
       String successorEnrollmentId) async {
     try {
       // NOTE both tests are re-asked here, inside the critical section.
-      final EnrollDataStoreValue cached =
-          await getEnrollmentById(successorEnrollmentId);
-      final String? predecessorId = cached.retrofitPredecessorEnrollmentId;
-      if (predecessorId == null) return;
-      if (cached.predecessorSettledAt != null) return;
-
-      await _adoptApprovalChildren(predecessorId, successorEnrollmentId);
-
-      final DateTime now = DateTime.now().toUtc();
-      EnrollDataStoreValue? predecessor;
-      try {
-        predecessor = await getEnrollmentById(predecessorId);
-      } on KeyNotFoundException {
-        predecessor = null;
-      }
-      if (predecessor == null) {
-        logger.info('Enrollment $successorEnrollmentId replaced '
-            '$predecessorId, which is already gone');
-      } else if (predecessor.isRootEnrollment) {
-        logger.info('Enrollment $successorEnrollmentId replaced $predecessorId, '
-            'which holds full privilege and keeps its life; what it admitted '
-            'now hangs off its successor');
-      } else if (predecessor.approval?.state !=
-          EnrollmentStatus.approved.name) {
-        logger.info('Enrollment $successorEnrollmentId replaced $predecessorId, '
-            'which is ${predecessor.approval?.state}; leaving it as it is');
-      } else {
-        final List<String> revoked = await revokeAll([predecessorId],
-            byEnrollmentId: successorEnrollmentId,
-            cascadedFrom: null,
-            at: now,
-            type: EnrollmentRevocationEventType.superseded);
-        for (final String id in revoked) {
-          telemetry.revoked(id, by: successorEnrollmentId);
-        }
-        logger.info(revoked.isEmpty
-            ? 'Enrollment $predecessorId was no longer approved when its '
-                'supersession by $successorEnrollmentId came to be written'
-            : 'Enrollment $predecessorId is superseded by '
-                '$successorEnrollmentId and revoked');
-      }
-
-      // NOTE the stamp goes last, read immediately before its write; a
-      // failure before it is re-asked at the next authentication.
-      final key = buildEnrollmentKey(successorEnrollmentId);
-      final AtData? atData = await keyStore.get(key);
+      final AtData? atData =
+          await keyStore.get(buildEnrollmentKey(successorEnrollmentId));
       final String? raw = atData?.data;
       if (atData == null || raw == null) return;
       final successor = EnrollDataStoreValue.fromJson(jsonDecode(raw));
+      if (successor.retrofitPredecessorEnrollmentId == null) return;
       if (successor.predecessorSettledAt != null) return;
+
+      // NOTE atServers from 3.16.4 revoke a scoped predecessor and move its
+      // children at a successor's first authentication unless this stamp is
+      // set, so it is still written for one rolled back to such a build.
       final EnrollmentStatus? successorStatus =
           EnrollmentStatus.values.asNameMap()[successor.approval?.state ?? ''];
       if (successorStatus == null) {
@@ -1514,7 +1422,7 @@ class EnrollmentManager {
             'state ${successor.approval?.state}; not stamping it');
         return;
       }
-      successor.predecessorSettledAt = now;
+      successor.predecessorSettledAt = DateTime.now().toUtc();
       atData.data = jsonEncode(successor.toJson());
       // NOTE the successor's own expiry must not move.
       final storedExpiry = atData.metaData?.expiresAt;
@@ -1523,8 +1431,8 @@ class EnrollmentManager {
               ? null
               : AtAssertedTimestamps(expiresAt: storedExpiry));
     } catch (e) {
-      logger.warning('Could not settle the predecessor of '
-          '$successorEnrollmentId: $e');
+      logger.warning('Could not stamp $successorEnrollmentId as having '
+          'authenticated after replacing its predecessor: $e');
     }
   }
 }
