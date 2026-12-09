@@ -16,7 +16,7 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
   mark existed. Un-revoking an enrollment withdraws its revocation from
   both, so both can move backwards. Both keys are always present, null when
   nothing qualifies. lastRevokedAt counts every revocation, a supersession
-  included.
+  recorded by an earlier atServer included.
 
   A record carries a key package when its metadata holds a keyPackage
   entry, and a record written before the mark existed is marked if it holds
@@ -76,9 +76,8 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
     Then lastKeyHolderRevokedAt for "app" is the moment of that revocation
 
     Examples:
-      | enrollment                                                          | revoked                                                       |
-      | E3, whose record carried a key package                              | revoked by the cascade from revoking the one that approved it |
-      | E2, over whose connection a namespace-key advertisement was written | superseded by its retrofit's first authentication             |
+      | enrollment                             | revoked                                                       |
+      | E3, whose record carried a key package | revoked by the cascade from revoking the one that approved it |
 
   Scenario: An enrollment that updated its key package away before revocation still moves it
     Given E3 has rw on "app", and its record carried a key package
@@ -148,11 +147,15 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
     Then lastKeyHolderRevokedAt for "app" is null
     And lastRevokedAt for "app" is the moment of that revocation
 
-  Scenario: A legacy enrollment superseded by its own retrofit does not move it
-    Given E2 has rw on "app", its record has never carried a key package, and no connection as E2 has written a namespace-key advertisement
-    When its retrofit successor first authenticates and E2 is revoked as superseded
-    Then lastKeyHolderRevokedAt for "app" is null
-    And lastRevokedAt for "app" is the moment of that supersession
+  Scenario: A retrofit moves neither
+    Given E2 has rw on "app", and a connection as E2 has written a namespace-key advertisement
+    When E2 retrofits itself as S, and S first authenticates
+    Then lastRevokedAt and lastKeyHolderRevokedAt for "app" are where they were
+
+  Scenario: A supersession recorded by an earlier atServer still counts
+    Given a revocation event of kind superseded, recorded by an earlier atServer, of an enrollment that held "app"
+    When a holder of "app" sends enroll:infons:app
+    Then lastRevokedAt for "app" is the moment of that event
 
   Scenario: A revocation event recorded before the mark existed counts, conservatively
     Given a revocation event of an enrollment that held "app", recorded with no mark
@@ -194,7 +197,6 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
     Then lastRevokedAt for "app" is the moment of that revocation
 
     Examples:
-      | enrollment                                       | revoked                                           |
-      | E3, whose record carried a key package           | revoked                                           |
-      | E2, whose record has never carried a key package | revoked                                           |
-      | E2, whose record has never carried a key package | superseded by its retrofit's first authentication |
+      | enrollment                                       | revoked |
+      | E3, whose record carried a key package           | revoked |
+      | E2, whose record has never carried a key package | revoked |
