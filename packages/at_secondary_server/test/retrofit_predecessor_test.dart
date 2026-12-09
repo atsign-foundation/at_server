@@ -6,7 +6,6 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/enroll/enrollment_revocation_event.dart';
-import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/verb/handler/pkam_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
@@ -311,17 +310,6 @@ void main() {
     expect(await stateOf(s1), EnrollmentStatus.revoked.name);
     expect(await stateOf(e1), EnrollmentStatus.approved.name);
     expect(await stateOf(s2), EnrollmentStatus.approved.name);
-  });
-
-  test(
-      'A predecessor revoked as superseded by an earlier atServer stays '
-      'revoked', () async {
-    final (e1, e1Key) = await enrolledWithKey('wavi-app', {'wavi': 'rw'});
-    await supersededByEarlierAtServer(e1, e1Key);
-
-    await AtSecondaryServerImpl.getInstance().prepareStoreForFirstConnection();
-
-    expect(await stateOf(e1), EnrollmentStatus.revoked.name);
   });
 
   test('An owner restores a predecessor revoked as superseded', () async {

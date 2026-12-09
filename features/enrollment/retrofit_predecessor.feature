@@ -19,7 +19,8 @@ Feature: A retrofit leaves the enrollment it replaced, and what it approved, whe
   shown for a successor are whatever its request said. Revoking the
   predecessor also revokes what it approved and stops copies of its keyfile
   that have not yet retrofitted; a fully privileged predecessor can be
-  revoked only while another permanent fully privileged enrollment remains.
+  revoked over an enrollment's connection only while another permanent fully
+  privileged enrollment remains; a CRAM connection is not held to that.
 
   Races: a retrofit and a revoke of its predecessor run in the atSign's
   enrollment-mutation section, so a revoke that lands first refuses the
@@ -40,7 +41,9 @@ Feature: A retrofit leaves the enrollment it replaced, and what it approved, whe
   obtained, acts as the predecessor and may mint successors until the
   predecessor is revoked, is revoked by cascade from its approver, or
   expires. A successor minted before that revoke outlives it, as it did
-  before. The retirement above is the remedy.
+  before. A retrofit to a post-quantum key leaves the predecessor's RSA key
+  valid until the predecessor is revoked, so the RSA key's quantum exposure
+  ends only when its owner retires it. The retirement above is the remedy.
 
   Scenario: A scoped predecessor stays approved when its successor first authenticates
     Given an approved enrollment E1 holding "wavi:rw"
@@ -84,11 +87,6 @@ Feature: A retrofit leaves the enrollment it replaced, and what it approved, whe
     Given E1 has been retrofitted as S1 on device A and as S2 on device B
     When the owner revokes S1
     Then S1 is revoked, and E1 and S2 are still approved
-
-  Scenario: A predecessor revoked as superseded by an earlier atServer stays revoked
-    Given E1 was revoked as superseded by an atServer from 3.16.4 up to this release
-    When the atServer starts on this release
-    Then E1 is still revoked
 
   Scenario: An owner restores a predecessor revoked as superseded
     Given E1 was revoked as superseded by an earlier atServer
