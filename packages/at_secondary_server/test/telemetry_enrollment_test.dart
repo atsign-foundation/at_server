@@ -421,7 +421,7 @@ void main() {
       await forget();
 
       final String s = await retrofit(e1);
-      await enMgr.settlePredecessorOnFirstAuth(s);
+      await enMgr.stampFirstAuthentication(s);
       expect((await enMgr.getEnrollmentById(s)).predecessorSettledAt, isNotNull,
           reason: 'precondition: s has first authenticated');
 

@@ -2078,7 +2078,7 @@ void main() {
     });
 
     test('an enrollment that replaced nothing is not stamped', () async {
-      await enMgr.settlePredecessorOnFirstAuth(etu.primaryEnId);
+      await enMgr.stampFirstAuthentication(etu.primaryEnId);
 
       expect(await stateOf(etu.primaryEnId), EnrollmentStatus.approved.name,
           reason: 'an enrollment with no predecessor passes through '

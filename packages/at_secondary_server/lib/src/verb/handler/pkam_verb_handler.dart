@@ -135,7 +135,7 @@ class PkamVerbHandler extends AbstractVerbHandler {
 
       if (enrollId != null && enrollId.isNotEmpty) {
         final enMgr = AtSecondaryServerImpl.getInstance().enrollmentManager;
-        await enMgr.settlePredecessorOnFirstAuth(enrollId);
+        await enMgr.stampFirstAuthentication(enrollId);
       }
     } else {
       atConnectionMetadata.isAuthenticated = false;

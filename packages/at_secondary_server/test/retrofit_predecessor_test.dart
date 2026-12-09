@@ -149,7 +149,7 @@ void main() {
       String predecessorId, dynamic predecessorKey) async {
     final (String s, _) =
         await retrofitOver(await deviceAs(predecessorId, predecessorKey));
-    await enMgr.settlePredecessorOnFirstAuth(s);
+    await enMgr.stampFirstAuthentication(s);
     await enMgr.serialiseMutation(() => enMgr.revokeAll([predecessorId],
         byEnrollmentId: s,
         cascadedFrom: null,

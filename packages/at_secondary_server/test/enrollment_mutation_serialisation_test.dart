@@ -188,7 +188,7 @@ void main() {
 
       final outcomes = await Future.wait([
         revoke(etu.primaryEnId, successor),
-        enMgr.settlePredecessorOnFirstAuth(successor).then((_) => null),
+        enMgr.stampFirstAuthentication(successor).then((_) => null),
       ]);
       expect(outcomes.first, isNull,
           reason: 'precondition: the revoke was allowed and answered revoked');
@@ -214,7 +214,7 @@ void main() {
       final successor = await lostUpdateArrangement();
 
       expect(await revoke(etu.primaryEnId, successor), isNull);
-      await enMgr.settlePredecessorOnFirstAuth(successor);
+      await enMgr.stampFirstAuthentication(successor);
 
       expect(await stateOf(successor), EnrollmentStatus.revoked.name,
           reason: 'the settlement reads the record it is about to write, so run '
@@ -235,7 +235,7 @@ void main() {
 
       final gate = Completer<void>();
       final holder = enMgr.serialiseMutation(() => gate.future);
-      final stamping = enMgr.settlePredecessorOnFirstAuth(successor);
+      final stamping = enMgr.stampFirstAuthentication(successor);
       await Future<void>.delayed(Duration(milliseconds: 100));
 
       final stampedDuringHold =
@@ -260,7 +260,7 @@ void main() {
       final successor = await selfEnroll(etu.primaryEnId,
           apkamKeysExpiryDuration: Duration(minutes: 1));
 
-      final stamping = enMgr.settlePredecessorOnFirstAuth(successor);
+      final stamping = enMgr.stampFirstAuthentication(successor);
       await Future<void>.delayed(Duration(milliseconds: 100));
       final stampedDuringWindow =
           (await enMgr.getEnrollmentById(successor)).predecessorSettledAt;
@@ -333,7 +333,7 @@ void main() {
         await Future<void>.delayed(Duration(milliseconds: 300));
       });
       final sw = Stopwatch()..start();
-      await enMgr.settlePredecessorOnFirstAuth(plain);
+      await enMgr.stampFirstAuthentication(plain);
       sw.stop();
       await held;
 

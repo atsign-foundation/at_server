@@ -766,8 +766,9 @@ void main() {
   });
 
   /// Revoking an enrollment revokes everything it approved, to any depth,
-  /// and nothing that replaced it. The unit suite pins the decisions; only over the wire is the
-  /// CONSEQUENCE observable — a cascaded enrollment stops authenticating.
+  /// and nothing that replaced it. The unit suite pins the decisions; only
+  /// over the wire is the CONSEQUENCE observable — a cascaded enrollment stops
+  /// authenticating.
   group('Revocation cascades to descendants', () {
     Future<String> stateOf(OutboundConnectionFactory owner, String id) async =>
         (await enrollmentRecord(owner, id)).value['approval']['state'];
@@ -817,17 +818,8 @@ void main() {
     });
 
     test('a successor may not itself retrofit', () async {
-      // This was 'the cascade reaches a successor's successor, not just the
-      // first', which built a two-link retrofit chain over the wire. A
-      // retrofit is now a ONCE-OFF, so that chain can no longer be constructed
-      // against a real server at all, and the test is replaced by the refusal
-      // that makes it impossible.
-      //
-      // ⚠️ What goes with it is the only over-the-wire proof that the cascade
-      // is TRANSITIVE. That property still matters — an atSign may hold a
-      // deeper chain written before this refusal — but it is now pinned solely
-      // by unit tests standing on records written straight to the store, which
-      // is a shape the product can no longer produce.
+      // NOTE a two-link retrofit chain cannot be built over the wire, so the
+      // cascade's transitivity is pinned only by unit tests on stored records.
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});

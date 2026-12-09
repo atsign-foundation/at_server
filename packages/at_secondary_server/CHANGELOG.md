@@ -1,10 +1,14 @@
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
   one keyfile on other devices keep working and each retrofits in its own
-  time. An old enrollment is retired only by `enroll:revoke`: to retire a lost
-  device, revoke both its new enrollment and the one it replaced. An
-  enrollment an earlier atServer revoked this way stays revoked;
-  `enroll:unrevoke` restores it.
+  time. The old enrollment also keeps the enrollments it approved; they no
+  longer move to the new one. It is retired only by `enroll:revoke`, which
+  also revokes everything it approved and stops every copy of its keyfile
+  that has not retrofitted. To retire a lost device, revoke its new
+  enrollment and the one it replaced, then every other enrollment that
+  `enroll:list` shows replacing that one (`retrofitPredecessorEnrollmentId`)
+  whose id is in none of your keyfiles. An enrollment an earlier atServer
+  revoked this way stays revoked; `enroll:unrevoke` restores it.
 
 - feat: an atServer whose telemetry is on names the notification's key in
   `atsign.keys` on `notification.delivered`, `notification.received`,

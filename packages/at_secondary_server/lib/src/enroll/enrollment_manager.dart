@@ -1383,7 +1383,7 @@ class EnrollmentManager {
   /// Nothing about the predecessor changes.
   ///
   /// A no-op for an enrollment that replaced nothing, and it never throws.
-  Future<void> settlePredecessorOnFirstAuth(
+  Future<void> stampFirstAuthentication(
       String successorEnrollmentId) async {
     try {
       final EnrollDataStoreValue cached =
@@ -1391,29 +1391,31 @@ class EnrollmentManager {
       if (cached.retrofitPredecessorEnrollmentId == null) return;
       if (cached.predecessorSettledAt != null) return;
     } catch (e) {
-      logger.warning('Could not decide whether $successorEnrollmentId has a '
-          'predecessor to settle: $e');
+      logger.warning('Could not decide whether $successorEnrollmentId is a '
+          'retrofit successor still to stamp: $e');
       return;
     }
     await serialiseMutation(
-        () => _settlePredecessorOnFirstAuth(successorEnrollmentId));
+        () => _stampFirstAuthentication(successorEnrollmentId));
   }
 
-  Future<void> _settlePredecessorOnFirstAuth(
+  Future<void> _stampFirstAuthentication(
       String successorEnrollmentId) async {
     try {
-      // NOTE both tests are re-asked here, inside the critical section.
       final AtData? atData =
           await keyStore.get(buildEnrollmentKey(successorEnrollmentId));
       final String? raw = atData?.data;
       if (atData == null || raw == null) return;
       final successor = EnrollDataStoreValue.fromJson(jsonDecode(raw));
-      if (successor.retrofitPredecessorEnrollmentId == null) return;
+      // NOTE asked again inside the critical section: two connections of one
+      // successor may authenticate at once.
       if (successor.predecessorSettledAt != null) return;
 
-      // NOTE atServers from 3.16.4 revoke a scoped predecessor and move its
-      // children at a successor's first authentication unless this stamp is
-      // set, so it is still written for one rolled back to such a build.
+      // NOTE atServers from 3.16.4 to 3.21.x revoke a scoped predecessor and
+      // move its children at a successor's first authentication unless that
+      // successor carries this stamp, so one rolled back to such a build
+      // leaves a predecessor alone at the next authentication of a successor
+      // stamped here.
       final EnrollmentStatus? successorStatus =
           EnrollmentStatus.values.asNameMap()[successor.approval?.state ?? ''];
       if (successorStatus == null) {

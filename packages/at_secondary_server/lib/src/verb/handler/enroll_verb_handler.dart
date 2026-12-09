@@ -487,7 +487,7 @@ class EnrollVerbHandler extends AbstractVerbHandler {
       // What this successor REPLACED.
       // ⛔ Not for revocation: the revoke path does NOT walk this edge.
       enrollmentValue.retrofitPredecessorEnrollmentId = predecessorId;
-      // A retrofit takes the predecessor's place in the approval graph.
+      // The successor hangs off the predecessor's approver, beside it.
       enrollmentValue.parentEnrollmentId = predecessor.parentEnrollmentId;
       if (enrollParams.apkamKeysExpiryDuration == null) {
         enrollmentValue.apkamKeysExpiryDuration =
