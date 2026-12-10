@@ -978,6 +978,63 @@ void main() {
       await verbTestsTearDown();
     });
   });
+
+  group('monitor:<since> replay boundary', () {
+    /// Stores a received notification [id] stamped at [stamp], runs
+    /// `monitor:<since>` and returns the ids written to the connection.
+    Future<List<String>> replayedSince(
+        int since, String id, DateTime? stamp) async {
+      await notificationManager.put(
+          id,
+          (AtNotificationBuilder()
+                ..id = id
+                ..fromAtSign = bob
+                ..notificationDateTime = stamp
+                ..toAtSign = alice
+                ..notification = 'phone.wavi'
+                ..type = NotificationType.received
+                ..opType = OperationType.update
+                ..messageType = MessageType.key)
+              .build());
+      final monitor = MonitorVerbHandler(keyValueStore, notificationManager);
+      inboundConnection.metaData
+        ..isAuthenticated = true
+        ..authType = AuthType.cram;
+      await monitor.processVerb(
+          Response(), monitor.parse('monitor:$since'), inboundConnection);
+      return RegExp(r'"id":"([^"]*)"')
+          .allMatches(inboundConnection.lastWrittenData ?? '')
+          .map((m) => m.group(1)!)
+          .toList();
+    }
+
+    // Now, so the notification is not expired by age.
+    final int t = DateTime.now().millisecondsSinceEpoch;
+
+    test('replays the notification stamped exactly at since', () async {
+      expect(
+          await replayedSince(t, 'at', DateTime.fromMillisecondsSinceEpoch(t)),
+          ['at']);
+    });
+
+    test('does not replay a notification stamped just before since', () async {
+      expect(
+          await replayedSince(
+              t, 'before', DateTime.fromMillisecondsSinceEpoch(t - 1)),
+          isEmpty);
+    });
+
+    test('does not replay a notification with no timestamp at since=0',
+        () async {
+      expect(await replayedSince(0, 'unstamped', null), isEmpty);
+      expect(await notificationManager.get('unstamped'), isNotNull,
+          reason: 'precondition: it is stored, and so was a candidate');
+    });
+
+    tearDown(() async {
+      await verbTestsTearDown();
+    });
+  });
 }
 
 Future<String> setEnrollmentKey(String namespace) async {
