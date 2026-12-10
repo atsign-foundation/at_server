@@ -414,23 +414,21 @@ void main() {
     });
 
     test(
-        'Given e1 retrofits itself as s, when s first authenticates, then s is reported approved by e1 and e1 revoked by s',
+        'A retrofit reports its successor approved and nothing about its predecessor',
         () async {
       final String e1 = await pending('phone', {'wavi': 'rw'});
       await approve(etu.primaryEnId, e1);
       await forget();
 
       final String s = await retrofit(e1);
-      await enMgr.settlePredecessorOnFirstAuth(s);
+      await enMgr.stampFirstAuthentication(s);
+      expect((await enMgr.getEnrollmentById(s)).predecessorSettledAt, isNotNull,
+          reason: 'precondition: s has first authenticated');
 
       expect(await events(), [
         [
           approved,
           {'atsign.enrollment.id': s, 'atsign.enrollment.by': e1}
-        ],
-        [
-          revoked,
-          {'atsign.enrollment.id': e1, 'atsign.enrollment.by': s}
         ],
       ]);
     });

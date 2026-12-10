@@ -5,11 +5,10 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
   enroll:request approved on the spot, a retrofit's successor, and primary
   minted from the atSign's flat legacy credential. It sends
   enrollment.revoked each time an approved enrollment becomes revoked:
-  enroll:revoke of the enrollment it names, each enrollment that revoke
-  takes by cascade, and a retrofit's predecessor superseded at its
-  successor's first authentication. It sends enrollment.unrevoked each time
-  a revoked enrollment becomes approved again: enroll:unrevoke, and a CRAM
-  install of the legacy credential that reinstates a revoked primary. A
+  enroll:revoke of the enrollment it names, and each enrollment that revoke
+  takes by cascade. It sends enrollment.unrevoked each time a revoked
+  enrollment becomes approved again: enroll:unrevoke, and a CRAM install of
+  the legacy credential that reinstates a revoked primary. A
   legacy pkam that rotates a revoked primary onto the flat legacy credential
   leaves it revoked, so it sends nothing. A request that stays pending, a
   denial, a deletion and an expiry send nothing.
@@ -19,9 +18,8 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
   that acted proved that enrollment with pkam (APKAM, or legacy pkam as
   primary); a CRAM connection, and an act with no connection behind it
   (minting primary), carry none. A revocation by cascade also carries
-  atsign.enrollment.cascaded_from, the enrollment the revoke named; a
-  superseded predecessor carries its successor as by. No event carries the
-  enrollment's app name, device name or namespaces.
+  atsign.enrollment.cascaded_from, the enrollment the revoke named. No
+  event carries the enrollment's app name, device name or namespaces.
 
   Races: every event is sent after the record's state is written, inside
   the atSign's enrollment-mutation section, so a refused or failed act
@@ -125,11 +123,11 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
     When p denies it
     Then no enrollment event is sent
 
-  Scenario: A retrofit reports its successor approved and its predecessor revoked
+  Scenario: A retrofit reports its successor approved and nothing about its predecessor
     Given an approved enrollment e1 that holds only wavi
     When e1 retrofits itself as s, and s first authenticates
     Then enrollment.approved is {"atsign.enrollment.id": s, "atsign.enrollment.by": e1}
-    And enrollment.revoked is {"atsign.enrollment.id": e1, "atsign.enrollment.by": s}
+    And no enrollment.revoked is sent
 
   Scenario: primary minted from the flat legacy credential carries no by
     Given a flat legacy credential and no primary
