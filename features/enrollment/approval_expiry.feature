@@ -23,8 +23,8 @@ Feature: An approved enrollment expires no later than the enrollment that approv
   new.enrollments.__manage notification.
 
   Races: the approval reads the approver's expiry inside the atSign's
-  enrollment-mutation critical section, so a revoke or replacement of the
-  approver lands wholly before or after it. An approver whose expiry has
+  enrollment-mutation critical section, so a revoke of the approver
+  lands wholly before or after it. An approver whose expiry has
   passed is refused as not authorized. One whose expiry passes in the moment
   between that check and the cap, inside the same critical section, caps the
   approved enrollment at a moment already past, so it is expired from the
@@ -114,12 +114,6 @@ Feature: An approved enrollment expires no later than the enrollment that approv
     Given A approved B, capping it at T
     When B is revoked and then unrevoked
     Then B's record still expires at T
-
-  Scenario: An enrollment moved onto a successor keeps its own expiry
-    Given @alice's enrollment P expires at T and approved C, capping it at T
-    And P's successor S asked for a term that ends at T2, before T
-    When S authenticates for the first time and C moves onto S
-    Then C's record still expires at T
 
   Scenario Outline: An approver sees the expiry a pending request asks for
     Given enrollment B is pending, asking for <requested>

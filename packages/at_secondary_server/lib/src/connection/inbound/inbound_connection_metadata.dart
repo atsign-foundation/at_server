@@ -34,6 +34,10 @@ class InboundConnectionMetadata extends AtConnectionMetaData {
   /// A unique identifier generated for a client's APKAM enroll request
   String? enrollmentId;
 
+  String? enrollmentAppName;
+
+  bool? enrollmentManage;
+
   final Completer<void> _closed = Completer<void>();
 
   /// Completes once the connection is marked closed.

@@ -162,9 +162,8 @@ void main() {
     final successor = await enMgr.getEnrollmentById(successorId);
     expect(successor.approval?.state, EnrollmentStatus.approved.name);
     expect(successor.retrofitPredecessorEnrollmentId, predecessorId,
-        reason: 'the successor records what it replaced, which is what the '
-            'settlement reads to know what to revoke. NOT for revocation by '
-            'cascade: that follows the approver the successor inherits, '
+        reason: 'the successor records what it replaced. NOT for revocation '
+            'by cascade: that follows the approver the successor inherits, '
             'never this edge');
     expect(successor.namespaces.containsKey('__manage'), isFalse,
         reason: 'auto-approve must NOT carry the CRAM branch\'s __manage/* '
@@ -174,19 +173,14 @@ void main() {
 
     final predecessorAfter = await enMgr.getEnrollmentById(predecessorId);
     expect(predecessorAfter.approval?.state, EnrollmentStatus.approved.name,
-        reason: 'sibling clones of the same keyfile still authenticate as the '
-            'predecessor until a successor does');
+        reason: 'storing a successor leaves its predecessor approved');
     final predecessorData =
         await keyValueStore.get(enMgr.buildEnrollmentKey(predecessorId));
     expect(predecessorData?.metaData?.expiresAt, isNull,
-        reason: 'the predecessor is settled by the successor\'s first '
-            'authentication, not by storing it. A successor whose keyfile '
-            'write failed exists here and nowhere else, and revoking the '
-            'predecessor, by then the only credential that still works, on '
-            'the strength of a record only this server has seen is exactly '
-            'the hazard');
+        reason: 'and puts it on no clock');
     expect(successor.predecessorSettledAt, isNull,
-        reason: 'and the successor records that it has settled nothing yet');
+        reason: 'the successor is stamped at its first authentication, not '
+            'when it is stored');
   });
 
   test('escalation is refused: a namespace the predecessor does not hold', () async {
@@ -296,35 +290,6 @@ void main() {
     expect(successor.namespaces, {'app_1': 'rw', 'test': 'r'},
         reason: 'an empty map states nothing, and stating nothing is how a '
             'request asks to inherit');
-  });
-
-  test(
-      'siblings that both enrolled before either authenticated settle the same '
-      'predecessor: the first revokes it, the second finds it revoked',
-      () async {
-    final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-    final (firstId, firstKey) = await retrofitWithRealKey(predecessorId,
-        appName: 'sib1', deviceName: 'sib1-device');
-    final (secondId, secondKey) = await retrofitWithRealKey(predecessorId,
-        appName: 'sib2', deviceName: 'sib2-device');
-
-    await authenticateAs(firstId, firstKey, sessionId: 'sib1-session');
-    expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-        reason: 'the first sibling to authenticate supersedes the predecessor');
-
-    await authenticateAs(secondId, secondKey, sessionId: 'sib2-session');
-    expect((await enMgr.getEnrollmentById(secondId)).predecessorSettledAt,
-        isNotNull,
-        reason: 'the second is settled too, or every later authentication '
-            're-asks the question');
-    final supersessions = (await enMgr.revocationEvents())
-        .where((e) =>
-            e.enrollmentId == predecessorId &&
-            e.type == EnrollmentRevocationEventType.superseded)
-        .toList();
-    expect(supersessions.map((e) => e.byEnrollmentId), [firstId],
-        reason: 'one supersession, by the sibling that revoked it; the '
-            'second found it revoked and wrote none');
   });
 
   test('the successor record expires per the posture it inherited', () async {
@@ -745,8 +710,7 @@ void main() {
       expect(successor.parentEnrollmentId, etu.primaryEnId,
           reason: 'whoever admitted the predecessor admitted this');
       expect(successor.retrofitPredecessorEnrollmentId, predecessorId,
-          reason: 'control: the replacement edge is still recorded, because '
-              'the settlement needs to know what it replaced');
+          reason: 'control: the replacement edge is still recorded');
     });
 
     test('revoking a predecessor does NOT revoke what replaced it', () async {
@@ -903,26 +867,8 @@ void main() {
     });
   });
 
-  group('a retrofit is a once-off', () {
-    test('a successor may not itself retrofit', () async {
-      final rootId = (await etu.createEnrollments(n: 1)).$1.first;
-      final first = await selfEnroll(
-          predecessorId: rootId, appName: 'once-app', deviceName: 'once-dev');
-      expect(first.isError, false, reason: '${first.errorMessage}');
-      final successorId = jsonDecode(first.data!)['enrollmentId'] as String;
-
-      await expectLater(
-          () => selfEnroll(
-              predecessorId: successorId,
-              appName: 'once-app-2',
-              deviceName: 'once-dev-2'),
-          throwsA(isA<UnAuthorizedException>().having((e) => e.message,
-              'message', contains('is itself a replacement'))),
-          reason: 'a replacement may not be replaced without an approver');
-    });
-
-    test('control: several siblings may still retrofit ONE predecessor',
-        () async {
+  group('a predecessor may be retrofitted more than once', () {
+    test('several siblings may retrofit ONE predecessor', () async {
       final rootId = (await etu.createEnrollments(n: 1)).$1.first;
       for (final i in [1, 2, 3]) {
         final r = await selfEnroll(
@@ -930,64 +876,13 @@ void main() {
             appName: 'sibling-app-$i',
             deviceName: 'sibling-dev-$i');
         expect(r.isError, false,
-            reason: 'sibling $i must still be able to retrofit the root, no '
-                'successor having authenticated and settled it yet: '
-                '${r.errorMessage}');
+            reason: 'each copy of a keyfile retrofits into its own '
+                'successor: ${r.errorMessage}');
       }
     });
 
-    test('a predecessor its first successor has settled is not split again',
-        () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final (firstId, firstKey) = await retrofitWithRealKey(predecessorId,
-          appName: 'settled-app', deviceName: 'settled-dev');
-      await authenticateAs(firstId, firstKey, sessionId: 'settled-session');
-      expect((await enMgr.getEnrollmentById(firstId)).predecessorSettledAt,
-          isNotNull,
-          reason: 'precondition: the first successor has authenticated, and '
-              'the settlement it recorded is what the refusal reads');
-
-      await expectLater(
-          () => selfEnroll(
-              predecessorId: predecessorId,
-              appName: 'settled-app-2',
-              deviceName: 'settled-dev-2'),
-          throwsA(isA<UnAuthorizedException>().having((e) => e.message,
-              'message', contains('a second replacement is not allowed'))),
-          reason: 'a superseded predecessor is revoked, and stays settled '
-              'even if un-revoked; a sibling clone of the keyfile enrols '
-              'over an OTP instead');
-    });
-
-    test('an un-revoked predecessor is still not split again', () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final (firstId, firstKey) = await retrofitWithRealKey(predecessorId,
-          appName: 'revived-app', deviceName: 'revived-dev');
-      await authenticateAs(firstId, firstKey, sessionId: 'revived-session');
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'precondition: superseded');
-
-      final k = enMgr.buildEnrollmentKey(predecessorId);
-      final revived = (await keyValueStore.get(k))!;
-      final value = EnrollDataStoreValue.fromJson(jsonDecode(revived.data!))
-        ..approval = EnrollApproval(EnrollmentStatus.approved.name);
-      revived.data = jsonEncode(value.toJson());
-      await enMgr.put(predecessorId, revived, EnrollmentStatus.approved);
-
-      await expectLater(
-          () => selfEnroll(
-              predecessorId: predecessorId,
-              appName: 'revived-app-2',
-              deviceName: 'revived-dev-2'),
-          throwsA(isA<UnAuthorizedException>().having((e) => e.message,
-              'message', contains('a second replacement is not allowed'))),
-          reason: 'an un-revoke restores the credential, not the once-off '
-              'migration it has already spent; the approval check alone would '
-              'let it through');
-    });
-
-    test('a ROOT predecessor is split again after its first successor '
-        'authenticates', () async {
+    test('a ROOT predecessor may be retrofitted again after its first '
+        'successor authenticates', () async {
       final rootId = etu.primaryEnId;
       final (firstId, firstKey) = await retrofitWithRealKey(rootId,
           appName: 'root-split-app', deviceName: 'root-split-dev');
@@ -995,8 +890,7 @@ void main() {
           sessionId: 'root-split-session');
       expect((await enMgr.getEnrollmentById(firstId)).predecessorSettledAt,
           isNotNull,
-          reason: 'precondition: the successor has authenticated and settled '
-              'what it replaced');
+          reason: 'precondition: the first successor has authenticated');
 
       final r = await selfEnroll(
           predecessorId: rootId,
@@ -1004,8 +898,9 @@ void main() {
           deviceName: 'root-split-dev-2');
 
       expect(r.isError, false,
-          reason: 'a root is never revoked as a predecessor, so it keeps its '
-              'life and stays splittable: ${r.errorMessage}');
+          reason: 'a root predecessor stays approved after its successor '
+              'authenticates, and may be retrofitted again: '
+              '${r.errorMessage}');
     });
   });
 
@@ -1245,9 +1140,6 @@ void main() {
     Future<String?> statusOf(String id) async =>
         (await enMgr.getEnrollmentById(id)).approval?.state;
 
-    Future<String?> approverIdOf(String id) async =>
-        (await enMgr.getEnrollmentById(id)).parentEnrollmentId;
-
     Future<Response> revoke(String revokerId, String targetId,
         {bool force = false}) async {
       inboundConnection.metaData
@@ -1405,35 +1297,6 @@ void main() {
           reason: 'the walk climbs from each live candidate and fetches each '
               'link BY KEY, which returns an expired record, so an expired '
               'enrollment part-way up no longer severs the chain');
-    });
-
-    test('settling a predecessor re-parents a child whose ttl has elapsed',
-        () async {
-      await mintApprovedBy('rp-predecessor', etu.primaryEnId);
-      await mintApprovedBy('rp-child', 'rp-predecessor',
-          ttl: Duration(milliseconds: 1));
-      await Future.delayed(Duration(milliseconds: 30));
-
-      final String childKey = enMgr.buildEnrollmentKey('rp-child');
-      expect(await keyValueStore.exists(childKey), isTrue,
-          reason: 'precondition: STILL ON DISK — otherwise this is a test of '
-              'deletion');
-      expect(await enMgr.getAllEnrollmentKeys(includeExpired: false),
-          isNot(contains(childKey)),
-          reason: 'precondition: and invisible to the VISIBLE roster, which '
-              'is the one variable');
-
-      final r = await selfEnroll(
-          predecessorId: 'rp-predecessor',
-          apkamKeysExpiryDuration: Duration(minutes: 1));
-      expect(r.isError, false, reason: '${r.errorMessage}');
-      final String successor = jsonDecode(r.data!)['enrollmentId'] as String;
-
-      await enMgr.settlePredecessorOnFirstAuth(successor);
-
-      expect(await approverIdOf('rp-child'), successor,
-          reason: 'the successor stands where its predecessor stood, and the '
-              'predecessor is revoked; a child left naming it is orphaned');
     });
 
     test('a revoke whose cascade would remove the caller is refused', () async {
@@ -1779,30 +1642,6 @@ void main() {
         expect(await enMgr.revocationEvents(), isEmpty);
       });
 
-      test('a supersession writes one event of its own kind, by the '
-          'successor, with no cascade', () async {
-        final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-        final grants = Map<String, String>.from(
-            (await enMgr.getEnrollmentById(predecessorId)).namespaces);
-        final (successorId, key) = await retrofitWithRealKey(predecessorId);
-        final before = DateTime.now().toUtc();
-
-        await authenticateAs(successorId, key, sessionId: 'supersede-log');
-
-        final events = await eventsFor(predecessorId);
-        expect(events, hasLength(1),
-            reason: 'one event for the supersession, and no plain revoke '
-                'beside it');
-        final e = events.single;
-        expect(e.type, EnrollmentRevocationEventType.superseded,
-            reason: 'the history says what happened, not that the successor '
-                'revoked its predecessor by name');
-        expect(e.byEnrollmentId, successorId);
-        expect(e.cascadedFrom, isNull);
-        expect(e.namespaces, grants);
-        expect(e.at.isBefore(before), isFalse);
-      });
-
       test('a revoke writes one event, naming who did it and what it held',
           () async {
         final ordinary = (await etu.createEnrollments(n: 1)).$1.first;
@@ -1957,26 +1796,6 @@ void main() {
         expect(r.isError, false, reason: '${r.errorMessage}');
         return jsonDecode(r.data!) as Map<String, dynamic>;
       }
-
-      test('a supersession counts as a revocation of what the predecessor '
-          'held', () async {
-        final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-        final namespace =
-            (await enMgr.getEnrollmentById(predecessorId)).namespaces.keys.first;
-        expect(await enMgr.lastRevocationForNamespace(namespace), isNull,
-            reason: 'control: nothing holding $namespace has been revoked yet');
-        final (successorId, key) = await retrofitWithRealKey(predecessorId);
-
-        await authenticateAs(successorId, key, sessionId: 'supersede-infons');
-
-        final supersededAt = (await enMgr.revocationEvents())
-            .singleWhere((e) => e.enrollmentId == predecessorId)
-            .at;
-        expect(await enMgr.lastRevocationForNamespace(namespace), supersededAt,
-            reason: 'a superseded credential stopped holding $namespace at '
-                'that moment, and a client reading infons must learn it; an '
-                'event kind read as a withdrawal would hide it');
-      });
 
       /// The moment the LOG says [id] was revoked, read straight off the
       /// stored event rather than through the derivation under test.
@@ -2212,71 +2031,76 @@ void main() {
     });
   });
 
-  group('the predecessor is settled by the successor\'s first authentication',
-      () {
+  group('a retrofit successor is stamped at its first authentication', () {
     test('a successor that never authenticates leaves its predecessor alone',
         () async {
       final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
       await selfEnroll(predecessorId: predecessorId);
 
       expect(await stateOf(predecessorId), EnrollmentStatus.approved.name,
-          reason: 'a retrofit whose keyfile never reached disk must not '
-              'retire the credential that still works');
+          reason: 'storing a successor leaves its predecessor approved');
     });
 
     test(
-        'the first authentication revokes the predecessor, through the real '
+        'the first authentication stamps the successor, through the real '
         'PKAM handler', () async {
       final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
       final (successorId, key) = await retrofitWithRealKey(predecessorId);
-      expect(await stateOf(predecessorId), EnrollmentStatus.approved.name,
-          reason: 'control: approved right up until the successor proves '
-              'itself, so the assertion below measures the authentication');
+      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
+          isNull,
+          reason: 'control: unstamped until the successor authenticates, so '
+              'the assertion below measures the authentication');
 
       await authenticateAs(successorId, key);
 
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'the settlement is wired into the production PKAM path '
-              'rather than merely implemented on EnrollmentManager');
       expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
           isNotNull,
-          reason: 'and the successor records that it settled');
+          reason: 'the stamp is wired into the production PKAM path rather '
+              'than merely implemented on EnrollmentManager');
     });
 
-    test('a second authentication does not revoke an un-revoked predecessor '
-        'again', () async {
+    test('a second authentication does not move the stamp', () async {
       final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
       final (successorId, key) = await retrofitWithRealKey(predecessorId);
       await authenticateAs(successorId, key, sessionId: 'first-session');
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'control: the first authentication did revoke it');
       final settledAt =
           (await enMgr.getEnrollmentById(successorId)).predecessorSettledAt;
-
-      final k = enMgr.buildEnrollmentKey(predecessorId);
-      final revived = (await keyValueStore.get(k))!;
-      final value = EnrollDataStoreValue.fromJson(jsonDecode(revived.data!))
-        ..approval = EnrollApproval(EnrollmentStatus.approved.name);
-      revived.data = jsonEncode(value.toJson());
-      await enMgr.put(predecessorId, revived, EnrollmentStatus.approved);
+      expect(settledAt, isNotNull,
+          reason: 'precondition: the first authentication stamped it');
+      await Future<void>.delayed(Duration(milliseconds: 5));
 
       await authenticateAs(successorId, key, sessionId: 'second-session');
 
-      expect(await stateOf(predecessorId), EnrollmentStatus.approved.name,
-          reason: 'a successor authenticates on every reconnect; settling '
-              'on each one would revoke a deliberately un-revoked '
-              'predecessor again');
       expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
           settledAt,
-          reason: 'the stamp records the FIRST settlement and does not move');
+          reason: 'the stamp records the FIRST authentication and does not '
+              'move');
     });
 
-    test('an enrollment that replaced nothing settles nothing', () async {
-      await enMgr.settlePredecessorOnFirstAuth(etu.primaryEnId);
+    test('two first authentications at once write the stamp once', () async {
+      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
+      final (successorId, _) = await retrofitWithRealKey(predecessorId);
+      final int writesBefore = EnrollmentManager.cacheInvalidations;
+
+      await Future.wait([
+        enMgr.stampFirstAuthentication(successorId),
+        enMgr.stampFirstAuthentication(successorId),
+      ]);
+
+      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
+          isNotNull,
+          reason: 'control: the stamp was written');
+      expect(EnrollmentManager.cacheInvalidations - writesBefore, 1,
+          reason: 'the second stamp re-reads the record inside the mutation '
+              'section and finds it already stamped');
+    });
+
+    test('an enrollment that replaced nothing is not stamped', () async {
+      await enMgr.stampFirstAuthentication(etu.primaryEnId);
 
       expect(await stateOf(etu.primaryEnId), EnrollmentStatus.approved.name,
-          reason: 'an enrollment with no predecessor must pass through the '
-              'settlement untouched');
+          reason: 'an enrollment with no predecessor passes through '
+              'untouched');
       expect((await enMgr.getEnrollmentById(etu.primaryEnId))
               .predecessorSettledAt,
           isNull);
@@ -2306,341 +2130,6 @@ void main() {
               'record, and a plain write re-derives expiresAt from the '
               'retained ttl — silently extending the credential by however '
               'long it waited to authenticate');
-    });
-
-    test('a REVOKED predecessor is left as it is, and the successor is '
-        'settled all the same', () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final (successorId, successorKey) = await retrofitWithRealKey(predecessorId);
-
-      final key = enMgr.buildEnrollmentKey(predecessorId);
-      final atData = await keyValueStore.get(key);
-      final value = EnrollDataStoreValue.fromJson(jsonDecode(atData!.data!));
-      value.approval = EnrollApproval(EnrollmentStatus.revoked.name);
-      atData.data = jsonEncode(value.toJson());
-      await enMgr.put(predecessorId, atData, EnrollmentStatus.revoked);
-
-      await authenticateAs(successorId, successorKey, sessionId: 'revoked-session');
-
-      final after = await keyValueStore.get(key);
-      expect(after?.metaData?.expiresAt, isNull,
-          reason: 'a revoked predecessor is already retired; nothing is '
-              'written onto it');
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'and it stays revoked');
-      expect(
-          (await enMgr.revocationEvents())
-              .where((e) => e.enrollmentId == predecessorId)
-              .map((e) => e.type),
-          isNot(contains(EnrollmentRevocationEventType.superseded)),
-          reason: 'a predecessor found revoked is not revoked again, so no '
-              'supersession is recorded');
-      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
-          isNotNull,
-          reason: 'settled all the same: an un-revoke later restores the '
-              'predecessor, and the successor\'s next authentication must '
-              'not take it away again');
-    });
-
-    // A fully privileged predecessor keeps its life, whatever the successor's
-    // posture.
-    for (final (label, posture) in const <(String, Duration?)>[
-      ('never', null),
-      ('one minute', Duration(minutes: 1)),
-      ('29 days, just inside the grace', Duration(days: 29)),
-      ('31 days, just past the grace', Duration(days: 31)),
-      ('ten years', Duration(days: 3650)),
-    ]) {
-      test('a ROOT predecessor is not revoked by a successor expiring in $label',
-          () async {
-        final rootId = etu.primaryEnId;
-        expect((await enMgr.getEnrollmentById(rootId)).isRootEnrollment, isTrue,
-            reason: 'precondition: the predecessor is fully privileged, which '
-                'is the whole condition');
-
-        final (successorId, successorKey) = await retrofitWithRealKey(rootId,
-            apkamKeysExpiryDuration: posture);
-        await authenticateAs(successorId, successorKey,
-            sessionId: 'root-posture-${posture?.inMinutes ?? 0}');
-
-        expect(
-            (await keyValueStore.get(enMgr.buildEnrollmentKey(rootId)))
-                ?.metaData
-                ?.expiresAt,
-            isNull,
-            reason: 'a root is never put on a clock');
-        expect(await stateOf(rootId), EnrollmentStatus.approved.name,
-            reason: 'and never revoked as a predecessor');
-        expect(
-            (await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
-            isNotNull,
-            reason: 'settled all the same: the stamp is what stops every later '
-                'authentication re-asking, and what records that the '
-                'root\'s children moved');
-        expect(await enMgr.hasUnexpiringRootEnrollment({}), isTrue,
-            reason: 'the atSign keeps a root it can restore itself from');
-      });
-    }
-
-    test('a ROOT predecessor\'s children move onto its successor on the '
-        'successor\'s first authentication', () async {
-      final rootId = etu.primaryEnId;
-      final childId = (await etu.createEnrollments(n: 1)).$1.first;
-      expect(await enMgr.descendantsOf(rootId), contains(childId),
-          reason: 'precondition: the fixture\'s enrollments are approved by '
-              'the root');
-
-      final (successorId, successorKey) = await retrofitWithRealKey(rootId);
-      expect(await enMgr.descendantsOf(successorId), isNot(contains(childId)),
-          reason: 'control: storing the successor moves nothing; the '
-              'authentication does');
-
-      await authenticateAs(successorId, successorKey,
-          sessionId: 'root-adoption');
-
-      expect(await enMgr.descendantsOf(successorId), contains(childId),
-          reason: 'what the root admitted now hangs off its successor');
-      expect(await enMgr.descendantsOf(rootId), isNot(contains(childId)));
-      expect(
-          (await keyValueStore.get(enMgr.buildEnrollmentKey(rootId)))
-              ?.metaData
-              ?.expiresAt,
-          isNull,
-          reason: 'and the root keeps its life');
-    });
-
-    test(
-        'an ORDINARY predecessor is revoked even by a short-lived successor',
-        () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final predecessorBefore = await enMgr.getEnrollmentById(predecessorId);
-      expect(predecessorBefore.namespaces.containsKey('__manage'), isFalse,
-          reason: 'precondition: an ordinary predecessor, not an approver, so '
-              'revoking it strands nothing');
-
-      final (successorId, successorKey) = await retrofitWithRealKey(predecessorId,
-          apkamKeysExpiryDuration: Duration(minutes: 1));
-      await authenticateAs(successorId, successorKey, sessionId: 'ordinary-short');
-
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'a short-lived successor still retires an ordinary '
-              'predecessor: there are other approvers behind it, so nothing '
-              'is stranded and the migration must still make progress');
-    });
-
-    test(
-        'an ordinary predecessor is revoked even when NOTHING could restore a '
-        'root', () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      expect((await enMgr.getEnrollmentById(predecessorId)).isRootEnrollment,
-          isFalse,
-          reason: 'precondition: an ordinary predecessor');
-
-      final rootKey = enMgr.buildEnrollmentKey(etu.primaryEnId);
-      final rootData = await keyValueStore.get(rootKey);
-      final rootValue =
-          EnrollDataStoreValue.fromJson(jsonDecode(rootData!.data!));
-      rootValue.approval = EnrollApproval(EnrollmentStatus.revoked.name);
-      rootData.data = jsonEncode(rootValue.toJson());
-      await enMgr.put(etu.primaryEnId, rootData, EnrollmentStatus.revoked);
-
-      expect(
-          await enMgr.hasUnexpiringRootEnrollment({predecessorId}),
-          isFalse,
-          reason: 'precondition: nothing could restore a root, so a revoke '
-              'that asked the stranding question here would decline');
-
-      final (successorId, successorKey) = await retrofitWithRealKey(predecessorId,
-          apkamKeysExpiryDuration: Duration(minutes: 1));
-      await authenticateAs(successorId, successorKey, sessionId: 'ordinary-noroot');
-
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name,
-          reason: 'the migration must still make progress for ordinary '
-              'credentials, whatever state the atSign\'s roots are in');
-    });
-
-    test('a predecessor revoked between the decision and the write is not '
-        'revoked twice, and the successor is settled', () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final (successorId, successorKey) =
-          await retrofitWithRealKey(predecessorId);
-
-      final key = enMgr.buildEnrollmentKey(predecessorId);
-      final approved = (await keyValueStore.get(key))!;
-      final approvedJson = jsonDecode(approved.data!) as Map<String, dynamic>;
-
-      final revokedValue = EnrollDataStoreValue.fromJson(approvedJson)
-        ..approval = EnrollApproval(EnrollmentStatus.revoked.name);
-      await keyValueStore.put(
-          key, AtData()..data = jsonEncode(revokedValue.toJson()));
-      enMgr.atDataCache[key] = (approved, approvedJson);
-
-      await authenticateAs(successorId, successorKey,
-          sessionId: 'late-decline');
-
-      expect(await stateOf(predecessorId), EnrollmentStatus.revoked.name);
-      expect(
-          (await enMgr.revocationEvents())
-              .where((e) => e.enrollmentId == predecessorId)
-              .map((e) => e.type),
-          isNot(contains(EnrollmentRevocationEventType.superseded)),
-          reason: 'the revoke reads the record it is about to write, not '
-              'the cached snapshot the decision was made on');
-      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
-          isNotNull,
-          reason: 'and the successor is settled, so nothing is re-asked');
-    });
-
-    test('a predecessor found revoked is settled for good: un-revoking it does '
-        'not get it revoked by the next authentication', () async {
-      final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
-      final (successorId, successorKey) = await retrofitWithRealKey(predecessorId);
-
-      final key = enMgr.buildEnrollmentKey(predecessorId);
-      final atData = await keyValueStore.get(key);
-      final value = EnrollDataStoreValue.fromJson(jsonDecode(atData!.data!));
-      value.approval = EnrollApproval(EnrollmentStatus.revoked.name);
-      atData.data = jsonEncode(value.toJson());
-      await enMgr.put(predecessorId, atData, EnrollmentStatus.revoked);
-
-      await authenticateAs(successorId, successorKey, sessionId: 'declined-1');
-      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
-          isNotNull,
-          reason: 'settled: nothing was revoked, and nothing will be');
-
-      final back = await keyValueStore.get(key);
-      final restored = EnrollDataStoreValue.fromJson(jsonDecode(back!.data!));
-      restored.approval = EnrollApproval(EnrollmentStatus.approved.name);
-      back.data = jsonEncode(restored.toJson());
-      await enMgr.put(predecessorId, back, EnrollmentStatus.approved);
-
-      await authenticateAs(successorId, successorKey, sessionId: 'declined-2');
-      expect(await stateOf(predecessorId), EnrollmentStatus.approved.name,
-          reason: 'an un-revoke is an operator\'s decision, and the '
-              'successor\'s next authentication must not overturn it');
-    });
-
-    test('a predecessor that is already gone is not an error, and its '
-        'children still move', () async {
-      final predecessorId = await etu.createPendingEnrollment(
-          appName: 'gone-approver',
-          deviceName: 'device',
-          namespaces: {'__manage': 'rw', 'wavi': 'rw'},
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(etu.primaryEnId, predecessorId);
-      final childId = await etu.createPendingEnrollment(
-          appName: 'gone-child',
-          deviceName: 'device',
-          namespaces: {'wavi': 'rw'},
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(predecessorId, childId);
-      final r = await selfEnroll(predecessorId: predecessorId);
-      final successorId = jsonDecode(r.data!)['enrollmentId'] as String;
-
-      await enMgr.remove(enId: predecessorId);
-      await enMgr.settlePredecessorOnFirstAuth(successorId);
-
-      expect((await enMgr.getEnrollmentById(successorId)).predecessorSettledAt,
-          isNotNull,
-          reason: 'stamped even with nothing to revoke, or every later '
-              'connection re-walks the lookup for a predecessor that is '
-              'never coming back');
-      expect(await enMgr.descendantsOf(successorId), contains(childId),
-          reason: 'the child was an orphan already, and the successor is what '
-              'it should have been hanging off');
-    });
-
-    test('superseding an approver moves what it admitted onto its successor',
-        () async {
-      final middleId = await etu.createPendingEnrollment(
-          appName: 'middle',
-          deviceName: 'device',
-          namespaces: {'__manage': 'rw', 'wavi': 'rw'},
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(etu.primaryEnId, middleId);
-
-      final behindId = await etu.createPendingEnrollment(
-          appName: 'behind',
-          deviceName: 'device',
-          namespaces: {'wavi': 'rw'},
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(middleId, behindId);
-
-      expect(await enMgr.descendantsOf(middleId), contains(behindId),
-          reason: 'precondition: behind really does hang off the middle link');
-
-      final r = await selfEnroll(
-          predecessorId: middleId, appName: 'middle', deviceName: 'device');
-      expect(r.isError, false, reason: '${r.errorMessage}');
-      final successorId = jsonDecode(r.data!)['enrollmentId'] as String;
-
-      await enMgr.settlePredecessorOnFirstAuth(successorId);
-
-      expect(await stateOf(middleId), EnrollmentStatus.revoked.name,
-          reason: 'precondition: the predecessor really was superseded');
-      expect(await enMgr.descendantsOf(successorId), contains(behindId),
-          reason: 'the successor stands where its predecessor stood, so what '
-              'the predecessor admitted hangs off it now');
-      expect(await enMgr.descendantsOf(middleId), isNot(contains(behindId)),
-          reason: 'and no longer off the record that is on its way out');
-
-      await enMgr.remove(enId: middleId);
-      expect(await enMgr.descendantsOf(etu.primaryEnId), contains(behindId),
-          reason: 'revoking the root still reaches it, because the link the '
-              'walk climbs through is the successor and the successor is live');
-    });
-
-    test('re-parenting a child leaves the child own expiry where it was',
-        () async {
-      final middleId = await etu.createPendingEnrollment(
-          appName: 'middle-keeps-child-expiry',
-          deviceName: 'device',
-          namespaces: {'__manage': 'rw', 'wavi': 'rw'},
-          apkamKeysExpiryDuration: null);
-      await etu.approveEnrollment(etu.primaryEnId, middleId);
-
-      final childId = await etu.createPendingEnrollment(
-          appName: 'child-with-an-hour',
-          deviceName: 'device',
-          namespaces: {'wavi': 'rw'},
-          apkamKeysExpiryDuration: Duration(hours: 1));
-      await etu.approveEnrollment(middleId, childId);
-
-      final String childKey = enMgr.buildEnrollmentKey(childId);
-      // NOTE the stored expiry is pulled in ahead of the hour its retained ttl
-      // would re-derive.
-      final DateTime shortened =
-          DateTime.now().toUtc().add(Duration(minutes: 5));
-      await enMgr.put(
-          childId, (await keyValueStore.get(childKey))!,
-          EnrollmentStatus.approved,
-          assertedTimestamps: AtAssertedTimestamps(expiresAt: shortened));
-      final DateTime? before =
-          (await keyValueStore.get(childKey))?.metaData?.expiresAt;
-      expect(before, isNotNull,
-          reason: 'precondition: the child carries a bounded expiry for the '
-              're-parenting to move');
-      expect(before!.isBefore(DateTime.now().toUtc().add(Duration(minutes: 30))),
-          isTrue,
-          reason: 'precondition: the stored expiry sits well inside the hour '
-              'the retained ttl would re-derive');
-
-      final r = await selfEnroll(
-          predecessorId: middleId,
-          appName: 'middle-keeps-child-expiry',
-          deviceName: 'device');
-      expect(r.isError, false, reason: '${r.errorMessage}');
-      final successorId = jsonDecode(r.data!)['enrollmentId'] as String;
-
-      await enMgr.settlePredecessorOnFirstAuth(successorId);
-
-      expect(await enMgr.descendantsOf(successorId), contains(childId),
-          reason: 'precondition: the child really was re-parented, so the '
-              'write under test happened');
-      expect((await keyValueStore.get(childKey))?.metaData?.expiresAt, before,
-          reason: 're-parenting rewrote the child record and let its expiry '
-              'be re-derived, so a child with an hour left gained or lost '
-              'time it was never granted');
     });
   });
   // The stored roster versus the visible one. `getKeys` filters out records

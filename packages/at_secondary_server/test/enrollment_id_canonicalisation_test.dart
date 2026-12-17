@@ -55,13 +55,11 @@ void main() {
       {Map<String, String> namespaces = const {'*': 'rw', '__manage': 'rw'},
       EnrollmentStatus status = EnrollmentStatus.approved,
       String? approvedBy,
-      String? replacing,
       Duration? ttl}) async {
     final v = EnrollDataStoreValue('s', 'app-$id', 'device-$id', 'pk-$id')
       ..namespaces = Map<String, String>.from(namespaces)
       ..approval = EnrollApproval(status.name)
-      ..parentEnrollmentId = approvedBy
-      ..retrofitPredecessorEnrollmentId = replacing;
+      ..parentEnrollmentId = approvedBy;
     await enMgr.put(
         id,
         AtData()
@@ -414,22 +412,6 @@ void main() {
           reason: 'the stored link is folded before it is compared, so a '
               'record written under an unfolded spelling is still swept by '
               'the revoke of the enrollment that admitted it');
-    });
-
-    test('...and the adoption pass re-parents it too', () async {
-      await mint('upper-pred', namespaces: {'*': 'rw', '__manage': 'rw'});
-      await mint('upper-succ',
-          namespaces: {'*': 'rw', '__manage': 'rw'},
-          replacing: 'upper-pred');
-      await mint('upper-kid',
-          namespaces: {'wavi': 'rw'}, approvedBy: 'UPPER-PRED');
-
-      await enMgr.settlePredecessorOnFirstAuth('upper-succ');
-
-      expect((await enMgr.getEnrollmentById('upper-kid')).parentEnrollmentId,
-          'upper-succ',
-          reason: 'the pass runs once, so an unfolded link left behind here '
-              'is orphaned for good');
     });
 
     test('...and still returns nothing for an enrollment that admitted nobody',

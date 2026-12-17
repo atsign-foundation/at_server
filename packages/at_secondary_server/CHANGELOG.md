@@ -1,3 +1,53 @@
+# 3.22.0
+- feat: a retrofit no longer revokes the enrollment it replaced, so copies of
+  one keyfile on other devices keep working and each retrofits in its own
+  time. The old enrollment also keeps the enrollments it approved; they no
+  longer move to the new one, and its key, RSA included, keeps working until
+  it is revoked or expires. It is retired only by `enroll:revoke`, which
+  also revokes everything it approved and stops every copy of its keyfile
+  that has not retrofitted. To retire a lost device, revoke its new
+  enrollment and the one it replaced, then every other enrollment that
+  `enroll:list` shows replacing that one (`retrofitPredecessorEnrollmentId`)
+  whose id is in none of your keyfiles. An enrollment an earlier atServer
+  revoked this way stays revoked; `enroll:unrevoke` restores it.
+
+- feat: an atServer whose telemetry is on names the notification's key in
+  `atsign.keys` on `notification.delivered`, `notification.received`,
+  `notification.expired` and `notification.error`, beside its id in
+  `atsign.notification.ids`. The key is sent only for a key notification,
+  and only when it has at most 255 characters, so a text notification stored
+  before 3.18.0, whose key holds the message itself, never reports it.
+  **Operators:** `atsign.keys` carries the notification's key, so the record
+  name and namespace now reach the telemetry endpoint, beside the two atSigns
+  it already gets.
+
+- feat: an atServer whose telemetry is on sends `enrollment.approved`,
+  `enrollment.revoked` and `enrollment.unrevoked` each time an enrollment
+  changes to that state: `enroll:approve`, a CRAM `enroll:request` approved
+  on the spot, a retrofit's successor, a revoke and each
+  enrollment it takes by cascade, `enroll:unrevoke`, and `primary` minted or
+  reinstated from the legacy credential. `primary` minted at startup, before
+  telemetry starts, is not reported. Each event is sent once the enrollment's
+  record is written, so an act whose write fails sends nothing, and a revoke
+  that fails part-way through its cascade still reports each enrollment it
+  wrote; running it again reports the rest. Each event carries the
+  enrollment's id in `atsign.enrollment.id`, and `atsign.enrollment.by` with
+  the enrollment that acted when that connection proved it with pkam. A
+  revocation by cascade also carries `atsign.enrollment.cascaded_from`, the
+  enrollment the revoke named. Requests, denials, deletions and expiries send
+  nothing, since an unauthenticated connection holding a passcode can cause
+  them in bulk.
+
+- feat: each entry in a `lifecycle.heartbeat`'s
+  `atsign.atserver.connected_enrollments` also carries the app name on the
+  enrollment's record, in `atsign.enrollment.app_name`, and whether its
+  namespaces include `__manage`, in `atsign.enrollment.manage`. Both are
+  read from the enrollment record when the connection authenticates with
+  `pkam:`, not from the app name a client claims in `from:`, so the heartbeat
+  reads no enrollment records. Nothing else from the record is sent; the
+  device name never is. An entry whose app name or manage flag is not known,
+  or whose app name has more than 64 characters, leaves that attribute out.
+
 # 3.21.0
 - fix: an atServer closes the connection, writing nothing, when a client sends
   `@exit`, rather than answering it with AT0003.

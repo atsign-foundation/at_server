@@ -129,13 +129,11 @@ void main() {
   String recordFor(String id,
       {Map<String, String> namespaces = const {'wavi': 'rw'},
       EnrollmentStatus status = EnrollmentStatus.approved,
-      String? approvedBy,
-      String? replacing}) {
+      String? approvedBy}) {
     final v = EnrollDataStoreValue('sid', 'app-$id', 'device-$id', 'pk-$id')
       ..namespaces = Map<String, String>.from(namespaces)
       ..approval = EnrollApproval(status.name)
-      ..parentEnrollmentId = approvedBy
-      ..retrofitPredecessorEnrollmentId = replacing;
+      ..parentEnrollmentId = approvedBy;
     return jsonEncode(v.toJson());
   }
 
@@ -267,32 +265,6 @@ void main() {
           reason: 'the reaped root is skipped and the live one is still '
               'counted; a throw here refuses every revoke while an '
               'unexpiring root stands');
-    });
-
-    test('does not stop the adoption pass part way through', () async {
-      final store = _ReapingKeyStore(keyValueStore);
-      final mgr = EnrollmentManager(store, alice);
-      final predecessorId = Uuid().v4();
-      final successorId = Uuid().v4();
-      final goneChildId = Uuid().v4();
-      final liveChildId = Uuid().v4();
-      await persist(predecessorId, recordFor(predecessorId, namespaces: root));
-      await persist(
-          successorId,
-          recordFor(successorId,
-              namespaces: root, replacing: predecessorId));
-      await persist(goneChildId,
-          recordFor(goneChildId, approvedBy: predecessorId));
-      await persist(liveChildId,
-          recordFor(liveChildId, approvedBy: predecessorId));
-      store.reapOnEnumeration.add(mgr.buildEnrollmentKey(goneChildId));
-
-      await mgr.settlePredecessorOnFirstAuth(successorId);
-
-      expect((await mgr.getEnrollmentById(liveChildId)).parentEnrollmentId,
-          successorId,
-          reason: 'the pass runs once and never runs again, so a reaped '
-              'child must not carry off the children behind it');
     });
   });
 

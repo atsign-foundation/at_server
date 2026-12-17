@@ -115,8 +115,8 @@ void main() {
 
       expect(EnrollDataStoreValue.fromJson(json).predecessorSettledAt,
           DateTime.utc(2026, 8, 31, 12, 34, 56, 789),
-          reason: 'a successor stamped by an earlier build must not read back '
-              'as unsettled, or it settles its predecessor a second time');
+          reason: 'a successor stamped by an earlier build reads back as '
+              'stamped, so it is never stamped a second time');
       expect(
           EnrollDataStoreValue.fromJson(json).toJson().keys,
           isNot(contains('predecessorCapArmedAt')),

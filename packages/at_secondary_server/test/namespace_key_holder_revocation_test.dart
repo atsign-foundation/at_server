@@ -73,8 +73,8 @@ void main() {
   Future<String?> lastRevokedAt() async =>
       (await infons('app'))['lastRevokedAt'] as String?;
 
-  /// The moment the history says [id] was revoked or superseded, read off the
-  /// stored event rather than through the derivation under test.
+  /// The moment the history says [id] was revoked, read off the stored event
+  /// rather than through the derivation under test.
   Future<String> revocationOf(String id) async {
     final es = (await enMgr.revocationEvents())
         .where((e) =>
@@ -246,19 +246,6 @@ void main() {
           approver,
           reason: 'precondition: E3 went by the cascade');
       expect(await lastKeyHolderRevokedAt(), await revocationOf(e3));
-    });
-
-    test(
-        'E2, over whose connection a namespace-key advertisement was written, '
-        "superseded by its retrofit's first authentication", () async {
-      final e2 = await enrolled('e2', {'app': 'rw'});
-      connectAs(e2);
-      await writeAdvertisement('nskey-generation-1');
-      final (successor, key) = await retrofit(e2);
-
-      await authenticateAs(successor, key);
-
-      expect(await lastKeyHolderRevokedAt(), await revocationOf(e2));
     });
   });
 
@@ -454,15 +441,40 @@ void main() {
             'where every revocation is');
   });
 
-  test('A legacy enrollment superseded by its own retrofit does not move it',
-      () async {
+  test('A retrofit moves neither', () async {
     final e2 = await enrolled('e2', {'app': 'rw'});
+    connectAs(e2);
+    await writeAdvertisement('nskey-generation-1');
+    final String? revokedBefore = await lastRevokedAt();
+    final String? keyHolderRevokedBefore = await lastKeyHolderRevokedAt();
     final (successor, key) = await retrofit(e2);
 
     await authenticateAs(successor, key);
 
-    expect(await lastKeyHolderRevokedAt(), isNull);
-    expect(await lastRevokedAt(), await revocationOf(e2));
+    expect((await enMgr.getEnrollmentById(successor)).predecessorSettledAt,
+        isNotNull,
+        reason: 'precondition: S has first authenticated');
+    expect(await lastRevokedAt(), revokedBefore);
+    expect(await lastKeyHolderRevokedAt(), keyHolderRevokedBefore);
+  });
+
+  test('A supersession recorded by an earlier atServer still counts',
+      () async {
+    const String at = '2026-08-31T12:34:56.789Z';
+    await keyValueStore.put(
+        enMgr.buildRevocationEventKey('recorded-by-an-earlier-atserver'),
+        AtData()
+          ..data = jsonEncode({
+            'event': 'superseded',
+            'enrollmentId': 'a-superseded-enrollment',
+            'at': at,
+            'namespaces': {'app': 'rw'},
+            'byEnrollmentId': 'its-successor',
+            'keyHolder': false,
+          }),
+        skipCommit: true);
+
+    expect(await lastRevokedAt(), at);
   });
 
   test(
@@ -603,17 +615,6 @@ void main() {
       final e2 = await enrolled('e2', {'app': 'rw'});
 
       await revoke(e2);
-
-      expect(await lastRevokedAt(), await revocationOf(e2));
-    });
-
-    test(
-        'E2, whose record has never carried a key package, superseded by its '
-        "retrofit's first authentication", () async {
-      final e2 = await enrolled('e2', {'app': 'rw'});
-      final (successor, key) = await retrofit(e2);
-
-      await authenticateAs(successor, key);
 
       expect(await lastRevokedAt(), await revocationOf(e2));
     });

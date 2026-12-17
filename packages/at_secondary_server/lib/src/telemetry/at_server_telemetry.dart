@@ -62,12 +62,13 @@ final class AtServerTelemetry {
   }
 
   /// Sends the event [name], which must be in the atServer's namespace, or
-  /// logs why it was dropped. [notificationIds] names the notifications the
-  /// event is about.
+  /// logs why it was dropped. [notificationIds] and [keys] name the
+  /// notifications the event is about.
   void emitEvent(
     String name, {
     Map<String, Object?> attributes = const {},
     List<String> notificationIds = const <String>[],
+    List<String> keys = const <String>[],
   }) {
     final AtTelemetry? telemetry = _telemetry;
     if (telemetry == null) {
@@ -84,7 +85,7 @@ final class AtServerTelemetry {
     // take the server down, so log and drop the event instead.
     try {
       telemetry.event(name,
-          attributes: attributes, notificationIds: notificationIds);
+          attributes: attributes, notificationIds: notificationIds, keys: keys);
     } on ArgumentError catch (error) {
       logger.warning('Ignoring invalid telemetry event $name: '
           '${error.name} ${error.message}');

@@ -79,13 +79,12 @@ class EnrollDataStoreValue {
   /// The enrollment this one REPLACED in a retrofit, its predecessor, or
   /// null for every other origin.
   ///
-  /// ⛔ Revocation does NOT cascade along this edge: a retrofit REPLACES, so
-  /// revoking a superseded credential must not take the one that superseded
-  /// it.
+  /// ⛔ Revocation does NOT cascade along this edge, either way: a
+  /// predecessor and each of its successors are separate credentials.
   String? retrofitPredecessorEnrollmentId;
 
-  /// When this enrollment settled what it replaced, at its first PKAM
-  /// authentication; null while that is still open.
+  /// When this retrofit successor first authenticated with PKAM; null until
+  /// then, and for every other enrollment.
   DateTime? predecessorSettledAt;
 
   /// The at-rest shape of this record: 1 for every record this build writes,

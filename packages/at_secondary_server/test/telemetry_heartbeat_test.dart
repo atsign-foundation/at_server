@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:at_secondary/src/connection/inbound/connected_enrollment.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_pool.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry.dart';
@@ -22,7 +24,7 @@ void main() {
 
   InboundConnectionPool pool() => atServer.inboundConnectionManager.pool;
 
-  Map<String, int> connectedEnrollments() {
+  Map<String, ConnectedEnrollment> connectedEnrollments() {
     reads++;
     return pool().getConnectedEnrollments();
   }
@@ -86,9 +88,183 @@ void main() {
     expect(await nextHeartbeat(), {
       'atsign.atserver.connected_enrollment_count': 1,
       'atsign.atserver.connected_enrollments': [
-        {'atsign.enrollment.id': 'primary', 'atsign.connection.count': 1},
+        {
+          'atsign.enrollment.id': 'primary',
+          'atsign.connection.count': 1,
+          'atsign.enrollment.app_name': 'legacy',
+          'atsign.enrollment.manage': true,
+        },
       ],
     });
+  });
+
+  test(
+      "An APKAM connection is listed with its enrollment's app name and "
+      'manage flag', () async {
+    final _Connection connection = _Connection();
+    final String e1 = await apkamPkam(connection,
+        appName: 'cc_management',
+        deviceName: 'phone',
+        namespaces: {'cc_management': 'rw'});
+    connection.metadata.appName = 'claimed_by_from';
+    open([connection]);
+
+    expect(await nextHeartbeat(), {
+      'atsign.atserver.connected_enrollment_count': 1,
+      'atsign.atserver.connected_enrollments': [
+        {
+          'atsign.enrollment.id': e1,
+          'atsign.connection.count': 1,
+          'atsign.enrollment.app_name': 'cc_management',
+          'atsign.enrollment.manage': false,
+        },
+      ],
+    });
+  });
+
+  test('An enrollment holding __manage is listed with manage true', () async {
+    final _Connection endpoint = _Connection();
+    final _Connection management = _Connection();
+    final String e1 = await apkamPkam(endpoint,
+        appName: 'cc_management',
+        deviceName: 'phone',
+        namespaces: {'cc_management': 'rw'});
+    final String e2 = await apkamPkam(management,
+        appName: 'cc_management',
+        deviceName: 'backend',
+        namespaces: {'*': 'rw', '__manage': 'rw'});
+    open([endpoint, management]);
+
+    final Map<String, Object?> heartbeat = await nextHeartbeat();
+
+    expect(heartbeat['atsign.atserver.connected_enrollment_count'], 2);
+    expect(
+        heartbeat['atsign.atserver.connected_enrollments'],
+        unorderedEquals([
+          {
+            'atsign.enrollment.id': e1,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.app_name': 'cc_management',
+            'atsign.enrollment.manage': false,
+          },
+          {
+            'atsign.enrollment.id': e2,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.app_name': 'cc_management',
+            'atsign.enrollment.manage': true,
+          },
+        ]));
+  });
+
+  test('An app name or manage flag that is not known is left out of its entry',
+      () async {
+    final String e1 = Uuid().v4();
+    final String e2 = Uuid().v4();
+    final String e3 = Uuid().v4();
+    open([
+      _apkam(e1),
+      _apkam(e2)..metadata.enrollmentAppName = 'chat',
+      _apkam(e3)..metadata.enrollmentManage = true,
+    ]);
+
+    final Map<String, Object?> heartbeat = await nextHeartbeat();
+
+    expect(heartbeat['atsign.atserver.connected_enrollment_count'], 3);
+    expect(
+        heartbeat['atsign.atserver.connected_enrollments'],
+        unorderedEquals([
+          {'atsign.enrollment.id': e1, 'atsign.connection.count': 1},
+          {
+            'atsign.enrollment.id': e2,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.app_name': 'chat',
+          },
+          {
+            'atsign.enrollment.id': e3,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.manage': true,
+          },
+        ]));
+  });
+
+  test(
+      'An app name longer than 64 characters is left out, and its entry is '
+      'kept', () async {
+    final String e1 = Uuid().v4();
+    final String e2 = Uuid().v4();
+    final String longest = 'a' * 64;
+    final String overlong = 'b' * 65;
+    open([
+      _apkam(e1)
+        ..metadata.enrollmentAppName = longest
+        ..metadata.enrollmentManage = false,
+      _apkam(e2)
+        ..metadata.enrollmentAppName = overlong
+        ..metadata.enrollmentManage = false,
+    ]);
+
+    final Map<String, Object?> heartbeat = await nextHeartbeat();
+
+    expect(heartbeat['atsign.atserver.connected_enrollment_count'], 2);
+    expect(
+        heartbeat['atsign.atserver.connected_enrollments'],
+        unorderedEquals([
+          {
+            'atsign.enrollment.id': e1,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.app_name': longest,
+            'atsign.enrollment.manage': false,
+          },
+          {
+            'atsign.enrollment.id': e2,
+            'atsign.connection.count': 1,
+            'atsign.enrollment.manage': false,
+          },
+        ]));
+  });
+
+  test(
+      "An enrollment's app name and manage flag come from whichever of its "
+      'connections knows them', () async {
+    final String e1 = Uuid().v4();
+    open([
+      _apkam(e1),
+      _apkam(e1)
+        ..metadata.enrollmentAppName = 'chat'
+        ..metadata.enrollmentManage = false,
+    ]);
+
+    expect(await nextHeartbeat(), {
+      'atsign.atserver.connected_enrollment_count': 1,
+      'atsign.atserver.connected_enrollments': [
+        {
+          'atsign.enrollment.id': e1,
+          'atsign.connection.count': 2,
+          'atsign.enrollment.app_name': 'chat',
+          'atsign.enrollment.manage': false,
+        },
+      ],
+    });
+  });
+
+  test("The enrollment's device name is never sent", () async {
+    const String deviceName = 'device-name-that-stays-on-the-atserver';
+    final _Connection connection = _Connection();
+    final String e1 = await apkamPkam(connection,
+        appName: 'chat', deviceName: deviceName, namespaces: {'wavi': 'rw'});
+    open([connection]);
+
+    final Map<String, Object?> heartbeat = await nextHeartbeat();
+
+    expect(jsonEncode(heartbeat), isNot(contains(deviceName)));
+    expect(heartbeat['atsign.atserver.connected_enrollments'], [
+      {
+        'atsign.enrollment.id': e1,
+        'atsign.connection.count': 1,
+        'atsign.enrollment.app_name': 'chat',
+        'atsign.enrollment.manage': false,
+      },
+    ]);
   });
 
   test('A CRAM connection is neither listed nor counted', () async {

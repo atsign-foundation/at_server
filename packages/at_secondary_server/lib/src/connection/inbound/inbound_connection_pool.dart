@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:at_secondary/src/connection/inbound/connected_enrollment.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_logger.dart';
@@ -177,11 +178,13 @@ class InboundConnectionPool {
   }
 
   /// Returns, for each enrollment with an active connection authenticated by
-  /// pkam as this atServer's atSign, how many such connections it has. A
+  /// pkam as this atServer's atSign, how many such connections it has and
+  /// the app name and manage flag its pkam read from the enrollment. A
   /// legacy pkam connection counts toward primary; CRAM, other atSigns and
   /// unauthenticated connections are not counted.
-  Map<String, int> getConnectedEnrollments() {
-    final Map<String, int> counts = <String, int>{};
+  Map<String, ConnectedEnrollment> getConnectedEnrollments() {
+    final Map<String, ConnectedEnrollment> enrollments =
+        <String, ConnectedEnrollment>{};
     for (final InboundConnection connection in _connections.toList()) {
       final AtConnectionMetaData metaData = connection.metaData;
       if (connection.isInValid() ||
@@ -192,11 +195,15 @@ class InboundConnectionPool {
         continue;
       }
       if (metaData.enrollmentId case final String enrollmentId) {
-        counts.update(enrollmentId, (int count) => count + 1,
-            ifAbsent: () => 1);
+        final ConnectedEnrollment? seen = enrollments[enrollmentId];
+        enrollments[enrollmentId] = ConnectedEnrollment(
+          (seen?.connectionCount ?? 0) + 1,
+          appName: seen?.appName ?? metaData.enrollmentAppName,
+          manage: seen?.manage ?? metaData.enrollmentManage,
+        );
       }
     }
-    return counts;
+    return enrollments;
   }
 
   /// Return total capacity of connection manager of connection pool.

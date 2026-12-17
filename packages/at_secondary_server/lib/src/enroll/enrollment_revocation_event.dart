@@ -7,7 +7,8 @@ enum EnrollmentRevocationEventType {
   unrevoked,
 
   /// The enrollment became revoked because the one that replaced it in a
-  /// retrofit authenticated for the first time.
+  /// retrofit authenticated for the first time. Only atServers from 3.16.4
+  /// to 3.21.x record it; it is still read from stored history.
   superseded,
 }
 
