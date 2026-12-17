@@ -17,14 +17,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "14.1.0"
-  archive:
-    dependency: transitive
-    description:
-      name: archive
-      sha256: a96e8b390886ee8abb49b7bd3ac8df6f451c621619f52a26e815fdcf568959ff
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.9"
   args:
     dependency: "direct main"
     description:
@@ -37,10 +29,10 @@ packages:
     dependency: transitive
     description:
       name: asn1lib
-      sha256: "9a8f69025044eb466b9b60ef3bc3ac99b4dc6c158ae9c56d25eeccf5bc56d024"
+      sha256: ee77cac69a65f809e24c902f68c0e7c733312d301b367cc698cc3aed8b6c884a
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.5"
+    version: "1.6.9"
   async:
     dependency: transitive
     description:
@@ -61,10 +53,10 @@ packages:
     dependency: "direct main"
     description:
       name: at_chops
-      sha256: e49157e61326187966cef438f65ee28854565f9694de23475f43427ee3070fee
+      sha256: "85cbf3d51a9fe267d6e0a8fce7ca3ce6d9779a18cc7452f64acc0d425e1fcb46"
       url: "https://pub.dev"
     source: hosted
-    version: "3.6.0"
+    version: "3.10.1"
   at_commons:
     dependency: "direct main"
     description:
@@ -127,14 +119,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.7.0"
-  better_cryptography:
-    dependency: transitive
-    description:
-      name: better_cryptography
-      sha256: "67573ef169a3584710038f92e81b75c7790933af782a83ba8f71893496493de3"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.0+1"
   boolean_selector:
     dependency: transitive
     description:
@@ -279,14 +263,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
-  dart_periphery:
-    dependency: transitive
-    description:
-      name: dart_periphery
-      sha256: "1c933dae787d65e6e66ee89db4a58ed74dc9213b83cea10c344585a256ca498a"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.9.20"
   dart_style:
     dependency: transitive
     description:
@@ -299,18 +275,18 @@ packages:
     dependency: "direct main"
     description:
       name: ecdsa
-      sha256: "13b4e01ac140575cf88ef5e5268f92b8dd0a67a26c60a1b74e67d146068dc246"
+      sha256: "2dc8eba134a10b850a510e12d51edfef4c3792d1c8c651909b66b4dddbbef229"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.2"
+    version: "0.2.0"
   elliptic:
     dependency: "direct dev"
     description:
       name: elliptic
-      sha256: "67931d408faa353bdebac9f7a1df0c3f6f828f4e8439cdf084573cd1601a2f4b"
+      sha256: "03a7c29e3b7c952cf4612fec0496188e9ae686bd00195f784568aefc24894d99"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.12"
+    version: "0.4.0"
   encrypt:
     dependency: "direct main"
     description:
@@ -527,14 +503,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.9.1"
-  platform:
-    dependency: transitive
-    description:
-      name: platform
-      sha256: "5d6b1b0036a5f331ebc77c850ebc8506cbc1e9416c27e59b439f917a902a4984"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.6"
   pointycastle:
     dependency: transitive
     description:
@@ -551,30 +519,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.5.2"
-  posix:
-    dependency: transitive
-    description:
-      name: posix
-      sha256: bc1bad54ad2b735816e31f8d4600cfde6c7839975085ddfbca48b6c9f7c4044e
-      url: "https://pub.dev"
-    source: hosted
-    version: "6.5.2"
   pqcrypto:
     dependency: transitive
     description:
       name: pqcrypto
-      sha256: fa8bd7eac5ccb4389f4003715a79b1b601ca9439cb81d1174a1e06da75306b39
+      sha256: "0e39670703f1055d362bfd3e5b91f6ecc09e6acc6ead6992738fdb9a0db8a02c"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.1"
-  process:
-    dependency: transitive
-    description:
-      name: process
-      sha256: c6248e4526673988586e8c00bb22a49210c258dc91df5227d5da9748ecf79744
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.0.5"
+    version: "0.5.0"
   pub_semver:
     dependency: transitive
     description:
