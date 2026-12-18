@@ -6,7 +6,7 @@ Feature: A connection has at most one monitor feed
   pushes the earlier feed had already queued go out first, once. The feed
   ends when the connection closes. Live notifications reach a connection
   in the order the atServer queued them. With an epoch, monitor first
-  writes the stored notifications after that epoch whose key matches the
+  writes the stored notifications at or after that epoch whose key matches the
   regex (sender is not matched, as today), then the live pushes queued
   meanwhile, each notification once. If reading the stored notifications
   fails, monitor is refused with that error and the connection is closed,
@@ -87,13 +87,13 @@ Feature: A connection has at most one monitor feed
     Then the connection is written n1 and then n2
 
   Scenario: Replay is written before live pushes, each notification once
-    Given notification n1 is stored after epoch t
+    Given notification n1 is stored at or after epoch t
     And a client runs monitor:<t> on a connection
     When notification n2 is stored and queued while the replay is reading the store
     Then the connection is written n1 and then n2, each once
 
   Scenario: Replay matches the key only and live delivery matches the key or the sender
-    Given a stored notification from @bob for key phone.buzz after epoch t
+    Given a stored notification from @bob for key phone.buzz at or after epoch t
     When a client runs monitor:<t> with regex ^bob, which the sender bob matches and the key @alice:phone.buzz@bob does not
     Then the stored notification is not replayed
     And a live notification from @bob for key phone.buzz is written
