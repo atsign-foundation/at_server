@@ -13,7 +13,7 @@ dependencies:
   hex: ^0.2.0
   at_persistence_secondary_server: ^4.3.5
   at_demo_data: ^1.2.0
-  at_chops: ^3.5.0
+  at_chops: ^3.10.0
   at_lookup: ^3.7.0
   at_commons: ^5.11.0
   at_utils: ^3.3.0
@@ -22,7 +22,7 @@ dependencies:
   crypton: ^2.2.1
   crypto: ^3.0.6
   encrypt: ^5.0.3
-  elliptic: ^0.3.11
+  elliptic: ^0.4.0
 
 
 dev_dependencies:

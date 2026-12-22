@@ -1,3 +1,11 @@
+# 3.22.1
+- build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
+  which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
+  Neither affects signature verification, which is all the atServer uses
+  pqcrypto for.
+- build: ecdsa 0.2.0 and elliptic 0.4.0, which at_chops 3.10.0 requires.
+  ECDSA verification is unchanged for ecc_secp256r1 with SHA-256.
+
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
   one keyfile on other devices keep working and each retrofits in its own
