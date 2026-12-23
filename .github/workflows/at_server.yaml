@@ -607,8 +607,8 @@ jobs:
           mkdir -p /home/runner/.atsign/keys
           wget https://github.com/atsign-foundation/noports/releases/latest/download/sshnp-linux-x64.tgz
           tar -xvf sshnp-linux-x64.tgz sshnp/at_activate sshnp/atsc
-          sshnp/at_activate -a @$AT_SIGN_1 -c $CRAM_KEY_1 -r root.atsign.wtf
-          sshnp/at_activate -a @$AT_SIGN_2 -c $CRAM_KEY_2 -r root.atsign.wtf
+          sshnp/at_activate onboard --posture legacy -a @$AT_SIGN_1 -c $CRAM_KEY_1 -r root.atsign.wtf
+          sshnp/at_activate onboard --posture legacy -a @$AT_SIGN_2 -c $CRAM_KEY_2 -r root.atsign.wtf
 
       - name: End-to-end test
         working-directory: ${{ env.e2etest-working-directory }}
