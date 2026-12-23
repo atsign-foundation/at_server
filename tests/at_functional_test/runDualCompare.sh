@@ -7,11 +7,8 @@
 #   ./runDualCompare.sh [BASE_PORT]
 #
 # The root/secondary binaries are always recompiled, through buildve.sh, which
-# compiles, copies and builds as one act. `--build` used to make that optional
-# and is now accepted and ignored: reusing binaries staged by a previous run
-# produced an image whose provenance labels named THIS tree while its contents
-# came from whatever built them last, which is the lie those labels exist to
-# prevent.
+# compiles, copies and builds as one act, so the image's labels name the tree
+# its binaries came from. `--build` is accepted and ignored.
 #
 # Optional VE base port, as in runLocal.sh: set VIRTUALENV_BASE_PORT (env) or
 # pass it as a positional argument. Shifts the whole VE port range —
@@ -27,11 +24,7 @@ PERSIST_PKG="${repoDir}/packages/at_persistence_secondary_server"
 
 for arg in "$@"; do
   case "$arg" in
-    # Accepted and ignored. The compile is unconditional now: buildve.sh
-    # compiles, copies and builds as one act, because skipping the compile
-    # produced an image whose labels named this tree while its binaries came
-    # from whatever built them last. Kept as a no-op rather than an error so
-    # an existing invocation does not start failing.
+    # Accepted and ignored: the compile is unconditional.
     --build) echo "note: --build is now the default and is ignored" ;;
     *) VIRTUALENV_BASE_PORT="$arg" ;;
   esac
@@ -59,14 +52,8 @@ trap 'docker rm -f "$CONT" >/dev/null 2>&1 || true' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# buildve.sh compiles, copies AND builds, and it is the only builder that
-# LABELS the image — an unlabelled VE is indistinguishable from one built by
-# anybody else, which is why a cross-repo run against one proves nothing.
-#
-# ⚠️ Note this differs from the previous behaviour: the compile used to be
-# skippable with --build, and is not any more. Skipping it produced an image
-# whose labels named this tree while its binaries came from whatever built
-# them last — precisely the provenance lie the labels exist to stop.
+# NOTE buildve.sh is the only builder that labels the image, and it always
+# compiles first, so the labels name the tree the binaries came from.
 echo "== build VE image (with libsqlite3) =="
 bash "${repoDir}/tools/build_virtual_environment/buildve.sh" -t "$veImage" || exit 1
 
