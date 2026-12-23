@@ -71,11 +71,3 @@ live_rig_container_name() {
 live_rig_image() {
   echo "at_virtual_env:local-$(printf '%s' "$1" | git hash-object --stdin | cut -c1-12)"
 }
-
-# Builds the VE from the checkout at [repoDir] as [image], then also tags it
-# at_virtual_env:local, the image at_client_sdk's local live packs run.
-live_rig_build_ve() {
-  local repoDir="$1" image="$2"
-  bash "${repoDir}/tools/build_virtual_environment/buildve.sh" -t "$image" || return 1
-  docker tag "$image" at_virtual_env:local
-}

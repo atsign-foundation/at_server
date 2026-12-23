@@ -68,7 +68,7 @@ trap 'exit 143' TERM
 # whose labels named this tree while its binaries came from whatever built
 # them last — precisely the provenance lie the labels exist to stop.
 echo "== build VE image (with libsqlite3) =="
-live_rig_build_ve "$repoDir" "$veImage" || exit 1
+bash "${repoDir}/tools/build_virtual_environment/buildve.sh" -t "$veImage" || exit 1
 
 echo "== run container in DUAL mode =="
 # No --rm: the DB snapshot is taken from the *stopped* container, so it has to

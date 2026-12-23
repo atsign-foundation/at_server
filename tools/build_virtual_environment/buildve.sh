@@ -5,7 +5,8 @@
 # rather than an assumption.
 #
 # Usage: buildve.sh [-t <tag>] [-q]
-#   -t   image tag to produce (default: at_virtual_env:local)
+#   -t   image tag to produce (default: at_virtual_env:local, the image
+#        at_client_sdk's local live packs run unless told otherwise)
 #   -q   quieter docker output
 #
 # Why this exists at all
