@@ -311,7 +311,11 @@ class SqliteAtKeyValueStore
     for (final k in keys) {
       // Expiry deletes are local-only maintenance: purge the row and its
       // commit entry, never advance the commit id.
-      await _remove(k, skipCommit: true, onlyIfExpired: true);
+      try {
+        await _remove(k, skipCommit: true, onlyIfExpired: true);
+      } on KeyRemovalSettled {
+        continue;
+      }
     }
     return true;
   }

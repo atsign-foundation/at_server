@@ -249,10 +249,12 @@ keystore) with overlap guards, plus a periodic key-expiry sweep that
 calls `keyValueStore.deleteExpiredKeys()` — see `at_secondary_impl.dart`.
 The sweep can run beside ordinary writes: it removes a key it listed
 only if that key is still expired when its turn comes. Its pre-remove
-hooks run before that decision. When writes and removals of one key
-overlap, the record, its expiry and its latest commit entry are those
-of the last of them; a removal takes its place once its pre-remove
-hooks have finished.
+hooks run before that decision. A hook whose work must not happen for
+a kept key deals with the key itself and throws `KeyRemovalSettled`,
+and the sweep goes on to its next key (the atServer's enrollment hook
+does this). When writes and removals of one key overlap, the record,
+its expiry and its latest commit entry are those of the last of them;
+a removal takes its place once its pre-remove hooks have finished.
 
 ## Migration / iteration primitives
 

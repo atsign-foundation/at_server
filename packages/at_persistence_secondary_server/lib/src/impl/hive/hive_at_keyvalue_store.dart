@@ -628,6 +628,8 @@ class HiveAtKeyValueStore
           await _remove(element, skipCommit: true, onlyIfExpired: true);
         } on KeyNotFoundException {
           continue;
+        } on KeyRemovalSettled {
+          continue;
         }
       }
       result = true;

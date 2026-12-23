@@ -48,7 +48,9 @@ abstract interface class AtKeyValueStore<K, V, T>
   /// or removed after the pass listed it, as it is, with its commit
   /// entry, and do not run its post-remove hooks. Its pre-remove
   /// hooks have run by then, so a hook being called does not mean
-  /// the key is removed.
+  /// the key is removed. A hook whose work must not happen for a
+  /// kept key deals with the key itself and throws
+  /// [KeyRemovalSettled], and the pass goes on to its next key.
   @override
   Future<bool> deleteExpiredKeys();
 

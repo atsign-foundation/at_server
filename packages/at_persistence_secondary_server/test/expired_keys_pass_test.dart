@@ -311,6 +311,75 @@ void main() {
         });
       });
 
+      group(
+          'Given two expired records and a pre-remove hook that deals with the first itself',
+          () {
+        const String otherKey = 'other.wavi@alice';
+
+        /// The first key the hook is called for, which it deals with itself.
+        String? first;
+
+        setUp(() async {
+          first = null;
+          await ks.put(otherKey, record('old', ttl: 1));
+          await storeExpiredRecord();
+          ks.preRemoveHooks.add((k, {required bool skipCommit}) async {
+            first ??= k;
+            if (k == first) throw const KeyRemovalSettled();
+          });
+        });
+
+        test(
+            'when deleteExpiredKeys runs, then it leaves the first record as the hook left it and removes the second',
+            () async {
+          final commitIds = {
+            for (final k in [key, otherKey])
+              k: ks.commitLog!.getLatestCommitEntry(k)?.commitId
+          };
+          expect(commitIds.values, everyElement(isNotNull));
+          final postRemoves = recordPostRemoves();
+
+          expect(await ks.deleteExpiredKeys(), isTrue);
+
+          expect(first, isIn([key, otherKey]));
+          final second = first == key ? otherKey : key;
+          for (final MapEntry(key: name, value: store)
+              in storesUnderTest().entries) {
+            expect(await store.exists(first!), isTrue,
+                reason: '$name holds the first record');
+            expect((await store.get(first!))!.data, 'old');
+            expect(store.commitLog!.getLatestCommitEntry(first!)?.commitId,
+                commitIds[first],
+                reason: '$name holds the first record\'s commit entry');
+            expect(await store.exists(second), isFalse,
+                reason: '$name holds no second record');
+            expect(store.commitLog!.getLatestCommitEntry(second), isNull,
+                reason: '$name holds no commit entry of the second record');
+          }
+          expect(postRemoves, [second]);
+        });
+
+        test(
+            'when remove is called for the first record, then the remove throws KeyRemovalSettled and the record stays',
+            () async {
+          final commitId = ks.commitLog!.getLatestCommitEntry(key)?.commitId;
+          expect(commitId, isNotNull);
+          final postRemoves = recordPostRemoves();
+
+          await expectLater(ks.remove(key), throwsA(isA<KeyRemovalSettled>()));
+
+          for (final MapEntry(key: name, value: store)
+              in storesUnderTest().entries) {
+            expect(await store.exists(key), isTrue,
+                reason: '$name holds the record');
+            expect(
+                store.commitLog!.getLatestCommitEntry(key)?.commitId, commitId,
+                reason: '$name holds the record\'s commit entry');
+          }
+          expect(postRemoves, isEmpty);
+        });
+      });
+
       group('Given a key that the store does not hold', () {
         test(
             'when remove is called for it, then the remove is committed as a delete and its post-remove hooks run',
