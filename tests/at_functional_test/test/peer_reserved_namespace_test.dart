@@ -80,7 +80,7 @@ void main() {
       SecureSocket socket,
       Future<String?> Function() next,
       String cookie
-    ) = await polAs(jeremy, jeremyClient, xavierAddress);
+    ) = await polAs(jeremy, jeremyClient, xavierAddress, called: xavier);
     addTearDown(socket.destroy);
     addTearDown(() => send(jeremyClient, 'delete:$cookie'));
     return (socket, next);

@@ -29,13 +29,16 @@ Future<OutboundConnectionFactory> clientOf(String atSign) async {
 Future<String> send(OutboundConnectionFactory client, String command) async =>
     (await client.sendRequestToServer(command)).trim();
 
-/// A connection to the atServer at [address] on which [peer] has proved
-/// itself by pol, presenting the virtualenv's client certificate as every
-/// atServer in it does to another, and the reader of its answers.
-/// [peerClient], a client of [peer]'s own atServer, publishes the pol cookie,
-/// which is removed at tear-down.
-Future<(SecureSocket, Future<String?> Function())> polAs(String peer,
-    OutboundConnectionFactory peerClient, SecondaryAddress address) async {
+/// A connection to the atServer at [address] on which [peer] has named
+/// [called] by to: and proved itself by pol, presenting the virtualenv's
+/// client certificate as every atServer in it does to another, and the reader
+/// of its answers. [peerClient], a client of [peer]'s own atServer, publishes
+/// the pol cookie, which is removed at tear-down.
+Future<(SecureSocket, Future<String?> Function())> polAs(
+    String peer,
+    OutboundConnectionFactory peerClient,
+    SecondaryAddress address,
+    {required String called}) async {
   const String certs = '../../tools/build_virtual_environment/ve_base/'
       'contents/atsign/secondary/base/certs/mtls';
   final SecureSocket socket =
@@ -46,6 +49,9 @@ Future<(SecureSocket, Future<String?> Function())> polAs(String peer,
   addTearDown(socket.destroy);
   final Future<String?> Function() next = answersOf(socket);
 
+  socket.write('to:$called\n');
+  expect(await next(), startsWith('data:'),
+      reason: 'the answer to to:$called');
   final String signingKey =
       (await send(peerClient, 'llookup:$peer:signing_privatekey$peer'))
           .replaceFirst('data:', '');

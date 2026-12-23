@@ -36,7 +36,7 @@ void main() {
   /// A connection to @xavier's atServer on which @jeremy has proved itself by
   /// pol, and the reader of its answers.
   Future<(SecureSocket, Future<String?> Function())> polAsJeremy() =>
-      polAs(jeremy, jeremyClient, xavierAddress);
+      polAs(jeremy, jeremyClient, xavierAddress, called: xavier);
 
   group(
       'A peer that has proved itself by pol may look up only the keys of the '

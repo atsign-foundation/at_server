@@ -10,15 +10,20 @@ import 'package:at_lookup/at_lookup.dart';
 const String _certs = '../../tools/build_virtual_environment/ve_base/'
     'contents/atsign/secondary/base/certs/mtls';
 
-/// Opens a connection to [address] on which [peer] proves itself by pol, as
-/// [peer]'s atServer does, with [peerClient], [peer]'s own authenticated
-/// client, signing the challenge and holding the pol cookie.
+/// Opens a connection to [address] on which [peer] names [called] by to: and
+/// proves itself by pol, as [peer]'s atServer does, with [peerClient],
+/// [peer]'s own authenticated client, signing the challenge and holding the
+/// pol cookie.
 ///
 /// Returns the connection, the reader of its answers, and the key of the
 /// cookie, which the caller deletes through [peerClient] once done. Throws a
-/// [StateError] when the atServer does not accept the proof.
-Future<(SecureSocket, Future<String?> Function(), String)> polAs(String peer,
-    OutboundConnectionFactory peerClient, SecondaryAddress address) async {
+/// [StateError] when the atServer does not host [called] or does not accept
+/// the proof.
+Future<(SecureSocket, Future<String?> Function(), String)> polAs(
+    String peer,
+    OutboundConnectionFactory peerClient,
+    SecondaryAddress address,
+    {required String called}) async {
   final SecureSocket socket =
       await SecureSocket.connect(address.host, address.port,
           context: SecurityContext(withTrustedRoots: true)
@@ -26,6 +31,12 @@ Future<(SecureSocket, Future<String?> Function(), String)> polAs(String peer,
             ..usePrivateKey('$_certs/privkey.pem'));
   final Future<String?> Function() next = answersOf(socket);
 
+  socket.write('to:$called\n');
+  final String? envelope = await next();
+  if (envelope == null || !envelope.startsWith('data:')) {
+    socket.destroy();
+    throw StateError('to:$called was answered $envelope');
+  }
   final String signingKey = (await peerClient
           .sendRequestToServer('llookup:$peer:signing_privatekey$peer'))
       .trim()
