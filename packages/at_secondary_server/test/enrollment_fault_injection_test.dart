@@ -43,7 +43,7 @@ class _ReapingKeyStore extends Mock
         keys.where(reapOnEnumeration.contains).toList();
     for (final String key in due) {
       reapOnEnumeration.remove(key);
-      await _delegate.remove(key, skipCommit: true);
+      await enMgr.remove(enId: enMgr.getIdFromKey(key));
     }
     final Set<String> first = {...due, ...reapOnFirstGet};
     return [
@@ -56,7 +56,7 @@ class _ReapingKeyStore extends Mock
   Future<AtData?> get(String key) async {
     final AtData? value = await _delegate.get(key);
     if (reapOnFirstGet.remove(key)) {
-      await _delegate.remove(key, skipCommit: true);
+      await enMgr.remove(enId: enMgr.getIdFromKey(key));
     }
     return value;
   }

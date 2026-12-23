@@ -189,7 +189,7 @@ void main() {
 
     test('is refused before the key is read', () async {
       final e = await approvedAndConnected('e');
-      await keyValueStore.remove(enMgr.buildEnrollmentKey(e), skipCommit: true);
+      await enMgr.remove(enId: e);
       final List<String> before = await storedKeys();
 
       await expectLater(

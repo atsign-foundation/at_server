@@ -7,11 +7,13 @@ import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dar
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/server/http_request_handler.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/enroll_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 import 'enrollment_test_utils.dart';
+import 'failing_put_key_store.dart';
 import 'http_request_test.dart' show FakeHttpRequest;
 import 'test_utils.dart';
 
@@ -45,6 +47,16 @@ void main() {
     }
   }
 
+  /// Makes [manager]'s remove hooks the only ones on the shared store.
+  void useHooksOf(EnrollmentManager manager) {
+    keyValueStore.preRemoveHooks
+      ..clear()
+      ..add(manager.preRemoveHook);
+    keyValueStore.postRemoveHooks
+      ..clear()
+      ..add(manager.postRemoveHook);
+  }
+
   /// An EnrollmentManager over a store that parks the first removal of
   /// [key] just after it is removed, until [_ParkAfterRemove.release]. Its
   /// hooks replace the shared manager's on the shared store, so the
@@ -52,12 +64,7 @@ void main() {
   (EnrollmentManager, _ParkAfterRemove) parkedAfterRemoving(String key) {
     final _ParkAfterRemove store = _ParkAfterRemove(keyValueStore, key);
     final EnrollmentManager manager = EnrollmentManager(store, alice);
-    keyValueStore.preRemoveHooks
-      ..clear()
-      ..add(manager.preRemoveHook);
-    keyValueStore.postRemoveHooks
-      ..clear()
-      ..add(manager.postRemoveHook);
+    useHooksOf(manager);
     return (manager, store);
   }
 
@@ -223,6 +230,31 @@ void main() {
     }
   });
 
+  test(
+      'A lookup of a live enrollment\'s data is answered while an enrollment '
+      'mutation is in progress', () async {
+    final String enId = (await etu.createEnrollments(n: 1)).$1.first;
+    final (keys, _) = await etu.createSomePerEnrollmentData(enId);
+    final Completer<void> gate = Completer<void>();
+    bool nextMutationRan = false;
+    final Future<void> held =
+        Zone.root.run(() => enMgr.serialiseMutation(() => gate.future));
+    final Future<void> next = Zone.root
+        .run(() => enMgr.serialiseMutation(() async => nextMutationRan = true));
+
+    await Zone.root
+        .run(() => enMgr.moveExpiredEnrollmentData(keys.first))
+        .timeout(const Duration(seconds: 2),
+            onTimeout: () =>
+                fail('the lookup completes while the enrollment lock is held'));
+
+    expect(nextMutationRan, false,
+        reason: 'another mutation waits while the gate is closed');
+    gate.complete();
+    await Future.wait([held, next]);
+    expect(nextMutationRan, true);
+  });
+
   test('a lookup moves nothing for a record not yet available', () async {
     final String enId = (await etu.createEnrollments(n: 1)).$1.first;
     final String ek = enMgr.buildEnrollmentKey(enId);
@@ -278,6 +310,417 @@ void main() {
     await expectRemovedAsBySweep(enId, keys, values);
     expectEachMovedOnce(store, keys);
   });
+
+  final DateTime hourAgo =
+      DateTime.timestamp().subtract(const Duration(hours: 1));
+  final DateTime hourAhead = DateTime.timestamp().add(const Duration(hours: 1));
+
+  /// Changes nothing of [enId]'s stored record but its expiry.
+  Future<void> setExpiry(String enId, DateTime expiresAt) async {
+    final String ek = enMgr.buildEnrollmentKey(enId);
+    final AtData record = (await keyValueStore.get(ek))!;
+    record.metaData!.expiresAt = expiresAt;
+    await keyValueStore.restore(ek, record);
+  }
+
+  /// Makes [enId]'s expiry pass as soon as [manager]'s pre-remove hook has
+  /// answered for its record, which is before the keystore would remove it.
+  void expireOnceHookAnswers(EnrollmentManager manager, String enId) {
+    keyValueStore.preRemoveHooks
+      ..clear()
+      ..add((key, {required bool skipCommit}) async {
+        try {
+          await manager.preRemoveHook(key, skipCommit: skipCommit);
+        } finally {
+          if (key == manager.buildEnrollmentKey(enId)) {
+            await setExpiry(enId, hourAgo);
+          }
+        }
+      });
+  }
+
+  Future<bool> hasExpired(String enId) async =>
+      (await (await keyValueStore.getExpiredKeys()).toList())
+          .contains(enMgr.buildEnrollmentKey(enId));
+
+  /// [enId]'s record, its two encryption keys and all of [data] are stored.
+  Future<void> expectWhole(String enId, List<String> data,
+      {String reason =
+          'E\'s record, its encryption keys and its data stay in place'}) async {
+    final List<String> missing = [
+      for (final String key in [
+        enMgr.buildEnrollmentKey(enId),
+        enMgr.keyForPEK(enId),
+        enMgr.keyForSEK(enId),
+        ...data,
+      ])
+        if (!await keyValueStore.exists(key)) key
+    ];
+    expect(missing, isEmpty, reason: reason);
+  }
+
+  /// Approves a pending enrollment, expiring it between the approval reading
+  /// it as pending and storing it, and holding the approval there until
+  /// [remover] is waiting for the enrollment lock. Returns once both are done.
+  Future<(EnrollmentManager, String)> approveAgainst(
+      Future<void> Function(EnrollmentManager manager, String enId)
+          remover) async {
+    final _LockSignallingManager manager = _LockSignallingManager();
+    atServer.enrollmentManager = manager;
+    useHooksOf(manager);
+    final String enId = await etu.createPendingEnrollment(
+        appName: 'app',
+        deviceName: 'device',
+        namespaces: {'wavi': 'rw'},
+        apkamKeysExpiryDuration: null,
+        apskLegacy: 'signing key');
+    final String ek = manager.buildEnrollmentKey(enId);
+
+    Future<void>? removal;
+    bool removerAtLock = false;
+    etu.evh = EnrollVerbHandler(
+        _BeforeGetMeta(keyValueStore, ek, () async {
+          await setExpiry(enId, hourAgo);
+          final Completer<void> atLock = Completer<void>();
+          manager.nextLockRequest = atLock;
+          // NOTE a removal started in the approval's zone would not wait for
+          // the enrollment lock.
+          removal = Zone.root.run(() => remover(manager, enId));
+          await Future.any([atLock.future, removal!]);
+          removerAtLock = atLock.isCompleted;
+        }),
+        manager,
+        notificationManager);
+
+    await etu.approveEnrollment(etu.primaryEnId, enId);
+    expect(removerAtLock, true,
+        reason: 'the removal is waiting for the enrollment lock when the '
+            'approval is stored');
+    await removal;
+    return (manager, enId);
+  }
+
+  /// Expects the approval that [approveAgainst] stores to stand.
+  Future<void> expectApprovalStandsAgainst(
+      Future<void> Function(EnrollmentManager manager, String enId)
+          remover) async {
+    final (manager, enId) = await approveAgainst(remover);
+    final String ek = manager.buildEnrollmentKey(enId);
+
+    await expectWhole(enId, ['public:_apsk.$enId.a.__e$alice']);
+    expect((await manager.getEnrollmentById(enId)).approval?.state,
+        EnrollmentStatus.approved.name);
+    final DateTime? storedExpiry =
+        (await keyValueStore.getMeta(ek))!.expiresAt;
+    expect(storedExpiry?.isBefore(DateTime.timestamp()) ?? false, false,
+        reason: 'E has not expired');
+    expect(
+        (await (await keyValueStore.getKeys()).toList())
+            .where((k) => k.contains('$enId.d.__e')),
+        isEmpty,
+        reason: 'none of E\'s data is at .d.__e');
+  }
+
+  test('An approval is stored while the expiry sweep is removing the enrollment',
+      () async {
+    await expectApprovalStandsAgainst(
+        (manager, enId) => atServer.runHousekeepingSweep());
+  });
+
+  test('An approval is stored while a lookup is removing the enrollment',
+      () async {
+    await expectApprovalStandsAgainst((manager, enId) => manager
+        .moveExpiredEnrollmentData('public:_apsk.$enId.a.__e$alice'));
+  });
+
+  test(
+      'An approval whose expiry passes while the expiry sweep waits is removed '
+      'whole by a later sweep', () async {
+    final (manager, enId) = await approveAgainst((manager, enId) {
+      expireOnceHookAnswers(manager, enId);
+      return atServer.runHousekeepingSweep();
+    });
+    final String apsk = 'public:_apsk.$enId.a.__e$alice';
+
+    await expectWhole(enId, [apsk]);
+    expect(await hasExpired(enId), true,
+        reason: 'E\'s expiry passed before the sweep ended');
+    final String apskValue = (await keyValueStore.get(apsk))!.data!;
+
+    useHooksOf(manager);
+    await atServer.runHousekeepingSweep();
+
+    await etu.verifyKeyStoreState([enId], [enId], cleanedUp: true);
+    await expectRemovedAsBySweep(enId, [apsk], [apskValue]);
+  });
+
+  test('An enrollment is removed in its turn among enrollment mutations',
+      () async {
+    final _LockSignallingManager manager = _LockSignallingManager();
+    useHooksOf(manager);
+    final String enId = (await etu.createEnrollments(n: 1)).$1.first;
+    final (keys, values) = await etu.createSomePerEnrollmentData(enId);
+    final Completer<void> gate = Completer<void>();
+    final Future<void> held =
+        Zone.root.run(() => manager.serialiseMutation(() => gate.future));
+    final Completer<void> atLock = Completer<void>();
+    manager.nextLockRequest = atLock;
+
+    final Future<void> removal =
+        Zone.root.run(() => manager.remove(enId: enId));
+    await Future.any([atLock.future, removal]);
+
+    await expectWhole(enId, keys);
+    expect(atLock.isCompleted, true,
+        reason: 'the remove is waiting for the enrollment lock');
+    gate.complete();
+    await Future.wait([held, removal]);
+    await etu.verifyKeyStoreState([enId], [enId], cleanedUp: true);
+    await expectMovedTo(EnrollmentConstants.perEnrollmentDeleted, keys, values);
+  });
+
+  test(
+      'The expiry sweep removes every expired enrollment in one listing of the '
+      'keystore', () async {
+    final _CountListings store = _CountListings(keyValueStore);
+    useHooksOf(EnrollmentManager(store, alice));
+    final List<String> enIds = (await etu.createEnrollments(n: 3)).$1;
+    final Map<String, (List<String>, List<String>)> data = {
+      for (final String enId in enIds)
+        enId: await etu.createSomePerEnrollmentData(enId)
+    };
+    await etu.verifyKeyStoreState(enIds, [], cleanedUp: false);
+    for (final String enId in enIds) {
+      await setExpiry(enId, hourAgo);
+    }
+    final List<String> recordsRemoved = [];
+    keyValueStore.postRemoveHooks.add((key, {required bool skipCommit}) async {
+      if (enMgr.ekRegex.hasMatch(key)) recordsRemoved.add(key);
+    });
+
+    await atServer.runHousekeepingSweep();
+
+    expect(store.listings, 1);
+    await etu.verifyKeyStoreState(enIds, enIds, cleanedUp: true);
+    for (final MapEntry(key: enId, value: (keys, values)) in data.entries) {
+      await expectRemovedAsBySweep(enId, keys, values);
+    }
+    expect(recordsRemoved, unorderedEquals(enIds.map(enMgr.buildEnrollmentKey)),
+        reason: 'each record\'s post-remove hooks run once');
+  });
+
+  test(
+      'The expiry sweep leaves a live enrollment whose id an expired record of '
+      'another name begins with', () async {
+    final List<String> enIds = (await etu.createEnrollments(n: 2)).$1;
+    final String live = enIds.first;
+    final String expired = enIds.last;
+    final (keys, _) = await etu.createSomePerEnrollmentData(live);
+    final String other = '$live.wavi$alice';
+    await keyValueStore.put(other, AtData()..data = 'value');
+    final AtData record = (await keyValueStore.get(other))!;
+    record.metaData!.expiresAt = hourAgo;
+    await keyValueStore.restore(other, record);
+    await setExpiry(expired, hourAgo);
+
+    // NOTE the sweep lists expired keys in no fixed order, so the expired
+    // enrollment's removal is asked for while the other record is stored.
+    await expectLater(
+        keyValueStore.remove(enMgr.buildEnrollmentKey(expired),
+            skipCommit: true),
+        throwsA(isA<KeyRemovalSettled>()));
+    await atServer.runHousekeepingSweep();
+
+    await expectWhole(live, keys);
+    await etu.verifyKeyStoreState([expired], [expired], cleanedUp: true);
+    expect(await keyValueStore.exists(other), false, reason: other);
+  });
+
+  test(
+      'The keystore removes no enrollment record itself during the expiry '
+      'sweep', () async {
+    final String enId = (await etu.createEnrollments(n: 1)).$1.first;
+    final (keys, _) = await etu.createSomePerEnrollmentData(enId);
+    await setExpiry(enId, hourAgo);
+    expireOnceHookAnswers(enMgr, enId);
+    bool sweepReachedRecord = false;
+    keyValueStore.preRemoveHooks.insert(0,
+        (key, {required bool skipCommit}) async {
+      sweepReachedRecord = true;
+      await setExpiry(enId, hourAhead);
+    });
+
+    await atServer.runHousekeepingSweep();
+
+    expect(sweepReachedRecord, true);
+    await expectWhole(enId, keys);
+    expect(await hasExpired(enId), true,
+        reason: 'E\'s expiry passed again before the sweep ended');
+  });
+
+  test(
+      'Removing a live enrollment record directly from the keystore is refused '
+      'and removes nothing', () async {
+    final List<String> enIds = (await etu.createEnrollments(n: 2)).$1;
+    final String enId = enIds.first;
+    final String expired = enIds.last;
+    final (keys, _) = await etu.createSomePerEnrollmentData(enId);
+    final (expiredKeys, _) = await etu.createSomePerEnrollmentData(expired);
+    await setExpiry(expired, hourAgo);
+
+    await expectLater(keyValueStore.remove(enMgr.buildEnrollmentKey(enId)),
+        throwsA(isA<KeyRemovalSettled>()));
+
+    await expectWhole(enId, keys);
+    await expectWhole(expired, expiredKeys,
+        reason: 'an expired enrollment waits for the expiry sweep');
+  });
+
+  test(
+      'An owner\'s delete of an enrollment removes its record, its encryption '
+      'keys and moves its data', () async {
+    final String enId = (await etu.createEnrollments(n: 1)).$1.first;
+    final (keys, values) = await etu.createSomePerEnrollmentData(enId);
+    await expectWhole(enId, keys);
+
+    await enMgr.remove(enId: enId);
+
+    await etu.verifyKeyStoreState([enId], [enId], cleanedUp: true);
+    await expectMovedTo(EnrollmentConstants.perEnrollmentDeleted, keys, values);
+  });
+
+  test(
+      'Removing an enrollment whose record is not stored leaves its encryption '
+      'keys and its data in place', () async {
+    const String enId = 'no-such-enrollment';
+    final String pek = enMgr.keyForPEK(enId);
+    await keyValueStore.put(pek, AtData()..data = 'key', skipCommit: true);
+    final (keys, _) = await etu.createSomePerEnrollmentData(enId);
+
+    await enMgr.remove(enId: enId);
+
+    expect(await keyValueStore.exists(pek), true, reason: pek);
+    for (final String key in keys) {
+      expect(await keyValueStore.exists(key), true, reason: key);
+    }
+  });
+
+  group(
+      'A cached copy of another atSign\'s record named as an enrollment '
+      'record is', () {
+    final String cached = 'cached:$alice:x.new.enrollments.__manage$bob';
+    Future<List<String>> expiredKeys() async =>
+        (await keyValueStore.getExpiredKeys()).toList();
+
+    setUp(() async {
+      await keyValueStore.put(cached, AtData()..data = 'copy',
+          skipCommit: true);
+    });
+
+    test('removed by a remove of it', () async {
+      await keyValueStore.remove(cached, skipCommit: true);
+
+      expect(await keyValueStore.exists(cached), false);
+    });
+
+    test('removed by the expiry sweep once it has expired', () async {
+      final AtData record = (await keyValueStore.get(cached))!;
+      record.metaData!.expiresAt = hourAgo;
+      await keyValueStore.restore(cached, record);
+      expect(await expiredKeys(), contains(cached));
+
+      await atServer.runHousekeepingSweep();
+
+      expect(await keyValueStore.exists(cached), false);
+      expect(await expiredKeys(), isEmpty);
+    });
+
+    test('not taken for an enrollment when expired enrollments are removed',
+        () async {
+      final AtData record = (await keyValueStore.get(cached))!;
+      record.metaData!.expiresAt = hourAgo;
+      await keyValueStore.restore(cached, record);
+      final String expired = (await etu.createEnrollments(n: 1)).$1.first;
+      await setExpiry(expired, hourAgo);
+      final List<String> asked = [];
+      keyValueStore.preRemoveHooks.insert(0,
+          (key, {required bool skipCommit}) async {
+        asked.add(key);
+      });
+
+      await expectLater(
+          keyValueStore.remove(enMgr.buildEnrollmentKey(expired),
+              skipCommit: true),
+          throwsA(isA<KeyRemovalSettled>()));
+
+      expect(asked, contains(enMgr.keyForPEK(expired)),
+          reason: 'the expired enrollment is removed');
+      expect(asked, isNot(contains(enMgr.keyForPEK('cached:$alice:x'))));
+      expect(await keyValueStore.exists(cached), true);
+    });
+  });
+
+  test(
+      'A removal of an enrollment record named in another letter case and '
+      'with a space is the manager\'s too', () async {
+    final String enId = (await etu.createEnrollments(n: 1)).$1.first;
+    final (keys, _) = await etu.createSomePerEnrollmentData(enId);
+
+    await expectLater(
+        keyValueStore.remove('${enMgr.buildEnrollmentKey(enId).toUpperCase()} ',
+            skipCommit: true),
+        throwsA(isA<KeyRemovalSettled>()));
+
+    await expectWhole(enId, keys);
+  });
+}
+
+/// Delegates to the store given, counting the listings of its keys.
+class _CountListings extends FailingPutKeyStore {
+  _CountListings(super.inner);
+
+  int listings = 0;
+
+  @override
+  Future<Stream<String>> getKeys({String? regex}) {
+    listings++;
+    return super.getKeys(regex: regex);
+  }
+}
+
+/// An [EnrollmentManager] over the shared store which completes
+/// [nextLockRequest] when it is next asked to serialise a mutation.
+class _LockSignallingManager extends EnrollmentManager {
+  _LockSignallingManager() : super(keyValueStore, alice);
+
+  Completer<void>? nextLockRequest;
+
+  @override
+  Future<T> serialiseMutation<T>(Future<T> Function() action) {
+    final Future<T> result = super.serialiseMutation(action);
+    nextLockRequest?.complete();
+    nextLockRequest = null;
+    return result;
+  }
+}
+
+/// Delegates to the store given, running [before] ahead of the first read of
+/// [hookedKey]'s metadata.
+class _BeforeGetMeta extends FailingPutKeyStore {
+  _BeforeGetMeta(super.inner, this.hookedKey, this.before);
+
+  final String hookedKey;
+  Future<void> Function()? before;
+
+  @override
+  Future<AtMetaData?> getMeta(String key) async {
+    final Future<void> Function()? run = key == hookedKey ? before : null;
+    if (run != null) {
+      before = null;
+      await run();
+    }
+    return super.getMeta(key);
+  }
 }
 
 /// Delegates to [inner], except that the first removal of [parkKey] parks
@@ -309,6 +752,9 @@ class _ParkAfterRemove extends Mock
 
   @override
   Future<AtData?> get(String key) => inner.get(key);
+
+  @override
+  Future<Stream<String>> getExpiredKeys() => inner.getExpiredKeys();
 
   @override
   Future<AtMetaData?> getMeta(String key) => inner.getMeta(key);
