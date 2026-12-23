@@ -1,3 +1,13 @@
+## 5.5.0
+
+- fix: on Hive, when writes and removals of one key overlap, its expiry
+  and latest commit entry are those of the last of them. A removal takes
+  its place once its pre-remove hooks have finished.
+- fix: on Hive, `removeMany` leaves a key that an earlier removal took
+  while it waited, and counts only the keys it removed.
+- fix: on Hive, when a write throws, the key's expiry is that of the
+  record the box then holds, which can be the new one.
+
 ## 5.4.0
 
 - fix: a commit id is never issued twice, and `lastCommittedSequenceNumber()`

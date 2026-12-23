@@ -49,6 +49,67 @@ class HiveAtKeyValueStore
   /// of each key based on their respective TTB or TTL values.
   final HashMap<String, Map<String, DateTime?>> _expiryKeysCache = HashMap();
 
+  /// Per key, the last write or removal queued for it, completed when that
+  /// operation has finished.
+  final Map<String, Completer<void>> _turns = {};
+
+  /// How many keys have a write or removal in progress or queued.
+  @visibleForTesting
+  int get keysWithOperationsInProgress => _turns.length;
+
+  /// Runs [body] once every write and removal of any of [keys] that was
+  /// called earlier has finished, so one key's operations take effect in the
+  /// order they were called.
+  ///
+  /// NOTE the turn is claimed before the first await, and [body] must not
+  /// call a public write or removal of the same key, nor run a remove hook.
+  Future<T> _inTurn<T>(Iterable<String> keys, Future<T> Function() body) async {
+    final Set<String> names = keys.map(canonicalAtKey).toSet();
+    final List<Future<void>> earlier = [
+      for (final String name in names)
+        if (_turns.containsKey(name)) _turns[name]!.future
+    ];
+    final Completer<void> turn = Completer<void>();
+    for (final String name in names) {
+      _turns[name] = turn;
+    }
+    try {
+      await Future.wait(earlier);
+      return await body();
+    } finally {
+      for (final String name in names) {
+        if (identical(_turns[name], turn)) {
+          _turns.remove(name);
+        }
+      }
+      turn.complete();
+    }
+  }
+
+  /// Writes [value] to the box and indexes its expiry; if the box throws,
+  /// indexes the record the box holds instead. Called inside [key]'s turn.
+  Future<void> _write(String key, String hiveKey, AtData value) async {
+    try {
+      await getBox().put(hiveKey, value);
+    } catch (_) {
+      await _indexStoredRecord(key, hiveKey);
+      rethrow;
+    }
+    _updateMetadataCache(key, value.metaData);
+  }
+
+  /// Indexes the expiry of the record the box holds for [key], or of none.
+  Future<void> _indexStoredRecord(String key, String hiveKey) async {
+    try {
+      final AtData? stored = await (getBox() as LazyBox).get(hiveKey);
+      _updateMetadataCache(key, stored?.metaData);
+    } catch (e) {
+      logger.warning('Could not read $key back after a failed write, so the '
+          'expiry held for it, which the expired-keys pass removes by, may '
+          'be wrong until this keystore is next opened: $e');
+    }
+  }
+
   /// Broadcast stream of mutations on this keystore. Emitted from
   /// `create`, `put` (update branch), `remove`, and `removeMany`
   /// after the underlying box write succeeds.
@@ -282,9 +343,20 @@ class HiveAtKeyValueStore
 
   /// hive does not support directly storing emoji characters, therefore keys
   /// are encoded in [HiveKeyStoreHelper.prepareKey] using utf7 before storing.
+  ///
+  /// A write that throws [DataStoreException] can have stored its record
+  /// without a commit entry; writing it again puts both right.
   @override
   Future<int?> put(String key, AtData value,
-      {bool skipCommit = false,
+          {bool skipCommit = false,
+          AtAssertedTimestamps? assertedTimestamps}) =>
+      _inTurn(
+          [key],
+          () => _put(key, value,
+              skipCommit: skipCommit, assertedTimestamps: assertedTimestamps));
+
+  Future<int?> _put(String key, AtData value,
+      {required bool skipCommit,
       AtAssertedTimestamps? assertedTimestamps}) async {
     key = key.toLowerCase();
     final atKey = AtKey.getKeyType(key, enforceNameSpace: false);
@@ -300,7 +372,7 @@ class HiveAtKeyValueStore
       // If does not exist, create a new key,
       // else update existing key.
       if (!await exists(key)) {
-        result = await create(key, value,
+        result = await _create(key, value,
             skipCommit: skipCommit, assertedTimestamps: assertedTimestamps);
       } else {
         AtData? existingData = await get(key);
@@ -312,8 +384,7 @@ class HiveAtKeyValueStore
             asserted: assertedTimestamps);
         logger.finest('hive key:$hive_key');
         logger.finest('hive value:$hive_value');
-        await getBox().put(hive_key, hive_value);
-        _updateMetadataCache(key, hive_value.metaData);
+        await _write(key, hive_key, hive_value);
         if (skipCommit) {
           // A skipCommit write leaves no trace in the commit log: as
           // well as writing no entry, purge the key's previous entry —
@@ -348,7 +419,15 @@ class HiveAtKeyValueStore
   @override
   @server
   Future<int?> create(String key, AtData value,
-      {bool skipCommit = false,
+          {bool skipCommit = false,
+          AtAssertedTimestamps? assertedTimestamps}) =>
+      _inTurn(
+          [key],
+          () => _create(key, value,
+              skipCommit: skipCommit, assertedTimestamps: assertedTimestamps));
+
+  Future<int?> _create(String key, AtData value,
+      {required bool skipCommit,
       AtAssertedTimestamps? assertedTimestamps}) async {
     key = key.toLowerCase();
     final atKey = AtKey.getKeyType(key, enforceNameSpace: false);
@@ -393,8 +472,7 @@ class HiveAtKeyValueStore
     }
 
     try {
-      await getBox().put(hive_key, hive_data);
-      _updateMetadataCache(key, hive_data.metaData);
+      await _write(key, hive_key, hive_data);
       _changesController.add(KeyAdded(key));
       if (skipCommit) {
         // Purge any previous entry for this key, matching put/remove's
@@ -423,7 +501,10 @@ class HiveAtKeyValueStore
   /// records exactly (preserving createdAt/updatedAt/version and
   /// every other field).
   @override
-  Future<void> restore(String key, AtData value) async {
+  Future<void> restore(String key, AtData value) =>
+      _inTurn([key], () => _restore(key, value));
+
+  Future<void> _restore(String key, AtData value) async {
     key = key.toLowerCase();
     final atKey = AtKey.getKeyType(key, enforceNameSpace: false);
     if (atKey == KeyType.invalidKey) {
@@ -433,8 +514,7 @@ class HiveAtKeyValueStore
     String hiveKey = HiveKeyStoreHelper.prepareKey(key);
     _checkMaxLength(hiveKey);
     try {
-      await getBox().put(hiveKey, value);
-      _updateMetadataCache(key, value.metaData);
+      await _write(key, hiveKey, value);
     } on Exception catch (exception) {
       logger.severe('HiveAtKeyValueStore restore exception: $exception');
       throw DataStoreException('exception in restore: ${exception.toString()}');
@@ -446,6 +526,10 @@ class HiveAtKeyValueStore
   }
 
   /// Returns an integer if the key to be deleted is present in keystore or cache.
+  ///
+  /// A removal that throws [DataStoreException] can have removed its record
+  /// and left its expiry and its commit entry as they were; removing the key
+  /// again puts both right.
   @override
   Future<int?> remove(String key,
       {bool skipCommit = false, DateTime? deletedAt}) async {
@@ -455,6 +539,19 @@ class HiveAtKeyValueStore
       await hook(key, skipCommit: skipCommit);
     }
 
+    final int? retVal = await _inTurn([key],
+        () => _delete(key, skipCommit: skipCommit, deletedAt: deletedAt));
+
+    for (final hook in postRemoveHooks) {
+      await hook(key, skipCommit: skipCommit);
+    }
+
+    return retVal;
+  }
+
+  /// Deletes [key]'s record and its bookkeeping. Called inside [key]'s turn.
+  Future<int?> _delete(String key,
+      {required bool skipCommit, DateTime? deletedAt}) async {
     int? retVal;
     try {
       // The prepared (utf7-encoded) form is the one every commit-log call
@@ -487,10 +584,6 @@ class HiveAtKeyValueStore
       await _restartHiveBox(error);
       logger.severe('HiveAtKeyValueStore delete error: $error');
       throw DataStoreException(error.message);
-    }
-
-    for (final hook in postRemoveHooks) {
-      await hook(key, skipCommit: skipCommit);
     }
 
     return retVal;
@@ -667,7 +760,10 @@ class HiveAtKeyValueStore
 
   @override
   @client
-  Future<int?> putAll(String key, AtData value, AtMetaData? metadata) async {
+  Future<int?> putAll(String key, AtData value, AtMetaData? metadata) =>
+      _inTurn([key], () => _putAll(key, value, metadata));
+
+  Future<int?> _putAll(String key, AtData value, AtMetaData? metadata) async {
     key = key.toLowerCase();
     final atKeyType = AtKey.getKeyType(key, enforceNameSpace: false);
     if (atKeyType == KeyType.invalidKey) {
@@ -687,8 +783,7 @@ class HiveAtKeyValueStore
               existingMetaData: existingData?.metaData,
               atSign: atSign)
           .build();
-      await getBox().put(hive_key, value);
-      _updateMetadataCache(key, value.metaData);
+      await _write(key, hive_key, value);
       // `_commitLog` is null on a commit-log-free keystore — the write
       // still succeeds, it just produces no sequence number.
       result = await _commitLog?.commit(hive_key, CommitOp.UPDATE_ALL);
@@ -704,7 +799,15 @@ class HiveAtKeyValueStore
 
   @override
   Future<int?> putMeta(String key, AtMetaData? metadata,
-      {bool skipCommit = false,
+          {bool skipCommit = false,
+          AtAssertedTimestamps? assertedTimestamps}) =>
+      _inTurn(
+          [key],
+          () => _putMeta(key, metadata,
+              skipCommit: skipCommit, assertedTimestamps: assertedTimestamps));
+
+  Future<int?> _putMeta(String key, AtMetaData? metadata,
+      {required bool skipCommit,
       AtAssertedTimestamps? assertedTimestamps}) async {
     key = key.toLowerCase();
     try {
@@ -723,8 +826,7 @@ class HiveAtKeyValueStore
               asserted: assertedTimestamps)
           .build();
 
-      await getBox().put(hive_key, newData);
-      _updateMetadataCache(key, newData.metaData);
+      await _write(key, hive_key, newData);
       int? result;
       if (skipCommit) {
         // Purge any previous entry for this key, matching put/remove's
@@ -766,14 +868,12 @@ class HiveAtKeyValueStore
     // 1. Identify which input keys are actually present. We dedup by
     //    lowercased form so duplicates in [keys] don't double-count.
     final present = <String>{};
-    final preparedToDelete = <String>[];
     for (final raw in keys) {
       final lowered = raw.toLowerCase();
       if (present.contains(lowered)) continue;
       final hiveKey = HiveKeyStoreHelper.prepareKey(lowered);
       if (!box.containsKey(hiveKey)) continue;
       present.add(lowered);
-      preparedToDelete.add(hiveKey);
     }
     if (present.isEmpty) return 0;
 
@@ -784,26 +884,34 @@ class HiveAtKeyValueStore
       }
     }
 
+    final removed = <String>[];
     try {
-      // 3. Single batched box delete.
-      await box.deleteAll(preparedToDelete);
+      await _inTurn(present, () async {
+        // NOTE a key that an earlier removal took while this one waited
+        // for its turn is left out, with its commit entry.
+        removed.addAll(present.where((lowered) =>
+            box.containsKey(HiveKeyStoreHelper.prepareKey(lowered))));
 
-      // 4. Per-key cache + commit-log bookkeeping. The commit-log
-      //    steps are no-ops on a commit-log-free keystore. Commit-log
-      //    calls take the prepared (utf7-encoded) form, as in remove().
-      final commitLog = _commitLog;
-      for (final lowered in present) {
-        _expiryKeysCache.remove(lowered);
-        if (commitLog == null) continue;
-        final hiveKey = HiveKeyStoreHelper.prepareKey(lowered);
-        if (skipCommit) {
-          // Match remove(): purge any existing commit entry for this
-          // key, otherwise sync may consider it valid post-delete.
-          await commitLog.removeEntryFor(hiveKey);
-        } else {
-          await commitLog.commit(hiveKey, CommitOp.DELETE);
+        // 3. Single batched box delete.
+        await box.deleteAll(removed.map(HiveKeyStoreHelper.prepareKey));
+
+        // 4. Per-key cache + commit-log bookkeeping. The commit-log
+        //    steps are no-ops on a commit-log-free keystore. Commit-log
+        //    calls take the prepared (utf7-encoded) form, as in remove().
+        final commitLog = _commitLog;
+        for (final lowered in removed) {
+          _expiryKeysCache.remove(lowered);
+          if (commitLog == null) continue;
+          final hiveKey = HiveKeyStoreHelper.prepareKey(lowered);
+          if (skipCommit) {
+            // Match remove(): purge any existing commit entry for this
+            // key, otherwise sync may consider it valid post-delete.
+            await commitLog.removeEntryFor(hiveKey);
+          } else {
+            await commitLog.commit(hiveKey, CommitOp.DELETE);
+          }
         }
-      }
+      });
     } on Exception catch (exception) {
       logger.severe('HiveAtKeyValueStore removeMany exception: $exception');
       throw DataStoreException(
@@ -814,19 +922,19 @@ class HiveAtKeyValueStore
       throw DataStoreException(error.message);
     }
 
-    // 5. postRemoveHooks per present key.
-    for (final lowered in present) {
+    // 5. postRemoveHooks per removed key.
+    for (final lowered in removed) {
       for (final hook in postRemoveHooks) {
         await hook(lowered, skipCommit: skipCommit);
       }
     }
 
     // 6. Emit a KeyRemoved event per actually-removed key.
-    for (final lowered in present) {
+    for (final lowered in removed) {
       _changesController.add(KeyRemoved(lowered));
     }
 
-    return present.length;
+    return removed.length;
   }
 
   @override
