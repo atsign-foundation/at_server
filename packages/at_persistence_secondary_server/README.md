@@ -247,6 +247,12 @@ belongs to the consumer. `at_secondary_server` runs three
 `Timer.periodic` ticks (commit log, access log, notification
 keystore) with overlap guards, plus a periodic key-expiry sweep that
 calls `keyValueStore.deleteExpiredKeys()` — see `at_secondary_impl.dart`.
+The sweep can run beside ordinary writes: it removes a key it listed
+only if that key is still expired when its turn comes. Its pre-remove
+hooks run before that decision. When writes and removals of one key
+overlap, the record, its expiry and its latest commit entry are those
+of the last of them; a removal takes its place once its pre-remove
+hooks have finished.
 
 ## Migration / iteration primitives
 
@@ -317,6 +323,10 @@ snippets that drift:
   ("Bundle slimming" group) — both factory shapes side by side.
 - **`replay` / `iterate` migration primitives, and `bundle.clear()`:**
   [`test/iterate_replay_test.dart`](./test/iterate_replay_test.dart).
+- **The expiry sweep beside writes, and overlapping writes and removals
+  of one key:**
+  [`test/expired_keys_pass_test.dart`](./test/expired_keys_pass_test.dart)
+  — Hive, SQLite and the dual store.
 - **Server-side compaction + expiry scheduling:**
   `packages/at_secondary_server/lib/src/server/at_secondary_impl.dart`
   — the `Timer.periodic` ticks that drive `compact(...)` and

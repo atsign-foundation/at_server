@@ -532,15 +532,35 @@ class HiveAtKeyValueStore
   /// again puts both right.
   @override
   Future<int?> remove(String key,
-      {bool skipCommit = false, DateTime? deletedAt}) async {
+          {bool skipCommit = false, DateTime? deletedAt}) =>
+      _remove(key, skipCommit: skipCommit, deletedAt: deletedAt);
+
+  /// Runs the remove hooks round the removal of [key]. With [onlyIfExpired],
+  /// a record that is no longer expired when its turn comes is kept, and the
+  /// post-remove hooks do not run.
+  Future<int?> _remove(String key,
+      {required bool skipCommit,
+      DateTime? deletedAt,
+      bool onlyIfExpired = false}) async {
     key = key.toLowerCase();
 
     for (final hook in preRemoveHooks) {
       await hook(key, skipCommit: skipCommit);
     }
 
-    final int? retVal = await _inTurn([key],
-        () => _delete(key, skipCommit: skipCommit, deletedAt: deletedAt));
+    final (bool removed, int? retVal) = await _inTurn([key], () async {
+      if (onlyIfExpired && !_isExpired(key)) {
+        return (false, null);
+      }
+      return (
+        true,
+        await _delete(key, skipCommit: skipCommit, deletedAt: deletedAt)
+      );
+    });
+    if (!removed) {
+      logger.finer('Left $key, which is absent or no longer expired');
+      return null;
+    }
 
     for (final hook in postRemoveHooks) {
       await hook(key, skipCommit: skipCommit);
@@ -605,7 +625,7 @@ class HiveAtKeyValueStore
         try {
           // delete entries for expired keys will not be added to the commitLog
           // Removal of expired keys will be handled on the client side
-          await remove(element, skipCommit: true);
+          await _remove(element, skipCommit: true, onlyIfExpired: true);
         } on KeyNotFoundException {
           continue;
         }

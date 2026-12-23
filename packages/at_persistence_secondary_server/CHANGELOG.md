@@ -1,5 +1,9 @@
 ## 5.5.0
 
+- fix: `deleteExpiredKeys` removes a key it listed only if it is still
+  expired when its turn comes, on Hive and on SQLite: a record written
+  over it, or the commit entry of a removal of it, is left in place. A
+  `preRemoveHooks` hook can now run for a key the pass then leaves.
 - fix: on Hive, when writes and removals of one key overlap, its expiry
   and latest commit entry are those of the last of them. A removal takes
   its place once its pre-remove hooks have finished.

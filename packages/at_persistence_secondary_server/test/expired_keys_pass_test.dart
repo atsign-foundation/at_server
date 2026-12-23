@@ -167,6 +167,150 @@ void main() {
         return announced;
       }
 
+      group(
+          'Given an expired record that deleteExpiredKeys has listed and not yet removed',
+          () {
+        late bool passReachedRecord;
+
+        void beforePassRemovesRecord(Future<void> Function() action) {
+          ks.preRemoveHooks.add((_, {required bool skipCommit}) async {
+            if (passReachedRecord) return;
+            passReachedRecord = true;
+            await action();
+          });
+        }
+
+        setUp(() async {
+          passReachedRecord = false;
+          await storeExpiredRecord();
+        });
+
+        test(
+            'when a put replaces the record, then the pass keeps the new record, its expiry and its commit entry',
+            () async {
+          int? commitId;
+          beforePassRemovesRecord(() async {
+            commitId = await ks.put(key, record('new', ttl: 60000));
+          });
+
+          await ks.deleteExpiredKeys();
+
+          expect(passReachedRecord, isTrue);
+          await expectHoldsNewRecord(commitId);
+        });
+
+        test(
+            'when a create of the record has started and not finished, then the pass keeps the new record, its expiry and its commit entry',
+            () async {
+          Future<int?>? create;
+          beforePassRemovesRecord(() async {
+            create = ks.create(key, record('new', ttl: 60000));
+          });
+
+          await ks.deleteExpiredKeys();
+
+          expect(passReachedRecord, isTrue);
+          await expectHoldsNewRecord(await create);
+        });
+
+        test(
+            "when a remove of the record is committed, then the pass keeps that remove's commit entry",
+            () async {
+          int? commitId;
+          beforePassRemovesRecord(() async {
+            commitId = await ks.remove(key);
+          });
+
+          await ks.deleteExpiredKeys();
+
+          expect(passReachedRecord, isTrue);
+          expect(commitId, isNotNull);
+          await expectHoldsNoRecord();
+          expectHoldsCommitEntryOfRemove(commitId);
+        });
+
+        test(
+            'when nothing writes the record, then the pass removes it and its commit entry',
+            () async {
+          beforePassRemovesRecord(() async {
+            for (final store in storesUnderTest().values) {
+              expect(await store.exists(key), isTrue);
+              expect(store.commitLog!.getLatestCommitEntry(key), isNotNull);
+            }
+          });
+
+          await ks.deleteExpiredKeys();
+
+          expect(passReachedRecord, isTrue);
+          await expectHoldsNoRecord();
+          for (final MapEntry(key: name, value: store)
+              in storesUnderTest().entries) {
+            expect(store.commitLog!.getLatestCommitEntry(key), isNull,
+                reason: '$name holds no commit entry');
+          }
+        });
+
+        test(
+            'when a put replaces the record, then its post-remove hooks do not run',
+            () async {
+          final postRemoves = recordPostRemoves();
+          int? commitId;
+          beforePassRemovesRecord(() async {
+            commitId = await ks.put(key, record('new', ttl: 60000));
+          });
+
+          await ks.deleteExpiredKeys();
+
+          expect(passReachedRecord, isTrue);
+          expect(commitId, isNotNull);
+          expect(postRemoves, isEmpty);
+        });
+
+        test(
+            'when nothing writes the record, then its post-remove hooks run once',
+            () async {
+          final postRemoves = recordPostRemoves();
+
+          await ks.deleteExpiredKeys();
+
+          expect(postRemoves, [key]);
+        });
+
+        test(
+            'when a put replaces the record, then no removal of it is announced',
+            () async {
+          final announced = recordAnnouncedRemovals();
+          int? commitId;
+          beforePassRemovesRecord(() async {
+            commitId = await ks.put(key, record('new', ttl: 60000));
+          });
+
+          await ks.deleteExpiredKeys();
+          await pumpEventQueue();
+
+          expect(passReachedRecord, isTrue);
+          expect(commitId, isNotNull);
+          for (final MapEntry(key: name, value: removals)
+              in announced.entries) {
+            expect(removals, isEmpty, reason: '$name keeps the new record');
+          }
+        });
+
+        test(
+            'when nothing writes the record, then its removal is announced once',
+            () async {
+          final announced = recordAnnouncedRemovals();
+
+          await ks.deleteExpiredKeys();
+          await pumpEventQueue();
+
+          for (final MapEntry(key: name, value: removals)
+              in announced.entries) {
+            expect(removals, hasLength(1), reason: '$name removes the record');
+          }
+        });
+      });
+
       group('Given a key that the store does not hold', () {
         test(
             'when remove is called for it, then the remove is committed as a delete and its post-remove hooks run',
