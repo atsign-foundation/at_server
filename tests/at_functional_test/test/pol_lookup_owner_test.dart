@@ -147,4 +147,23 @@ void main() {
     expect(answer['data'], '+44 5678');
     expect(answer['metaData'], isA<Map>());
   }, timeout: Timeout(Duration(minutes: 2)));
+
+  test(
+      'A peer that proves itself by pol without sending to: may look up only '
+      "the called atSign's keys", () async {
+    final (SecureSocket socket, Future<String?> Function() next) =
+        await polAs(jeremy, jeremyClient, xavierAddress, called: null);
+
+    socket.write('lookup:public:phone.wavi@bob\n');
+
+    expect(
+        await next(),
+        "error:AT0009:Lookup from $jeremy may read only $xavier's keys, "
+        "not @bob's");
+    String? after = await next();
+    if (isPrompt(after)) {
+      after = await next();
+    }
+    expect(after, isNull, reason: 'the connection is closed');
+  }, timeout: Timeout(Duration(minutes: 2)));
 }
