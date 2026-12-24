@@ -11,9 +11,11 @@ Feature: An expired enrollment's data moves the first time it is looked up
   The enrollment read that every verb and authorisation check share never
   removes anything. Only the three lookups of an enrollment's own data do,
   inside the atSign's enrollment-mutation critical section, through the
-  same removal the sweep uses, so the same hooks fire. Every removal of an
-  enrollment record, the sweep's and an owner's delete included, moves the
-  enrollment's data inside that critical section.
+  same removal the sweep uses, so the same hooks fire. The sweep's removal
+  of an expired enrollment, a lookup's, and an owner's delete each move the
+  enrollment's data inside that critical section. An enrollment that is no
+  longer expired when its turn comes there is left as it is, with its keys
+  and its data.
 
   Moving a removed enrollment's data to .d.__e commits nothing: no client of
   that enrollment can connect again, no other enrollment reads its private
@@ -22,7 +24,9 @@ Feature: An expired enrollment's data moves the first time it is looked up
 
   Races: a lookup and the expiry sweep, or two lookups, can reach the same
   expired enrollment at once. Its data moves once and its record is removed
-  once, and neither caller fails.
+  once, and neither caller fails. An approval that began before the expiry
+  can be stored while the sweep or a lookup is removing the enrollment. The
+  approval stands, and nothing of the enrollment is removed or moved.
   Replay: no challenge, nonce or signature is involved; a repeated lookup
   finds the enrollment already removed and moves nothing.
   DoS: an expired enrollment can be moved only once, and a lookup of data
@@ -62,3 +66,17 @@ Feature: An expired enrollment's data moves the first time it is looked up
     When two lookups of E's data arrive together
     Then E's data ends up at .d.__e once
     And both are told public:_apsk.E.a.__e@bob does not exist
+
+  Scenario: An approval is stored while the expiry sweep is removing the enrollment
+    Given @bob's enrollment E was pending when its approval began, and has since expired
+    And the expiry sweep has reached E
+    When the approval is stored
+    Then E is approved and has not expired
+    And E's record, its encryption keys and its data are where the approval put them
+
+  Scenario: An approval is stored while a lookup is removing the enrollment
+    Given @bob's enrollment E was pending when its approval began, and has since expired
+    And a lookup of E's data has found E expired
+    When the approval is stored
+    Then E is approved and has not expired
+    And E's record, its encryption keys and its data are where the approval put them

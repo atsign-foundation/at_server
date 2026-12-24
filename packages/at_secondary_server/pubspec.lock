@@ -79,7 +79,7 @@ packages:
       path: "../at_persistence_secondary_server"
       relative: true
     source: path
-    version: "5.4.0"
+    version: "5.5.0"
   at_server_spec:
     dependency: "direct main"
     description:

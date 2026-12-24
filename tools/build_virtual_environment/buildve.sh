@@ -5,7 +5,10 @@
 # rather than an assumption.
 #
 # Usage: buildve.sh [-t <tag>] [-q]
-#   -t   image tag to produce (default: at_virtual_env:local)
+#   -t   image tag to produce (default: at_virtual_env:local, the image
+#        at_client_sdk's local live packs run unless VIRTUALENV_IMAGE names
+#        another). The image is built and checked under the checkout's own
+#        tag, then given this one.
 #   -q   quieter docker output
 #
 # Why this exists at all
@@ -51,19 +54,20 @@ while getopts ":t:qh" opt; do
   case "$opt" in
     t) TAG="$OPTARG" ;;
     q) PROGRESS="plain" ;;
-    h) sed -n '2,50p' "$0"; exit 0 ;;
+    h) sed -n '2,/^$/p' "$0"; exit 0 ;;
     \?) echo "buildve.sh: unknown option -$OPTARG" >&2; exit 2 ;;
     :) echo "buildve.sh: -$OPTARG needs an argument" >&2; exit 2 ;;
   esac
 done
 
-REPO=$(git rev-parse --show-toplevel)
+REPO=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)
 cd "$REPO"
 
 # This build writes into the checkout, so it takes the checkout's live-rig
 # lock unless the runner that called it already holds it.
 source "$REPO/tools/build_virtual_environment/live_rig.sh"
 live_rig_lock "$REPO"
+BUILD_TAG=$(live_rig_image "$REPO")
 
 VE_DIR="tools/build_virtual_environment/ve"
 DOCKERFILE="$VE_DIR/Dockerfile"
@@ -136,7 +140,7 @@ echo "Build docker image"
     --label "com.atsign.ve.branch=$BRANCH" \
     --label "com.atsign.ve.dirty=$DIRTY" \
     --label "com.atsign.ve.tree=$TREE" \
-    -f ./Dockerfile -t "$TAG" . ) || { echo "buildve.sh: docker build failed" >&2; exit 1; }
+    -f ./Dockerfile -t "$BUILD_TAG" . ) || { echo "buildve.sh: docker build failed" >&2; exit 1; }
 
 echo
 echo "Verifying the image is the one this tree just built"
@@ -145,15 +149,15 @@ echo "Verifying the image is the one this tree just built"
 # being guarded is "the override silently stops being applied", and a writer
 # that catches it goes red where the mistake was made instead of surfacing
 # hours later as an image somebody refuses to run.
-BUILT_REV=$(docker image inspect --format '{{ index .Config.Labels "com.atsign.ve.revision" }}' "$TAG")
-BUILT_TREE=$(docker image inspect --format '{{ index .Config.Labels "com.atsign.ve.tree" }}' "$TAG")
+BUILT_REV=$(docker image inspect --format '{{ index .Config.Labels "com.atsign.ve.revision" }}' "$BUILD_TAG")
+BUILT_TREE=$(docker image inspect --format '{{ index .Config.Labels "com.atsign.ve.tree" }}' "$BUILD_TAG")
 if [[ "$BUILT_REV" != "$REV" ]]; then
-  echo "buildve.sh: $TAG reports com.atsign.ve.revision '$BUILT_REV', expected '$REV'." >&2
+  echo "buildve.sh: $BUILD_TAG reports com.atsign.ve.revision '$BUILT_REV', expected '$REV'." >&2
   echo "            docker reused an image built from another commit." >&2
   exit 1
 fi
 if [[ "$BUILT_TREE" != "$TREE" ]]; then
-  echo "buildve.sh: $TAG reports com.atsign.ve.tree '$BUILT_TREE', expected '$TREE'." >&2
+  echo "buildve.sh: $BUILD_TAG reports com.atsign.ve.tree '$BUILT_TREE', expected '$TREE'." >&2
   exit 1
 fi
 echo "  com.atsign.ve.revision matches HEAD"
@@ -161,7 +165,7 @@ echo "  com.atsign.ve.tree matches this working tree"
 
 # `file` is not in the image, so read the ELF magic directly: 0x7f 'E' 'L' 'F'.
 # A placeholder or a truncated copy fails this.
-docker run --rm --entrypoint /bin/sh "$TAG" -c '
+docker run --rm --entrypoint /bin/sh "$BUILD_TAG" -c '
   fail=0
   for f in /atsign/root/root /atsign/secondary/secondary; do
     if [ ! -f "$f" ]; then echo "  MISSING  $f"; fail=1; continue; fi
@@ -174,6 +178,11 @@ docker run --rm --entrypoint /bin/sh "$TAG" -c '
   done
   exit $fail
 ' || { echo "buildve.sh: the image does not contain the built artefacts" >&2; exit 1; }
+
+# NOTE built and checked under the checkout's own tag; [TAG] is named last.
+if [[ "$TAG" != "$BUILD_TAG" ]]; then
+  docker tag "$BUILD_TAG" "$TAG"
+fi
 
 echo
 if [[ "$DIRTY" == "true" ]]; then

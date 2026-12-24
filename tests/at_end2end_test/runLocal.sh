@@ -104,7 +104,7 @@ trap cleanup EXIT INT TERM
 # force-pulls the base (whose baked TLS certs expire) and reads its own labels
 # back, so a silently-dropped override fails at the build rather than hours
 # later as an image somebody refuses to run.
-live_rig_build_ve "$repoDir" "$veImage"
+bash "${repoDir}/tools/build_virtual_environment/buildve.sh" -t "$veImage"
 cd "$repoDir"
 
 echo "Stopping any running virtualenv containers"
