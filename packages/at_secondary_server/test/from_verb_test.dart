@@ -9,6 +9,7 @@ import 'package:at_secondary/src/config/at_config.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
+import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
@@ -17,6 +18,7 @@ import 'package:at_secondary/src/verb/handler/from_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_logger.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'test_storage.dart';
 import 'test_utils.dart';
@@ -33,6 +35,7 @@ void main() async {
     mockSocket = FakeSocket();
     keyValueStore = await setUpFunc(_storageDir);
   });
+
   group('A group of from verb regex test', () {
     test('test from correct syntax with @', () {
       var verb = From();
@@ -235,18 +238,22 @@ void main() async {
       });
 
       test('on a pol connection', () async {
+        expect(AtSecondaryConfig.clientCertificateRequired, isTrue);
         connection.metaData
           ..from = true
           ..fromAtSign = '@chuck'.toAtsign()
           ..isPolAuthenticated = true;
+        final atDirectory = MockSecondaryAddressFinder();
+        when(() => atDirectory.findSecondary('@chuck'.toAtsign())).thenAnswer(
+            (_) async => throw SecondaryNotFoundException(
+                'No entry in atDirectory for @chuck'));
+        AtSecondaryServerImpl.getInstance().secondaryAddressFinder =
+            atDirectory;
 
-        try {
-          await verbHandler.process('from:@chuck', connection);
-        } on SecondaryNotFoundException {
-          // NOTE with clientCertificateRequired, the certificate check that
-          // follows has no directory entry for @chuck in this harness.
-        }
+        await expectLater(verbHandler.process('from:@chuck', connection),
+            throwsA(isA<SecondaryNotFoundException>()));
 
+        verify(() => atDirectory.findSecondary('@chuck'.toAtsign())).called(1);
         expect(connection.lastWrittenData ?? '',
             isNot(startsWith('error:AT0009')));
         expect(connection.closed, isFalse);

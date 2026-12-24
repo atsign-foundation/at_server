@@ -13,7 +13,7 @@ void main() {
     group(backend.name, () {
       setUp(() async {
         await verbTestsSetUp(backend: backend);
-        atDirectory = MockSecondaryAddressFinder();
+        atDirectory = RefusingSecondaryAddressFinder();
         serve(alice);
       });
 

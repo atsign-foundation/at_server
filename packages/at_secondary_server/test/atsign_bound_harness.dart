@@ -33,7 +33,7 @@ const String tooLongForAlice = 'error:AT0003-Invalid syntax : invalid @sign:'
     ' must have at most 55 characters after the @\n@alice@';
 
 /// The atDirectory as the outbound clients see it: it holds no atSign.
-late MockSecondaryAddressFinder atDirectory;
+late at_lookup.SecondaryAddressFinder atDirectory;
 late OutboundClientManager outbound;
 late DefaultVerbHandlerManager verbs;
 

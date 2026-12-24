@@ -36,7 +36,8 @@ void main() async {
         outboundIdleTimeMillis;
     AtSecondaryServerImpl.getInstance().serverContext = serverContext;
     outboundClientPool = OutboundClientPool();
-    notifyConnectionsPool = NotifyConnectionsPool(MockSecondaryAddressFinder(),
+    notifyConnectionsPool = NotifyConnectionsPool(
+        RefusingSecondaryAddressFinder(),
         DefaultOutboundConnectionFactory(clientCertificateRequired: false));
 
     notifyConnectionsPool.size = 2;
@@ -61,7 +62,7 @@ void main() async {
       OutboundClient outboundClient = OutboundClient(
         inboundConnection,
         toAtSign,
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       );
@@ -238,7 +239,7 @@ void main() async {
       var busy = OutboundClient(
         InboundConnectionImpl(mockSocket, 'alice'),
         'alice',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       )..outboundConnection = OutboundConnectionImpl(silentPeer, 'alice');
@@ -280,7 +281,7 @@ void main() async {
       var busy = OutboundClient(
         inbound,
         'alice',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       )..outboundConnection = OutboundConnectionImpl(silentPeer, 'alice');
@@ -318,7 +319,7 @@ void main() async {
       var busy = OutboundClient(
         InboundConnectionImpl(mockSocket, 'alice'),
         'alice',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       )..outboundConnection =
@@ -354,7 +355,7 @@ void main() async {
       var busy = OutboundClient(
         InboundConnectionImpl(mockSocket, 'alice'),
         'alice',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       )..outboundConnection =
@@ -391,7 +392,7 @@ void main() async {
         var c = OutboundClient(
           InboundConnectionImpl(mockSocket, name),
           name,
-          AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+          RefusingSecondaryAddressFinder(),
           false,
           outboundConnectionFactory,
         )..outboundConnection =

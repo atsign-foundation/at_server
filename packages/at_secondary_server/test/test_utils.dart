@@ -77,6 +77,17 @@ class MockAtCacheManager extends Mock implements AtCacheManager {}
 class MockSecondaryAddressFinder extends Mock
     implements at_lookup.SecondaryAddressFinder {}
 
+/// A finder which refuses every lookup, so that a unit test needing an answer
+/// supplies a finder of its own.
+class RefusingSecondaryAddressFinder
+    implements at_lookup.SecondaryAddressFinder {
+  @override
+  Future<at_lookup.SecondaryAddress> findSecondary(String atSign,
+          {Duration? timeout}) async =>
+      throw StateError('No address for $atSign: a unit test must supply its'
+          ' own SecondaryAddressFinder');
+}
+
 class MockInboundConnection extends Mock implements InboundConnection {}
 
 class FakeInboundConnection extends Fake implements InboundConnectionImpl {
