@@ -561,14 +561,6 @@ void main() {
       null
     ),
     (
-      'that authenticated by APKAM as e1 and then failed a later pkam',
-      InboundConnectionMetadata()
-        ..isAuthenticated = false
-        ..authType = AuthType.apkam
-        ..enrollmentId = 'e1',
-      null
-    ),
-    (
       'authenticated by pol as @bob',
       InboundConnectionMetadata()
         ..isPolAuthenticated = true
@@ -590,6 +582,17 @@ void main() {
       expect(EnrollmentTelemetry.actorOf(md), by);
     });
   }
+
+  test(
+      'Given a connection that authenticated by APKAM as e1 and is no longer '
+      'authenticated, when it acts on an enrollment, then by is left out', () {
+    final InboundConnectionMetadata md = InboundConnectionMetadata()
+      ..isAuthenticated = false
+      ..authType = AuthType.apkam
+      ..enrollmentId = 'e1';
+
+    expect(EnrollmentTelemetry.actorOf(md), isNull);
+  });
 
   test(
       "Given the atServer's telemetry is on, when the enrollment manager it builds reports e1 approved, then the event goes out through the atServer's telemetry",

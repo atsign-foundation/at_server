@@ -482,8 +482,9 @@ void main() {
   });
 
   test(
-      'A push to a connection whose re-authentication failed is logged and not written',
-      () async {
+      'Given a monitor connection that is no longer authenticated, when a '
+      'notification is queued, then it is not written and a warning names the '
+      'notification, the session and the enrollment', () async {
     final String e1 =
         await createAndPersistAnEnrollment('chat', 'phone', {'wavi': 'rw'});
     final _RecordingConnection connection = apkamConnection(e1);
@@ -688,7 +689,9 @@ void main() {
       await notificationManager.monitorsIdle;
 
       expect(connection.ids, isEmpty);
-      expect(warnings.single, contains('the connection is not authenticated'));
+      expect(warnings.single, contains('the connection is not authenticated'),
+          reason: 'a pkam whose signature does not verify clears the '
+              'authentication before it closes the connection');
     });
 
     test(

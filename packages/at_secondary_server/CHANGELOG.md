@@ -1,4 +1,10 @@
 # 3.22.1
+- fix: a failed `pkam:` or `cram:` closes the connection after its error, so
+  a client tries again on a new one. A `pkam:` refused because the enrollment
+  it names is pending still leaves it open.
+- fix: a command sent on a connection whose own enrollment has been revoked
+  or has expired is answered with the error a `pkam:` naming it would get
+  (AT0027, AT0028), then the connection is closed.
 - build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
   which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
   Neither affects signature verification, which is all the atServer uses

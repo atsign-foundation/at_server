@@ -282,15 +282,29 @@ void main() {
   test(
       'Connections from other atSigns and unauthenticated connections are not '
       'counted', () async {
-    final String e1 = Uuid().v4();
     final String e2 = Uuid().v4();
     final _Connection peer = _Connection()
       ..metadata.from = true
       ..metadata.fromAtSign = bob
       ..metadata.isPolAuthenticated = true;
     final _Connection fromSelf = _Connection()..metadata.self = true;
-    final _Connection failedPkam = _apkam(e1)..metadata.isAuthenticated = false;
-    open([peer, fromSelf, failedPkam, _apkam(e2)]);
+    open([peer, fromSelf, _apkam(e2)]);
+
+    expect(await nextHeartbeat(), {
+      'atsign.atserver.connected_enrollment_count': 1,
+      'atsign.atserver.connected_enrollments': [
+        {'atsign.enrollment.id': e2, 'atsign.connection.count': 1},
+      ],
+    });
+  });
+
+  test(
+      'Given a connection that authenticated by APKAM as e1 and is no longer '
+      'authenticated, when the heartbeat is sent, then it is not counted',
+      () async {
+    final String e1 = Uuid().v4();
+    final String e2 = Uuid().v4();
+    open([_apkam(e1)..metadata.isAuthenticated = false, _apkam(e2)]);
 
     expect(await nextHeartbeat(), {
       'atsign.atserver.connected_enrollment_count': 1,
