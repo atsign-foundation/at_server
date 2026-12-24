@@ -1,5 +1,16 @@
 import 'package:at_persistence_secondary_server/src/spec/spec.dart';
 
+/// Thrown by a pre-remove hook that has dealt with its key itself: the
+/// remove is aborted and throws this to its caller, and the Hive and SQLite
+/// key-value stores' `deleteExpiredKeys` go on to their next key.
+class KeyRemovalSettled implements Exception {
+  const KeyRemovalSettled();
+
+  @override
+  String toString() => 'KeyRemovalSettled: a pre-remove hook dealt with the '
+      'key itself';
+}
+
 /// The unified backend-agnostic key-value store contract. Implemented
 /// by every keystore in this package — at_server's main store
 /// ([AtKeyValueStore]), the notification queue
@@ -48,12 +59,17 @@ abstract interface class KeyValueStore<K, V> {
   /// Returns the commit-log sequence number assigned to this
   /// deletion, or `null` if no sequence number was produced.
   ///
-  /// Throws a [DataStoreException] if the underlying store fails.
+  /// Throws a [DataStoreException] if the underlying store fails, and
+  /// [KeyRemovalSettled] when a pre-remove hook has dealt with [key]
+  /// itself: the keystore then removes nothing, and the hook has
+  /// removed the key or kept it.
   Future<int?> remove(K key, {bool skipCommit = false});
 
   /// Hooks invoked synchronously before a single-key remove. Each
   /// hook is awaited in order; if a hook throws, the remove is
-  /// aborted and the exception propagates.
+  /// aborted and the exception propagates. A hook that owns the removal
+  /// of its key, and has removed or kept it itself, throws
+  /// [KeyRemovalSettled].
   List<Future<void> Function(K key, {required bool skipCommit})>
       get preRemoveHooks;
 
@@ -146,7 +162,10 @@ abstract interface class KeyValueStore<K, V> {
 
   /// Bulk delete — removes every key in [keys]. Returns the count
   /// of keys actually removed (race-tolerant: input keys may
-  /// already have been deleted).
+  /// already have been deleted). On Hive each present key's
+  /// pre-remove hooks run first, and one that throws,
+  /// [KeyRemovalSettled] included, ends the call before the keystore
+  /// removes anything.
   Future<int> removeMany(List<K> keys, {bool skipCommit = false});
 
   // ---------------------------------------------------------------

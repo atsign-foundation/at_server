@@ -74,10 +74,11 @@ class EnrollmentManager {
   /// `perEnrollmentDeleted`.
   ///
   /// Only lookups of an enrollment's own data call this, never the
-  /// enrollment reads every verb makes. The data moves in [preRemoveHook],
-  /// inside [serialiseMutation], so a lookup overlapping the expired-keys
-  /// pass or another lookup moves it once. A live or absent enrollment is
-  /// read but neither locked nor written.
+  /// enrollment reads every verb makes. The expiry is read again, and the
+  /// data moves, inside [serialiseMutation], so a lookup overlapping the
+  /// expired-keys pass or another lookup moves it once, and one overlapping
+  /// an approval leaves the enrollment approved. A live or absent enrollment
+  /// is read but neither locked nor written.
   Future<void> moveExpiredEnrollmentData(String key) async {
     final String folded = canonicalAtKey(key);
     if (!folded.endsWith(atSign)) {
@@ -88,16 +89,30 @@ class EnrollmentManager {
       return;
     }
     final String enId = match.namedGroup('EnId')!;
-    if (await _hasExpired(enId)) {
-      await remove(enId: enId);
+    final String ek = buildEnrollmentKey(enId);
+    if (!await _hasExpired(ek)) {
+      return;
     }
+    await serialiseMutation(() async {
+      if (await _hasExpired(ek)) {
+        await remove(enId: enId);
+      }
+    });
   }
 
-  /// Whether enrollment [enId]'s record is stored and its expiry has passed,
-  /// which is what the expired-keys pass removes it on.
-  Future<bool> _hasExpired(String enId) async {
-    final AtMetaData? metaData =
-        await keyStore.getMeta(buildEnrollmentKey(enId));
+  /// Removes every enrollment the keystore lists as expired, with its keys
+  /// and its data, as one mutation that lists the keystore once.
+  Future<void> _removeAllExpired() => serialiseMutation(() async {
+        await _removeWithData({
+          await for (final String key in await keyStore.getExpiredKeys())
+            if (_ownEnrollmentKey.hasMatch(key)) getIdFromKey(key)
+        });
+      });
+
+  /// Whether the enrollment record [ek] is stored and its expiry is not
+  /// after now.
+  Future<bool> _hasExpired(String ek) async {
+    final AtMetaData? metaData = await keyStore.getMeta(ek);
     final DateTime? expiresAt = metaData?.expiresAt;
     return expiresAt != null && !expiresAt.isAfter(DateTime.now().toUtc());
   }
@@ -647,14 +662,24 @@ class EnrollmentManager {
 
   final RegExp ekRegex = RegExp(EnrollmentConstants.regexForEnrollmentKey);
 
-  /// Moves an enrollment's per-enrollment data to `perEnrollmentDeleted`,
-  /// called before any key in the keystore is removed. Runs inside
-  /// [serialiseMutation], so two removals of one enrollment move its data
-  /// once.
-  Future preRemoveHook(String key, {required bool skipCommit}) async {
-    if (ekRegex.hasMatch(key)) {
-      await serialiseMutation(() => _preRemove(ek: key));
+  /// Marks the zone the manager removes enrollment records in.
+  static const Object _removingZoneKey = #atEnrollmentRemoval;
+
+  /// Keeps the removal of this atSign's enrollment records this manager's
+  /// alone, called before any key in the keystore is removed. When anything
+  /// else comes to remove one, as the expired-keys pass does, every expired
+  /// enrollment is removed here, inside [serialiseMutation], and
+  /// [KeyRemovalSettled] is thrown, so the keystore never decides about an
+  /// enrollment record. Any other key is left to the keystore.
+  Future<void> preRemoveHook(String key, {required bool skipCommit}) async {
+    if (!_ownEnrollmentKey.hasMatch(canonicalAtKey(key)) ||
+        Zone.current[_removingZoneKey] == true) {
+      return;
     }
+    if (await _hasExpired(key)) {
+      await _removeAllExpired();
+    }
+    throw const KeyRemovalSettled();
   }
 
   /// Drops the cached enrollment, called after any key in the keystore is
@@ -668,39 +693,28 @@ class EnrollmentManager {
     atDataCache.remove(ek);
   }
 
-  Future<void> _preRemove({
-    required String ek,
-  }) async {
-    if (!await keyStore.exists(ek)) {
-      logger.info('_preRemove: $ek no longer exists, nothing to do');
-      return;
+  /// Deletes the encryption keys of [enIds], moves their per-enrollment data
+  /// to `perEnrollmentDeleted`, then removes their records. Must be called
+  /// inside [serialiseMutation].
+  Future<void> _removeWithData(Set<String> enIds) async {
+    for (final String enId in enIds) {
+      logger.info('Removing enrollment $enId, with its encryption keys and '
+          'its data');
+      await keyStore.remove(keyForPEK(enId), skipCommit: true);
+      await keyStore.remove(keyForSEK(enId), skipCommit: true);
     }
-
-    logger.info('_preRemove($ek)');
-
-    String enId = getIdFromKey(ek);
-
-    final pekKey = keyForPEK(enId);
-    if (await keyStore.exists(pekKey)) {
-      logger.info('_preRemove: Removing $pekKey');
-      await keyStore.remove(pekKey, skipCommit: true);
-    } else {
-      logger.info('_preRemove: $pekKey has already been removed');
-    }
-
-    final sekKey = keyForSEK(enId);
-    if (await keyStore.exists(sekKey)) {
-      logger.info('_preRemove: Removing $sekKey');
-      await keyStore.remove(sekKey, skipCommit: true);
-    } else {
-      logger.info('_preRemove: $sekKey has already been removed');
-    }
-
-    await movePerEnrollmentData(enId,
+    await movePerEnrollmentDataFor(enIds,
         to: EnrollmentConstants.perEnrollmentDeleted);
+    await runZoned(() async {
+      for (final String enId in enIds) {
+        await keyStore.remove(buildEnrollmentKey(enId), skipCommit: true);
+      }
+    }, zoneValues: {_removingZoneKey: true});
   }
 
-  /// Deletes enrollment [enId]'s record.
+  /// Deletes enrollment [enId]'s record, expired or not, with its encryption
+  /// keys, and moves its per-enrollment data to `perEnrollmentDeleted`. Does
+  /// nothing when no such record is stored.
   ///
   /// Throws [StateError] unless the pre- and post-remove hooks are active.
   Future<void> remove({required String enId}) async {
@@ -709,10 +723,12 @@ class EnrollmentManager {
       throw StateError('Managing datastore consistency for enrollments requires'
           ' that the preRemoveHook and the postRemoveHook be active');
     }
-    String ek = buildEnrollmentKey(enId);
-
     // NOTE cache invalidation is [postRemoveHook]'s, not this path's.
-    await keyStore.remove(ek, skipCommit: true);
+    await serialiseMutation(() async {
+      if (await keyStore.exists(buildEnrollmentKey(enId))) {
+        await _removeWithData({enId});
+      }
+    });
   }
 
   /// The key of an enrollment record of this atSign: never a cached copy, nor

@@ -108,7 +108,7 @@ void main() {
           reason: 'precondition: the read cached it. Without this the '
               'assertion below would pass on a manager that caches nothing');
 
-      await keyValueStore.remove(ek, skipCommit: true);
+      await enMgr.remove(enId: enrollmentId);
 
       expect(await keyValueStore.exists(ek), isFalse,
           reason: 'control: the record really did leave the store, so a '
@@ -133,7 +133,7 @@ void main() {
       expect(enMgr.atDataCache.containsKey(ek), isTrue,
           reason: 'precondition: and the check cached it');
 
-      await keyValueStore.remove(ek, skipCommit: true);
+      await enMgr.remove(enId: enrollmentId);
 
       expect(await handler.isAuthorized(metadata, atKey: 'phone.wavi$alice'),
           isFalse,
@@ -171,8 +171,7 @@ void main() {
       await enMgr.getEnrollmentById(removed);
 
       final int hitsBefore = EnrollmentManager.cacheHits;
-      await keyValueStore.remove(enMgr.buildEnrollmentKey(removed),
-          skipCommit: true);
+      await enMgr.remove(enId: removed);
 
       expect((await enMgr.getEnrollmentById(kept)).approval?.state,
           EnrollmentStatus.approved.name);
