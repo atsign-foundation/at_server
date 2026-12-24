@@ -15,6 +15,8 @@
   its encryption keys and its data.
 - perf: the expired-keys pass removes every expired enrollment in one
   listing of the keystore, where it listed the keystore once for each.
+- chore: an atServer logs, once each time it starts, the kind of client
+  certificate it presents to other atServers, or that it presents none.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
