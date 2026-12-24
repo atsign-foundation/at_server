@@ -48,7 +48,7 @@ trap 'exit 143' TERM
 # It also force-pulls the base (expired TLS certs) and reads its own labels
 # back, so a silently-dropped override fails here rather than surfacing hours
 # later as an image somebody refuses to run.
-live_rig_build_ve "$repoDir" "$veImage" || exit 1
+bash "${repoDir}/tools/build_virtual_environment/buildve.sh" -t "$veImage" || exit 1
 cd "$repoDir"
 
 echo "Stopping any running docker container"
