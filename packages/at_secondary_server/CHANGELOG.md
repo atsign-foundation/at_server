@@ -1,4 +1,9 @@
 # 3.22.1
+- fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl
+  has passed, is answered 404, as one of a record that is not stored is, for
+  the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record
+  that is already served over HTTP therefore withholds it until the ttb has
+  passed.
 - build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
   which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
   Neither affects signature verification, which is all the atServer uses
