@@ -72,6 +72,7 @@ void main() async {
       alice,
       commitLog: atCommitLog,
       accessLog: atAccessLog,
+      secondaryAddressFinder: RefusingSecondaryAddressFinder(),
     );
 
     expect(

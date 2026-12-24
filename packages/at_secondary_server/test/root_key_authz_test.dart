@@ -95,7 +95,8 @@ void main() {
             enMgr,
             alice,
             commitLog: atCommitLog,
-            accessLog: atAccessLog));
+            accessLog: atAccessLog,
+            secondaryAddressFinder: RefusingSecondaryAddressFinder()));
 
     /// A legacy-PKAM connection: authenticated, carrying no enrollment id,
     /// and NOT CRAM, the one null-id caller the write ban refuses.

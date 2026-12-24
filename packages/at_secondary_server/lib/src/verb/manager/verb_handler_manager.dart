@@ -1,4 +1,5 @@
 import 'package:at_commons/at_commons.dart';
+import 'package:at_lookup/at_lookup.dart' show SecondaryAddressFinder;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/caching/cache_manager.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
@@ -48,6 +49,7 @@ class DefaultVerbHandlerManager implements VerbHandlerManager {
   final EnrollmentManager enrollmentManager;
   final AtCommitLog commitLog;
   final AtAccessLog accessLog;
+  final SecondaryAddressFinder secondaryAddressFinder;
   late final Atsign atSign;
 
   DefaultVerbHandlerManager(
@@ -60,6 +62,7 @@ class DefaultVerbHandlerManager implements VerbHandlerManager {
     String atSign, {
     required this.commitLog,
     required this.accessLog,
+    required this.secondaryAddressFinder,
   }) {
     this.atSign = atSign.toAtsign();
     _loadVerbHandlers();
@@ -86,8 +89,10 @@ class DefaultVerbHandlerManager implements VerbHandlerManager {
 
   List<VerbHandler> _loadVerbHandlers() {
     _verbHandlers = [];
-    _verbHandlers.add(
-        FromVerbHandler(keyStore, commitLog: commitLog, accessLog: accessLog));
+    _verbHandlers.add(FromVerbHandler(keyStore,
+        commitLog: commitLog,
+        accessLog: accessLog,
+        secondaryAddressFinder: secondaryAddressFinder));
     // Cross-server 'to:' verb. Inbound understanding is always on; the
     // handler accepts any command starting with 'to:'.
     _verbHandlers.add(ToVerbHandler(keyStore));

@@ -32,16 +32,14 @@ const String tooLongUnauthenticated = 'error:AT0003-Exception: invalid @sign:'
 const String tooLongForAlice = 'error:AT0003-Invalid syntax : invalid @sign:'
     ' must have at most 55 characters after the @\n@alice@';
 
-/// The atDirectory as the outbound clients see it: it holds no atSign.
+/// The atDirectory of the outbound clients and of from:; it holds no atSign.
 late at_lookup.SecondaryAddressFinder atDirectory;
 late OutboundClientManager outbound;
 late DefaultVerbHandlerManager verbs;
 
 /// Serves [atSign], as the atServer's own, with the verb handlers it runs.
 void serve(Atsign atSign) {
-  AtSecondaryServerImpl.getInstance()
-    ..currentAtSign = atSign
-    ..secondaryAddressFinder = atDirectory;
+  AtSecondaryServerImpl.getInstance().currentAtSign = atSign;
   outbound = OutboundClientManager(atDirectory, mockOutboundConnectionFactory);
   verbs = DefaultVerbHandlerManager(
     keyValueStore,
@@ -53,6 +51,7 @@ void serve(Atsign atSign) {
     atSign,
     commitLog: atCommitLog,
     accessLog: atAccessLog,
+    secondaryAddressFinder: atDirectory,
   );
 }
 
@@ -114,7 +113,7 @@ Future<List<NotificationStatus?>> sentTo(String atSign) async => [
           n.notificationStatus
     ];
 
-/// Expects that no outbound client asked the atDirectory for any atSign.
+/// Expects that nothing asked the atDirectory for any atSign.
 void expectNothingLookedUp() {
   verifyNever(() => atDirectory.findSecondary(any()));
   verifyNever(() => mockSecondaryAddressFinder.findSecondary(any()));
