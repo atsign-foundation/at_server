@@ -49,3 +49,9 @@ Feature: A peer that has proved itself by pol may look up only the called atSign
     And a peer that has proved itself as @chuck by pol
     When it sends lookup:all:phone.wavi@alice
     Then it gets that record's value and metadata
+
+  Scenario: A peer that proves itself by pol without sending to: may look up only the called atSign's keys
+    Given a peer that has proved itself as @chuck by pol and never sent to:
+    When it sends lookup:public:phone.wavi@bob
+    Then it is refused with AT0009: Lookup from @chuck may read only @alice's keys, not @bob's
+    And the connection is closed

@@ -124,7 +124,8 @@ void main() {
             await clientOf('@jeremy');
         addTearDown(jeremyClient.close);
         final (SecureSocket socket, Future<String?> Function() next) =
-            await polAs('@jeremy', jeremyClient, await addressOf('@xavier'));
+            await polAs('@jeremy', jeremyClient, await addressOf('@xavier'),
+                called: '@xavier');
         socket.write('@exit\n');
         expect(
           await next(),
