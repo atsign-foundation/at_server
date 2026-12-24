@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_utils/at_logger.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'sqlite_at_commit_log.dart';
@@ -19,6 +20,7 @@ import 'sqlite_query_translator.dart';
 class SqliteAtKeyValueStore
     implements AtKeyValueStore<String, AtData, AtMetaData?> {
   final SqliteDatabase _db;
+  final _logger = AtSignLogger('SqliteAtKeyValueStore');
 
   /// The atSign owning this store — the `createdBy`/`updatedBy` audit
   /// value the metadata builder stamps.
@@ -202,20 +204,39 @@ class SqliteAtKeyValueStore
 
   @override
   Future<int?> remove(String key,
-      {bool skipCommit = false, DateTime? deletedAt}) async {
+          {bool skipCommit = false, DateTime? deletedAt}) =>
+      _remove(key, skipCommit: skipCommit, deletedAt: deletedAt);
+
+  Future<int?> _remove(String key,
+      {required bool skipCommit,
+      DateTime? deletedAt,
+      bool onlyIfExpired = false}) async {
     final lowered = key.toLowerCase();
     for (final hook in preRemoveHooks) {
       await hook(lowered, skipCommit: skipCommit);
     }
     final k = _normalize(key);
+    var kept = false;
     final result = _db.runInTransaction(() {
-      _db.raw.execute('DELETE FROM at_data WHERE atkey = ?;', [k]);
+      _db.raw.execute(
+          onlyIfExpired
+              ? 'DELETE FROM at_data WHERE atkey = ? AND expires_at <= ?;'
+              : 'DELETE FROM at_data WHERE atkey = ?;',
+          [k, if (onlyIfExpired) _nowMillis()]);
+      if (onlyIfExpired && _db.raw.updatedRows == 0) {
+        kept = true;
+        return null;
+      }
       if (skipCommit) {
         _sqliteCommitLog?.purgeSync(k);
         return -1;
       }
       return _commitOrNull(k, CommitOp.DELETE, opTime: deletedAt);
     });
+    if (kept) {
+      _logger.finer('Left $k, which is absent or no longer expired');
+      return null;
+    }
     _changes.add(KeyRemoved(k));
     for (final hook in postRemoveHooks) {
       await hook(lowered, skipCommit: skipCommit);
@@ -290,7 +311,11 @@ class SqliteAtKeyValueStore
     for (final k in keys) {
       // Expiry deletes are local-only maintenance: purge the row and its
       // commit entry, never advance the commit id.
-      await remove(k, skipCommit: true);
+      try {
+        await _remove(k, skipCommit: true, onlyIfExpired: true);
+      } on KeyRemovalSettled {
+        continue;
+      }
     }
     return true;
   }

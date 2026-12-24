@@ -5,6 +5,16 @@
   pqcrypto for.
 - build: ecdsa 0.2.0 and elliptic 0.4.0, which at_chops 3.10.0 requires.
   ECDSA verification is unchanged for ecc_secp256r1 with SHA-256.
+- fix: the expired-keys pass removes a record it listed only if that
+  record is still expired when its turn comes, so an immutable record
+  created over an expired one stays, and a second create of it is
+  answered AT0032. Requires at_persistence_secondary_server 5.5.0.
+- fix: an enrollment approval that began before the request expired stands
+  when it is stored while the expired-keys pass, or a lookup of the
+  enrollment's data, is removing the expired request. The enrollment keeps
+  its encryption keys and its data.
+- perf: the expired-keys pass removes every expired enrollment in one
+  listing of the keystore, where it listed the keystore once for each.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of

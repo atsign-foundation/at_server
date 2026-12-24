@@ -1,3 +1,20 @@
+## 5.5.0
+
+- feat: a pre-remove hook that has dealt with its key itself throws
+  `KeyRemovalSettled`; the remove is aborted, and `deleteExpiredKeys`
+  on the Hive and SQLite key-value stores goes on to its next key.
+- fix: `deleteExpiredKeys` removes a key it listed only if it is still
+  expired when its turn comes, on Hive and on SQLite: a record written
+  over it, or the commit entry of a removal of it, is left in place. A
+  `preRemoveHooks` hook can now run for a key the pass then leaves.
+- fix: on Hive, when writes and removals of one key overlap, its expiry
+  and latest commit entry are those of the last of them. A removal takes
+  its place once its pre-remove hooks have finished.
+- fix: on Hive, `removeMany` leaves a key that an earlier removal took
+  while it waited, and counts only the keys it removed.
+- fix: on Hive, when a write throws, the key's expiry is that of the
+  record the box then holds, which can be the new one.
+
 ## 5.4.0
 
 - fix: a commit id is never issued twice, and `lastCommittedSequenceNumber()`

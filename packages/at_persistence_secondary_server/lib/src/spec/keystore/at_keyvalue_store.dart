@@ -41,6 +41,19 @@ abstract interface class AtKeyValueStore<K, V, T>
   /// construction; client-side bundles leave it `null`.
   set commitLog(AtCommitLog? log) {}
 
+  /// Removes the expired keys, as [KeyValueStore.deleteExpiredKeys].
+  ///
+  /// The Hive and SQLite stores of this package leave a key that is
+  /// no longer expired when its turn comes, because it was written
+  /// or removed after the pass listed it, as it is, with its commit
+  /// entry, and do not run its post-remove hooks. Its pre-remove
+  /// hooks have run by then, so a hook being called does not mean
+  /// the key is removed. A hook whose work must not happen for a
+  /// kept key deals with the key itself and throws
+  /// [KeyRemovalSettled], and the pass goes on to its next key.
+  @override
+  Future<bool> deleteExpiredKeys();
+
   /// Smallest non-null `availableAt` among entries that have not
   /// yet become available (`availableAt > asOf`, [asOf] defaulting
   /// to now), or `null` if there are none. Drives a TTB-sweep
