@@ -819,19 +819,9 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       }
 
       await executor!.execute(command, connection, verbHandlerManager!);
-    } on Exception catch (e, st) {
-      await GlobalExceptionHandler.getInstance()
-          .handle(e, stackTrace: st, atConnection: connection);
-    } on Error catch (e, st) {
-      await GlobalExceptionHandler.getInstance().handle(
-          InternalServerError(e.toString()),
-          stackTrace: st,
-          atConnection: connection);
     } catch (e, st) {
-      await GlobalExceptionHandler.getInstance().handle(
-          InternalServerError(e.toString()),
-          stackTrace: st,
-          atConnection: connection);
+      await GlobalExceptionHandler.getInstance()
+          .handleThrown(e, stackTrace: st, atConnection: connection);
     }
   }
 

@@ -23,6 +23,15 @@ class GlobalExceptionHandler {
     return _singleton;
   }
 
+  /// [handle]s [thrown], answering anything other than an [Exception] as an
+  /// internal server error.
+  Future<void> handleThrown(Object thrown,
+          {required AtConnection atConnection, StackTrace? stackTrace}) =>
+      handle(
+          thrown is Exception ? thrown : InternalServerError(thrown.toString()),
+          stackTrace: stackTrace,
+          atConnection: atConnection);
+
   /// handle method will perform required action based on the exception
   /// params: AtException, AtConnection
   Future<void> handle(Exception exception,

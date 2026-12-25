@@ -1821,12 +1821,13 @@ void main() {
       expect(authResponse, 'data:success');
 
       await Future.delayed(Duration(seconds: 3), () async {
+        expect(
+            await enrollmentAuthenticatedConnection.sendRequestToServer('scan'),
+            'error:AT0028:The enrollment id: $enrollmentId is expired.'
+            ' Closing the connection');
         await expectLater(
             () => enrollmentAuthenticatedConnection.sendRequestToServer('scan'),
-            throwsA(isA<ConnectionInvalidException>().having(
-                (e) => e.message,
-                'message',
-                'The connection went away before a response arrived')));
+            throwsA(isA<ConnectionInvalidException>()));
       });
 
       await enrollmentAuthenticatedConnection.close();

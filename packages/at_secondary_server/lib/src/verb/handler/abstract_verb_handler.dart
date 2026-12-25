@@ -7,6 +7,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/enroll/enrollment_access.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
+import 'package:at_secondary/src/exception/global_exception_handler.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry_key_guard.dart';
 import 'package:at_secondary/src/utils/handler_util.dart' as handler_util;
@@ -17,6 +18,7 @@ import 'package:at_secondary/src/verb/manager/response_handler_manager.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_logger.dart';
+import 'package:meta/meta.dart';
 
 final String paramFullCommandAsReceived = 'FullCommandAsReceived';
 
@@ -47,24 +49,78 @@ abstract class AbstractVerbHandler implements VerbHandler {
 
   @override
   Future<void> process(String command, InboundConnection atConnection) async {
-    var response = await processInternal(command, atConnection);
-    var responseHandler = responseManager.getResponseHandler(getVerb());
-    await responseHandler.process(atConnection, response);
+    final Response? refusal = await _refusalBeforeRunning(atConnection);
+    await writeAnswer(
+        atConnection, refusal ?? await _run(command, atConnection),
+        thenClose: refusal != null);
   }
 
+  /// Writes [response] to [atConnection], then closes it if [thenClose],
+  /// whether or not the write succeeded.
+  @protected
+  Future<void> writeAnswer(InboundConnection atConnection, Response response,
+      {required bool thenClose}) async {
+    try {
+      await responseManager
+          .getResponseHandler(getVerb())
+          .process(atConnection, response);
+    } finally {
+      if (thenClose) {
+        await atConnection.close();
+      }
+    }
+  }
+
+  /// Runs the login [command] and writes its answer, then closes
+  /// [atConnection] if the answer is an error whose code is not [staysOpenOn].
+  @protected
+  Future<void> processLogin(String command, InboundConnection atConnection,
+      {String? staysOpenOn}) async {
+    final Response response;
+    try {
+      response = await _refusalBeforeRunning(atConnection) ??
+          await _run(command, atConnection);
+    } catch (e, st) {
+      try {
+        await GlobalExceptionHandler.getInstance()
+            .handleThrown(e, stackTrace: st, atConnection: atConnection);
+      } finally {
+        await atConnection.close();
+      }
+      return;
+    }
+    await writeAnswer(atConnection, response,
+        thenClose: response.isError && response.errorCode != staysOpenOn);
+  }
+
+  /// Runs [command] and returns its answer for the caller to write, closing
+  /// [atConnection] if its enrollment is no longer approved.
   Future<Response> processInternal(
       String command, InboundConnection atConnection) async {
-    var response = Response();
+    final Response? refusal = await _refusalBeforeRunning(atConnection);
+    if (refusal != null) {
+      await atConnection.close();
+      return refusal;
+    }
+    return _run(command, atConnection);
+  }
+
+  /// The refusal for a connection whose enrollment is no longer approved, else
+  /// null. Throws [UnAuthenticatedException] when the verb needs a login the
+  /// connection lacks.
+  Future<Response?> _refusalBeforeRunning(
+      InboundConnection atConnection) async {
     var atConnectionMetadata = atConnection.metaData;
     if (getVerb().requiresAuth() && !atConnectionMetadata.isAuthenticated) {
       throw UnAuthenticatedException('Command cannot be executed without auth');
     }
-    (bool, Response) isEnrollmentActive =
-        await _verifyIfEnrollmentIsActive(response, atConnectionMetadata);
-    if (isEnrollmentActive.$1 == false) {
-      await atConnection.close();
-      return isEnrollmentActive.$2;
-    }
+    final (bool isActive, Response refusal) =
+        await _verifyIfEnrollmentIsActive(Response(), atConnectionMetadata);
+    return isActive ? null : refusal;
+  }
+
+  Future<Response> _run(String command, InboundConnection atConnection) async {
+    var response = Response();
     try {
       var verbParams = parse(command);
       // TODO This is not ideal. Would be better to make it so that processVerb takes command as an argument also.
@@ -85,12 +141,8 @@ abstract class AbstractVerbHandler implements VerbHandler {
 
   /// The wire error code a connection is closed with when its enrollment is
   /// no longer [EnrollmentStatus.approved].
-  static String _closeCodeForState(String? state) {
-    if (state == EnrollmentStatus.denied.name) return 'AT0025';
-    if (state == EnrollmentStatus.pending.name) return 'AT0026';
-    if (state == EnrollmentStatus.revoked.name) return 'AT0027';
-    return 'AT0028';
-  }
+  static String _closeCodeForState(String? state) =>
+      state == EnrollmentStatus.revoked.name ? 'AT0027' : 'AT0028';
 
   /// Whether the connection's enrollment, if it has one, is still approved.
   Future<(bool, Response)> _verifyIfEnrollmentIsActive(

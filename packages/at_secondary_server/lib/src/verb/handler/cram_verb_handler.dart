@@ -33,12 +33,13 @@ class CramVerbHandler extends AbstractVerbHandler {
       'cram may not follow a successful pkam on this connection';
 
   /// Answers a cram on a connection that has authenticated with pkam with
-  /// AT0009 and closes the connection; processes any other cram as usual.
+  /// AT0009 and closes the connection. Any other cram runs as usual, and an
+  /// error answer to it closes the connection once written.
   @override
   Future<void> process(String command, InboundConnection atConnection) async {
     final AuthType? authType = atConnection.metaData.authType;
     if (authType != AuthType.pkamLegacy && authType != AuthType.apkam) {
-      return super.process(command, atConnection);
+      return processLogin(command, atConnection);
     }
     logger.warning('Closing session ${atConnection.metaData.sessionID}:'
         ' $afterPkamRefusal');
@@ -46,10 +47,7 @@ class CramVerbHandler extends AbstractVerbHandler {
       ..isError = true
       ..errorCode = 'AT0009'
       ..errorMessage = afterPkamRefusal;
-    await responseManager
-        .getResponseHandler(getVerb())
-        .process(atConnection, response);
-    await atConnection.close();
+    await writeAnswer(atConnection, response, thenClose: true);
   }
 
   @override

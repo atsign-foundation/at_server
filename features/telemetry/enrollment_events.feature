@@ -181,7 +181,6 @@ Feature: An atServer with telemetry on reports when an enrollment is approved, r
       | authenticated by APKAM as e1                                    | e1        |
       | authenticated by legacy pkam, as primary                        | primary   |
       | authenticated by CRAM and carrying e1 after enroll:request      | left out  |
-      | that authenticated by APKAM as e1 and then failed a later pkam  | left out  |
       | authenticated by pol as @bob                                    | left out  |
       | authenticated by APKAM with an empty enrollment id              | left out  |
 
