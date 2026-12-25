@@ -212,6 +212,10 @@ var bobPort = 12345;
 var bobServerSigningKeypair = RSAKeypair.fromRandom();
 
 var bobOriginalPublicKeypair = RSAKeypair.fromRandom();
+
+/// A session name of the form @bob's atServer issues to [alice]'s.
+final String mockSessionName = '_6b1d0c4e-7a2f-4c8e-9d35-2f1a8b4c6e90$alice';
+
 late AtData bobOriginalPublicKeyAtData;
 late String bobOriginalPublicKeyAsJson;
 
@@ -464,7 +468,7 @@ verbTestsSetUp(
   when(() => outboundConnection.write('from:$alice\n'))
       .thenAnswer((Invocation invocation) async {
     socketListener.onData(
-        "data:proof:mock-session-id$bob:server-challenge-text\n@"
+        "data:proof:$mockSessionName:server-challenge-text\n@"
             .codeUnits); // actual challenge is different, of course, but not important for unit tests
   });
   when(() => outboundConnection.write('pol\n'))
