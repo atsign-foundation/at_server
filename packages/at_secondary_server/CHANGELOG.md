@@ -1,4 +1,9 @@
 # 3.22.1
+- fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl
+  has passed, is answered 404, as one of a record that is not stored is, for
+  the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record
+  that is already served over HTTP therefore withholds it until the ttb has
+  passed.
 - fix: a failed `pkam:` or `cram:` closes the connection after its error, so
   a client tries again on a new one. A `pkam:` refused because the enrollment
   it names is pending still leaves it open.
