@@ -16,10 +16,7 @@ void main() {
 
   group('Given an atServer dialling another atServer', () {
     setUp(() async {
-      // NOTE no test may reach the atDirectory.
-      atServer.secondaryAddressFinder = MockSecondaryAddressFinder();
       await verbTestsSetUp();
-      atServer.secondaryAddressFinder = mockSecondaryAddressFinder;
     });
     tearDown(() async => await verbTestsTearDown());
 
