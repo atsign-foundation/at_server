@@ -21,9 +21,7 @@ void main() {
         'when another atSign sends from: on a connection that presents no '
         'client certificate, then it is refused', () async {
       expect(AtSecondaryConfig.clientCertificateRequired, isTrue);
-      AtSecondaryServerImpl.getInstance()
-        ..currentAtSign = alice
-        ..secondaryAddressFinder = mockSecondaryAddressFinder;
+      AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       when(() => mockSecureSocket.peerCertificate).thenReturn(null);
       when(() => mockSecureSocket.remoteAddress)
           .thenReturn(InternetAddress.loopbackIPv4);
@@ -37,7 +35,9 @@ void main() {
 
       await expectLater(
           FromVerbHandler(keyValueStore,
-                  commitLog: atCommitLog, accessLog: atAccessLog)
+                  commitLog: atCommitLog,
+                  accessLog: atAccessLog,
+                  secondaryAddressFinder: mockSecondaryAddressFinder)
               .process('from:$bob', connection),
           throwsA(isA<UnAuthenticatedException>().having((e) => e.message,
               'message', contains('Certificate Verification Failed'))));

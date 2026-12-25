@@ -21,6 +21,8 @@
   its encryption keys and its data.
 - perf: the expired-keys pass removes every expired enrollment in one
   listing of the keystore, where it listed the keystore once for each.
+- chore: an atServer logs, once each time it starts, the kind of client
+  certificate it presents to other atServers, or that it presents none.
 - fix: an atServer continues its handshake with another atServer only when the
   answer to `from:` carries a session name of the issued form.
 

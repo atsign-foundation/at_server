@@ -236,7 +236,8 @@ void main() async {
             enMgr,
             alice,
             commitLog: atCommitLog,
-            accessLog: atAccessLog);
+            accessLog: atAccessLog,
+            secondaryAddressFinder: RefusingSecondaryAddressFinder());
         var batchRequestCommand = jsonEncode([
           BatchRequest(100, 'update:city$alice copenhagen'),
           BatchRequest(456, 'delete:phone$alice'),
@@ -301,7 +302,8 @@ void main() async {
             enMgr,
             alice,
             commitLog: atCommitLog,
-            accessLog: atAccessLog);
+            accessLog: atAccessLog,
+            secondaryAddressFinder: RefusingSecondaryAddressFinder());
         var batchRequestCommand = jsonEncode([
           BatchRequest(1, 'delete:phone$alice'),
           BatchRequest(2, 'update:city$alice'),

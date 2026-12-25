@@ -83,10 +83,7 @@ void main() {
   ]) {
     group('${backend.name}:', () {
       setUp(() async {
-        // NOTE no test may reach the atDirectory.
-        atServer.secondaryAddressFinder = MockSecondaryAddressFinder();
         await verbTestsSetUp(backend: backend);
-        atServer.secondaryAddressFinder = mockSecondaryAddressFinder;
         sent.clear();
       });
       tearDown(() async => await verbTestsTearDown());
