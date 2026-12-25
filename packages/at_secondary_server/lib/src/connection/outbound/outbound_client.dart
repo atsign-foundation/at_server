@@ -12,6 +12,7 @@ import 'package:at_secondary/src/connection/outbound/outbound_connection_impl.da
 import 'package:at_secondary/src/connection/outbound/outbound_message_listener.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/at_security_context_impl.dart';
+import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_logger.dart';
@@ -171,7 +172,7 @@ class OutboundClient {
     } on Exception catch (e) {
       close();
       final msg = 'Connection failed to $toAtSign : $e';
-      logger.warning(msg);
+      logger.warning(sanitiseForLogging(msg));
       throw ConnectionInvalidException(msg);
     }
 
@@ -397,6 +398,11 @@ class OutboundClient {
 
       //3. Get the session ID and the pol challenge from the response
       var cookieParams = SecondaryUtil.getCookieParams(fromResult);
+      if (cookieParams.length < 4) {
+        throw HandShakeException(
+            'the answer from $toAtSign to from: does not carry a session name'
+            ' and a challenge');
+      }
       var sessionIdWithAtSign = cookieParams[2];
       var challenge = cookieParams[3];
 
@@ -414,6 +420,14 @@ class OutboundClient {
           throw HandShakeException(
               'pol challenge names $boundVerifier but we dialed $toAtSign;'
               ' refusing to sign');
+        }
+        // NOTE only a session name of the issued form, naming this atServer,
+        // is signed for.
+        final ownAtSign = AtSecondaryServerImpl.getInstance().currentAtSign;
+        if (!SecondaryUtil.isSessionNameFor(sessionIdWithAtSign, ownAtSign)) {
+          throw HandShakeException(
+              'the session name in the answer from $toAtSign is not of the'
+              ' form issued to $ownAtSign');
         }
         var signedChallenge = SecondaryUtil.signChallenge(
             challenge, AtSecondaryServerImpl.getInstance().signingKey);
@@ -444,8 +458,8 @@ class OutboundClient {
           outboundConnection!.authenticated = true;
           return true;
         } else {
-          logger.info(
-              "pol handshake failed - handShakeResult was $handShakeResult");
+          logger.info("pol handshake failed - handShakeResult was "
+              "${sanitiseForLogging(handShakeResult)}");
           return false;
         }
       } finally {

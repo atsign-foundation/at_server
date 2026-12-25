@@ -3,10 +3,11 @@ Feature: An atServer does not support the stream verb
   An atServer has no stream verb: every stream: command, whatever its
   operation and whichever connection sends it, is refused with AT0003 as an
   unknown verb, and nothing is queued, stored, set up or relayed for it. As
-  for any command refused with AT0003, a connection that has authenticated,
-  as this atSign's client or as a peer by pol, keeps its connection, and one
-  that has not is closed. A batch carrying a stream: command is refused whole
-  (features/batch/batch_verbs.feature).
+  for any command refused with AT0003 other than a pkam: or cram:
+  (features/authentication/failed_login_closes.feature), a connection that
+  has authenticated, as this atSign's client or as a peer by pol, keeps its
+  connection, and one that has not is closed. A batch carrying a stream:
+  command is refused whole (features/batch/batch_verbs.feature).
 
   Races: a refused command reads and writes nothing.
   Replay: nothing is stored or consumed, so a resent command is refused again.

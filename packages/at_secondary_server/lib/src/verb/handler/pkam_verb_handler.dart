@@ -27,6 +27,12 @@ class PkamVerbHandler extends AbstractVerbHandler {
     return pkam;
   }
 
+  /// Runs a pkam. An error answer closes the connection once written, unless
+  /// it refuses a pending enrollment.
+  @override
+  Future<void> process(String command, InboundConnection atConnection) =>
+      processLogin(command, atConnection, staysOpenOn: 'AT0026');
+
   @override
   Future<void> processVerb(Response response,
       HashMap<String, String?> verbParams, AtConnection atConnection) async {

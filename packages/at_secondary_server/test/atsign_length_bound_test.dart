@@ -238,7 +238,7 @@ void main() {
       when(() => mockOutboundConnection.write('from:$alice\n'))
           .thenAnswer((_) async {
         socketOnDataFn(
-            'data:proof:mock-session-id$bob:$challenge\n@'.codeUnits);
+            'data:proof:$mockSessionName:$challenge\n@'.codeUnits);
       });
     }
 
@@ -247,14 +247,14 @@ void main() {
     test('naming @over', () async {
       challengeNaming(over);
       await expectLater(outboundClientWithHandshake.connect(), throwsException);
-      expect(await keyValueStore.exists('public:mock-session-id$bob'), isFalse);
+      expect(await keyValueStore.exists('public:$mockSessionName'), isFalse);
       verifyNever(() => mockOutboundConnection.write('pol\n'));
     });
 
     test('naming the atSign it dialed', () async {
       challengeNaming(bob);
       expect(await outboundClientWithHandshake.connect(), isTrue);
-      expect(await keyValueStore.exists('public:mock-session-id$bob'), isTrue);
+      expect(await keyValueStore.exists('public:$mockSessionName'), isTrue);
       verify(() => mockOutboundConnection.write('pol\n')).called(1);
     });
   });
