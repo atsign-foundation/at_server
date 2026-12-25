@@ -191,7 +191,10 @@ void main() {
     Future<(InboundConnectionImpl, String)> issue(String sessionId) async {
       final connection = InboundConnectionImpl(socket, sessionId);
       final response = Response();
-      await FromVerbHandler(store, commitLog: atCommitLog, accessLog: atAccessLog)
+      await FromVerbHandler(store,
+              commitLog: atCommitLog,
+              accessLog: atAccessLog,
+              secondaryAddressFinder: RefusingSecondaryAddressFinder())
           .processVerb(
               response,
               HashMap<String, String>()

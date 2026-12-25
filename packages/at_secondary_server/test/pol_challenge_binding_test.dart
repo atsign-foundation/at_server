@@ -80,7 +80,9 @@ void main() {
 
     test('self path (client PKAM/CRAM) keeps a bare UUID challenge', () async {
       final handler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       final atConnection = InboundConnectionImpl(FakeSocket(), '123');
       final verbParams = HashMap<String, String>()

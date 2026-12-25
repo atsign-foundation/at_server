@@ -139,7 +139,8 @@ void main() {
             enMgr,
             alice,
             commitLog: atCommitLog,
-            accessLog: atAccessLog));
+            accessLog: atAccessLog,
+            secondaryAddressFinder: RefusingSecondaryAddressFinder()));
     final response = await batch.processInternal(
         'batch:${jsonEncode([
               {'id': 1, 'command': 'update:$advertisement $value'}

@@ -77,6 +77,17 @@ class MockAtCacheManager extends Mock implements AtCacheManager {}
 class MockSecondaryAddressFinder extends Mock
     implements at_lookup.SecondaryAddressFinder {}
 
+/// A finder which refuses every lookup, so that a unit test needing an answer
+/// supplies a finder of its own.
+class RefusingSecondaryAddressFinder
+    implements at_lookup.SecondaryAddressFinder {
+  @override
+  Future<at_lookup.SecondaryAddress> findSecondary(String atSign,
+          {Duration? timeout}) async =>
+      throw StateError('No address for $atSign: a unit test must supply its'
+          ' own SecondaryAddressFinder');
+}
+
 class MockInboundConnection extends Mock implements InboundConnection {}
 
 class FakeInboundConnection extends Fake implements InboundConnectionImpl {
@@ -212,6 +223,10 @@ var bobPort = 12345;
 var bobServerSigningKeypair = RSAKeypair.fromRandom();
 
 var bobOriginalPublicKeypair = RSAKeypair.fromRandom();
+
+/// A session name of the form @bob's atServer issues to [alice]'s.
+final String mockSessionName = '_6b1d0c4e-7a2f-4c8e-9d35-2f1a8b4c6e90$alice';
+
 late AtData bobOriginalPublicKeyAtData;
 late String bobOriginalPublicKeyAsJson;
 
@@ -464,7 +479,7 @@ verbTestsSetUp(
   when(() => outboundConnection.write('from:$alice\n'))
       .thenAnswer((Invocation invocation) async {
     socketListener.onData(
-        "data:proof:mock-session-id$bob:server-challenge-text\n@"
+        "data:proof:$mockSessionName:server-challenge-text\n@"
             .codeUnits); // actual challenge is different, of course, but not important for unit tests
   });
   when(() => outboundConnection.write('pol\n'))

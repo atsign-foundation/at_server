@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:at_commons/at_commons.dart';
+import 'package:at_lookup/at_lookup.dart' show SecondaryAddressFinder;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/config/at_config.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
@@ -20,14 +21,15 @@ import 'package:version/version.dart';
 
 class FromVerbHandler extends AbstractVerbHandler {
   static From from = From();
-  static final _rootDomain = AtSecondaryConfig.rootServerUrl;
-  static final _rootPort = AtSecondaryConfig.rootServerPort;
 
   final AtCommitLog commitLog;
   final AtAccessLog accessLog;
+  final SecondaryAddressFinder secondaryAddressFinder;
 
   FromVerbHandler(super.keyStore,
-      {required this.commitLog, required this.accessLog}) {
+      {required this.commitLog,
+      required this.accessLog,
+      required this.secondaryAddressFinder}) {
     logger.level = 'info';
   }
 
@@ -201,12 +203,9 @@ class FromVerbHandler extends AbstractVerbHandler {
 
   Future<bool> _verifyFromAtSign(
       String fromAtSign, InboundConnection atConnection) async {
-    logger.finer(
-        'In _verifyFromAtSign fromAtSign : $fromAtSign, rootDomain : $_rootDomain, port : $_rootPort');
-    var secondaryUrl = (await AtSecondaryServerImpl.getInstance()
-            .secondaryAddressFinder
-            .findSecondary(fromAtSign))
-        .toString();
+    logger.finer('In _verifyFromAtSign fromAtSign : $fromAtSign');
+    var secondaryUrl =
+        (await secondaryAddressFinder.findSecondary(fromAtSign)).toString();
 
     logger.finer('_verifyFromAtSign secondaryUrl : $secondaryUrl');
     var secondaryInfo = SecondaryUtil.getSecondaryInfo(secondaryUrl);

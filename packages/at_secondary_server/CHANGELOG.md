@@ -4,6 +4,12 @@
   the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record
   that is already served over HTTP therefore withholds it until the ttb has
   passed.
+- fix: a failed `pkam:` or `cram:` closes the connection after its error, so
+  a client tries again on a new one. A `pkam:` refused because the enrollment
+  it names is pending still leaves it open.
+- fix: a command sent on a connection whose own enrollment has been revoked
+  or has expired is answered with the error a `pkam:` naming it would get
+  (AT0027, AT0028), then the connection is closed.
 - build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
   which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
   Neither affects signature verification, which is all the atServer uses
@@ -20,6 +26,10 @@
   its encryption keys and its data.
 - perf: the expired-keys pass removes every expired enrollment in one
   listing of the keystore, where it listed the keystore once for each.
+- chore: an atServer logs, once each time it starts, the kind of client
+  certificate it presents to other atServers, or that it presents none.
+- fix: an atServer continues its handshake with another atServer only when the
+  answer to `from:` carries a session name of the issued form.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
