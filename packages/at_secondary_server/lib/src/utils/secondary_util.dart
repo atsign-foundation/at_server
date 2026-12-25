@@ -19,9 +19,21 @@ class SecondaryUtil {
   /// as `public:<sessionId>`. AtCommitLog **won't** make entries for records
   /// whose IDs start with `public:_`, but **will** make entries for records
   /// whose IDs start with `public:__`
+  ///
+  /// A dialling atServer requires this form, followed by its own Atsign, of
+  /// the session name in the answer to `from:`.
   static String makeSessionId() {
     return '_${Uuid().v4()}';
   }
+
+  static final RegExp _sessionId = RegExp(
+      r'^_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+  /// Whether [name] is a session name of the issued form: an id as
+  /// [makeSessionId] makes it, followed by [atSign].
+  static bool isSessionNameFor(String name, Atsign atSign) =>
+      name.endsWith(atSign) &&
+      _sessionId.hasMatch(name.substring(0, name.length - atSign.length));
 
   static Future<void> saveCookie(
       String key, String value, AtKeyValueStore keyValueStore) async {
@@ -47,7 +59,6 @@ class SecondaryUtil {
   static List<String> getCookieParams(String fromResult) {
     var proof = fromResult.replaceFirst('\n@', '');
     proof = proof.trim();
-    logger.info('proof : $proof');
     List listAnswer = proof.split(':');
     return listAnswer as List<String>;
   }

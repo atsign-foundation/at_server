@@ -15,6 +15,8 @@
   its encryption keys and its data.
 - perf: the expired-keys pass removes every expired enrollment in one
   listing of the keystore, where it listed the keystore once for each.
+- fix: an atServer continues its handshake with another atServer only when the
+  answer to `from:` carries a session name of the issued form.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
