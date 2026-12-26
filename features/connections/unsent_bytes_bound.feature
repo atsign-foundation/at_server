@@ -127,4 +127,4 @@ Feature: A connection that leaves too many bytes unsent is closed
   Scenario: A client closed at the limit resumes from its watermark
     Given @alice's at_client monitor was closed at the limit after it had processed notifications up to epoch t
     When it reconnects
-    Then it runs monitor:<t> and is written the notifications after t
+    Then it runs monitor:<t> and is written the notifications at or after t

@@ -566,9 +566,9 @@ void main() {
     pair.read();
     await pair.ended;
     final int t = pair.notifications.last['epochMillis'] as int;
-    final List<Object?> afterT = [
+    final List<Object?> fromT = [
       for (final AtNotification n in stored)
-        if (n.notificationDateTime!.millisecondsSinceEpoch > t) n.id,
+        if (n.notificationDateTime!.millisecondsSinceEpoch >= t) n.id,
     ];
 
     final _RecordingConnection resumed = _RecordingConnection()
@@ -578,8 +578,8 @@ void main() {
         MonitorVerbHandler(keyValueStore, notificationManager);
     await handler.processVerb(Response(), handler.parse('monitor:$t'), resumed);
 
-    expect(resumed.ids, afterT);
-    expect(afterT, isNotEmpty, reason: 'precondition: some were not read');
+    expect(resumed.ids, fromT);
+    expect(fromT, isNotEmpty, reason: 'precondition: some were not read');
   });
 }
 
