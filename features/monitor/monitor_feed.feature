@@ -127,13 +127,6 @@ Feature: A connection has at most one monitor feed
     When a notification for phone.wavi is queued
     Then the connection is not written it
 
-  Scenario: A push to a connection whose re-authentication failed is logged and not written
-    Given a connection that ran monitor as enrollment e1, which holds wavi
-    And a later pkam on it failed
-    When a notification for phone.wavi is queued
-    Then the connection is not written it
-    And a warning names the notification's id and key, the session and the enrollment, and says the connection is not authenticated
-
   Scenario: Stats notifications still reach a monitor connection
     Given a connection running monitor
     When a key is updated

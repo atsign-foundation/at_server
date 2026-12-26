@@ -30,7 +30,7 @@ void main() {
       var client = OutboundClient(
         connection1,
         'bob',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         true,
         outboundConnectionFactory,
       );
@@ -44,7 +44,7 @@ void main() {
       var client = OutboundClient(
         connection1,
         'bob',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         true,
         outboundConnectionFactory,
       );
@@ -62,7 +62,7 @@ void main() {
       var client = OutboundClient(
         connection1,
         'bob',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         true,
         outboundConnectionFactory,
       );
@@ -77,7 +77,7 @@ void main() {
       var client = OutboundClient(
         connection1,
         'bob',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       );
@@ -96,7 +96,7 @@ void main() {
       var client = OutboundClient(
         connection1,
         'bob',
-        AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+        RefusingSecondaryAddressFinder(),
         false,
         outboundConnectionFactory,
       );

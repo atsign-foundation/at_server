@@ -22,9 +22,7 @@ void main() async {
   final Map<String, Map> mdMap = {};
   Future<void> putText(String key, String value) async {
     final AtMetaData atMetaData = AtMetaData.fromCommonsMetadata(
-      Metadata()
-        ..ttl = 1234
-        ..ttr = 5,
+      Metadata()..ttr = 5,
       alice,
     );
     // If no value supplied, set the value to be the same as the key name
@@ -38,7 +36,6 @@ void main() async {
   Future<void> putBinary(String key, List<int> value) async {
     final AtMetaData atMetaData = AtMetaData.fromCommonsMetadata(
       Metadata()
-        ..ttl = 1234
         ..ttr = 5
         ..isBinary = true,
       alice,

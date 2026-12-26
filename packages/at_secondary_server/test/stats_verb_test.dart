@@ -129,7 +129,8 @@ void main() {
           mockEnrollmentManager,
           alice,
           commitLog: atCommitLog,
-          accessLog: atAccessLog);
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
 
       expect(
           () => defaultVerbExecutor.execute(

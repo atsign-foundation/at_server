@@ -72,9 +72,11 @@ class AtServerHttpRequestHandler {
           await enrollmentManager.refuseLapsedApprovedData(lookupKey);
           atData = (await keyValueStore.get(lookupKey))!;
         } on KeyNotFoundException {
-          request.response.statusCode = HttpStatus.notFound;
-          request.response.write('404 Not Found');
-          await request.response.close();
+          await _answerNotFound(request);
+          return;
+        }
+        if (!SecondaryUtil.isActiveKey(atData)) {
+          await _answerNotFound(request);
           return;
         }
 
@@ -122,6 +124,13 @@ class AtServerHttpRequestHandler {
         await request.response.close();
       } catch (_) {}
     }
+  }
+
+  /// Answers [request] as one for a record that is not stored.
+  Future<void> _answerNotFound(HttpRequest request) async {
+    request.response.statusCode = HttpStatus.notFound;
+    request.response.write('404 Not Found');
+    await request.response.close();
   }
 
   String getKeyToLookup(String decodedPath) {

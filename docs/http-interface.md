@@ -95,11 +95,13 @@ For `@alice`:
 | `/wavi/location`          | `public:location.wavi@alice`   |
 | `/@alice/demo/index.html` | `public:index.html.demo@alice` |
 
-A key that does not exist, that is not public, or that holds an expired
-enrollment's per-enrollment data answers `404`. A URI longer than 1000
-characters answers `400`; otherwise a method other than `GET` answers `405`. A
-`GET` whose path or query does not decode answers `400`, and one the atServer
-fails to answer, its record unreadable among them, answers `500`.
+A key that does not exist, that is not public, whose ttb has not passed, whose
+ttl has passed, or that holds an expired enrollment's per-enrollment data
+answers `404`. Setting a ttb on a record that is already served therefore
+withholds it until the ttb has passed. A URI longer than 1000 characters
+answers `400`; otherwise a method other than `GET` answers `405`. A `GET` whose
+path or query does not decode answers `400`, and one the atServer fails to
+answer, its record unreadable among them, answers `500`.
 
 The path `/ws` is not a key: a request for it is upgraded to a WebSocket.
 

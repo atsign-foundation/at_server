@@ -1353,7 +1353,8 @@ void main() {
               enMgr,
               alice,
               commitLog: atCommitLog,
-              accessLog: atAccessLog));
+              accessLog: atAccessLog,
+              secondaryAddressFinder: RefusingSecondaryAddressFinder()));
 
       final Response response = await batchHandler.processInternal(
           'batch:${jsonEncode([

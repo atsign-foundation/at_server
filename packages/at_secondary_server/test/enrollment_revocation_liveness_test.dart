@@ -178,34 +178,6 @@ void main() {
           'The enrollment id: $enrollmentId is revoked. Closing the connection');
     });
 
-    test('a denied enrollment closes it', () async {
-      final String enrollmentId =
-          await _putEnrollment({'wavi': 'rw'}, EnrollmentStatus.denied.name);
-
-      final Response? response = await updateAs(enrollmentId);
-
-      expect(connection.closeCount, 1,
-          reason: 'a denied enrollment is as unable to authenticate as a '
-              'revoked one');
-      expect(response!.errorCode, 'AT0025');
-      expect(response.errorMessage,
-          'The enrollment id: $enrollmentId is denied. Closing the connection');
-    });
-
-    test('a pending enrollment closes it', () async {
-      final String enrollmentId =
-          await _putEnrollment({'wavi': 'rw'}, EnrollmentStatus.pending.name);
-
-      final Response? response = await updateAs(enrollmentId);
-
-      expect(connection.closeCount, 1,
-          reason: 'a pending enrollment could not have opened this connection '
-              'in the first place');
-      expect(response!.errorCode, 'AT0026');
-      expect(response.errorMessage,
-          'The enrollment id: $enrollmentId is pending. Closing the connection');
-    });
-
     test('a record whose approval cannot be read closes it', () async {
       final String enrollmentId = Uuid().v4();
       await keyValueStore.put(

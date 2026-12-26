@@ -29,7 +29,7 @@ void main() {
     var client = OutboundClient(
       InboundConnectionImpl(FakeSocket(), 'alice'),
       'alice',
-      AtSecondaryServerImpl.getInstance().secondaryAddressFinder,
+      RefusingSecondaryAddressFinder(),
       false,
       DefaultOutboundConnectionFactory(clientCertificateRequired: false),
     )..outboundConnection = OutboundConnectionImpl(socket, 'alice');
