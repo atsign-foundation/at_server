@@ -14,7 +14,7 @@ import 'package:at_secondary/src/compaction/at_compaction_stats_service_impl.dar
 import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
 import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client.dart'
-    show OutboundConnectionFactory, DefaultOutboundConnectionFactory;
+    show DefaultOutboundConnectionFactory;
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/exception/global_exception_handler.dart';
@@ -53,9 +53,8 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
 
   static final int? expiringRunFreqMins = AtSecondaryConfig.expiringRunFreqMins;
 
-  late SecondaryAddressFinder secondaryAddressFinder;
+  /// Pools the connections to other atServers; set by [start].
   late OutboundClientManager outboundClientManager;
-  late OutboundConnectionFactory outboundConnectionFactory;
 
   late bool _isPaused;
 
@@ -75,26 +74,6 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
   AtSecondaryServerImpl._internal() {
     logger.shout('executableArguments: ${Platform.executableArguments}');
     logger.shout('DART_VM_OPTIONS: ${Platform.environment['DART_VM_OPTIONS']}');
-
-    // NOTE these are initialized here as well as in [start], because unit
-    // tests depend on them without starting the server.
-    final socketConfig = SecureSocketConfig()
-      ..decryptPackets = false
-      ..pathToCerts = AtSecondaryConfig.trustedCertificateLocation
-      ..tlsKeysSavePath = null;
-
-    secondaryAddressFinder = CacheableSecondaryAddressFinder(
-      AtSecondaryConfig.rootServerUrl,
-      AtSecondaryConfig.rootServerPort,
-      socketConfig: socketConfig,
-    );
-    outboundConnectionFactory = DefaultOutboundConnectionFactory(
-      clientCertificateRequired: false, // so unit tests can work
-    );
-    outboundClientManager = OutboundClientManager(
-      secondaryAddressFinder,
-      outboundConnectionFactory,
-    );
   }
 
   dynamic _serverSocket;
@@ -214,6 +193,23 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
     currentAtSign = serverContext!.currentAtSign!.toAtsign();
     logger.shout('start(): currentAtSign : $currentAtSign');
 
+    // NOTE built before any store is opened, so that an outbound certificate
+    // which cannot be loaded stops the server with every store untouched.
+    final secondaryAddressFinder = CacheableSecondaryAddressFinder(
+      AtSecondaryConfig.rootServerUrl,
+      AtSecondaryConfig.rootServerPort,
+      socketConfig: SecureSocketConfig()
+        ..pathToCerts = AtSecondaryConfig.trustedCertificateLocation,
+    );
+    final outboundConnectionFactory = DefaultOutboundConnectionFactory(
+      clientCertificateRequired: AtSecondaryConfig.clientCertificateRequired,
+    );
+    outboundClientManager = OutboundClientManager(
+      secondaryAddressFinder,
+      outboundConnectionFactory,
+      poolSize: serverContext!.outboundConnectionLimit,
+    );
+
     await _initializePersistentInstances();
 
     if (!serverContext!.isKeyStoreInitialized) {
@@ -263,25 +259,6 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       );
     }
 
-    final socketConfig = SecureSocketConfig()
-      ..decryptPackets = false
-      ..pathToCerts = AtSecondaryConfig.trustedCertificateLocation
-      ..tlsKeysSavePath = null;
-
-    secondaryAddressFinder = CacheableSecondaryAddressFinder(
-      AtSecondaryConfig.rootServerUrl,
-      AtSecondaryConfig.rootServerPort,
-      socketConfig: socketConfig,
-    );
-    outboundConnectionFactory = DefaultOutboundConnectionFactory(
-      clientCertificateRequired: AtSecondaryConfig.clientCertificateRequired,
-    );
-    outboundClientManager = OutboundClientManager(
-      secondaryAddressFinder,
-      outboundConnectionFactory,
-      poolSize: serverContext!.outboundConnectionLimit,
-    );
-
     notificationManager = newNotificationManager(NotifyConnectionsPool(
       secondaryAddressFinder,
       outboundConnectionFactory,
@@ -306,7 +283,9 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       }
     });
 
-    if (verbHandlerManager == null) {
+    // NOTE a restart needs a new manager, holding the current stores.
+    if (verbHandlerManager == null ||
+        verbHandlerManager is DefaultVerbHandlerManager) {
       verbHandlerManager = DefaultVerbHandlerManager(
         keyValueStore,
         outboundClientManager,
@@ -317,22 +296,8 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
         currentAtSign,
         commitLog: commitLog,
         accessLog: accessLog,
+        secondaryAddressFinder: secondaryAddressFinder,
       );
-    } else {
-      // NOTE a restart needs a new manager, holding the current stores.
-      if (verbHandlerManager is DefaultVerbHandlerManager) {
-        verbHandlerManager = DefaultVerbHandlerManager(
-          keyValueStore,
-          outboundClientManager,
-          cacheManager,
-          statsNotificationService,
-          notificationManager,
-          enrollmentManager,
-          currentAtSign,
-          commitLog: commitLog,
-          accessLog: accessLog,
-        );
-      }
     }
 
     // NOTE one job per process: it is what drives a soft restart.
@@ -819,19 +784,9 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       }
 
       await executor!.execute(command, connection, verbHandlerManager!);
-    } on Exception catch (e, st) {
-      await GlobalExceptionHandler.getInstance()
-          .handle(e, stackTrace: st, atConnection: connection);
-    } on Error catch (e, st) {
-      await GlobalExceptionHandler.getInstance().handle(
-          InternalServerError(e.toString()),
-          stackTrace: st,
-          atConnection: connection);
     } catch (e, st) {
-      await GlobalExceptionHandler.getInstance().handle(
-          InternalServerError(e.toString()),
-          stackTrace: st,
-          atConnection: connection);
+      await GlobalExceptionHandler.getInstance()
+          .handleThrown(e, stackTrace: st, atConnection: connection);
     }
   }
 

@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:at_commons/at_commons.dart';
+import 'package:at_lookup/at_lookup.dart' as at_lookup;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_persistence_secondary_server/hive.dart';
 import 'package:at_secondary/src/config/at_config.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
+import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
@@ -17,6 +19,8 @@ import 'package:at_secondary/src/verb/handler/from_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_logger.dart';
+import 'package:basic_utils/basic_utils.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'test_storage.dart';
 import 'test_utils.dart';
@@ -81,20 +85,26 @@ void main() async {
     test('test from accept', () {
       var command = 'from:$alice';
       var handler = FromVerbHandler(mockKeyStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       expect(handler.accept(command), true);
     });
     test('test from accept invalid keyword', () {
       var command = 'to:$alice';
       var handler = FromVerbHandler(mockKeyStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       expect(handler.accept(command), false);
     });
     test('test from verb upper case', () {
       var command = 'FROM:$alice';
       command = SecondaryUtil.convertCommand(command);
       var handler = FromVerbHandler(mockKeyStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       expect(handler.accept(command), true);
     });
   });
@@ -113,14 +123,18 @@ void main() async {
   group('A group of from verb handler tests', () {
     test('test from verb handler getVerb', () {
       var verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       var verb = verbHandler.getVerb();
       expect(verb is From, true);
     });
 
     test('test from verb handler from atsign contains @', () async {
       var verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       var inBoundSessionId = '123';
       var atConnection = InboundConnectionImpl(mockSocket, inBoundSessionId);
@@ -136,7 +150,9 @@ void main() async {
 
     test('test from verb handler from atsign does not contain @', () async {
       var verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       var inBoundSessionId = '123';
       var atConnection = InboundConnectionImpl(mockSocket, inBoundSessionId);
@@ -150,23 +166,6 @@ void main() async {
           atConnection.metaData as InboundConnectionMetadata;
       expect(connectionMetadata.self, true);
     });
-
-    /*test(
-        'test from verb handler - from atsign is different from current atsign',
-        () async {
-      var verbHandler = FromVerbHandler(keyValueStore, commitLog: atCommitLog, accessLog: atAccessLog);
-      AtSecondaryServerImpl().currentAtSign = '@tokyo';
-      var inBoundSessionId = '123';
-      var atConnection = InboundConnectionImpl(null, inBoundSessionId);
-      var verbParams = HashMap<String, String>();
-      verbParams.putIfAbsent('atSign', () => '@nairobi');
-      var response = Response();
-      await verbHandler.processVerb(response, verbParams, atConnection);
-      expect(response.data.startsWith('proof:$inBoundSessionId@nairobi'), true);
-      InboundConnectionMetadata connectionMetadata = atConnection.metaData;
-      expect(connectionMetadata.from, true);
-      expect(connectionMetadata.fromAtSign, '@nairobi');
-    });*/
   });
 
   group('A from verb on a connection that has authenticated', () {
@@ -176,7 +175,9 @@ void main() async {
     setUp(() {
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       connection = _ClosableConnection();
     });
 
@@ -233,26 +234,35 @@ void main() async {
         expect(connection.closed, isFalse);
         expect(connection.metaData.isAuthenticated, isTrue);
       });
+    });
 
-      test('on a pol connection', () async {
-        connection.metaData
-          ..from = true
-          ..fromAtSign = '@chuck'.toAtsign()
-          ..isPolAuthenticated = true;
+    test(
+        'Given a pol connection which proved @chuck, when it sends from:@chuck, '
+        'then it is not refused and goes on to the atDirectory lookup',
+        () async {
+      expect(AtSecondaryConfig.clientCertificateRequired, isTrue);
+      connection.metaData
+        ..from = true
+        ..fromAtSign = '@chuck'.toAtsign()
+        ..isPolAuthenticated = true;
+      final atDirectory = MockSecondaryAddressFinder();
+      when(() => atDirectory.findSecondary('@chuck'.toAtsign())).thenAnswer(
+          (_) async => throw SecondaryNotFoundException(
+              'No entry in atDirectory for @chuck'));
+      final handler = FromVerbHandler(keyValueStore,
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: atDirectory);
 
-        try {
-          await verbHandler.process('from:@chuck', connection);
-        } on SecondaryNotFoundException {
-          // NOTE with clientCertificateRequired, the certificate check that
-          // follows has no directory entry for @chuck in this harness.
-        }
+      await expectLater(handler.process('from:@chuck', connection),
+          throwsA(isA<SecondaryNotFoundException>()));
 
-        expect(connection.lastWrittenData ?? '',
-            isNot(startsWith('error:AT0009')));
-        expect(connection.closed, isFalse);
-        expect(connection.metaData.fromAtSign, '@chuck'.toAtsign());
-        expect(connection.metaData.isPolAuthenticated, isTrue);
-      });
+      verify(() => atDirectory.findSecondary('@chuck'.toAtsign())).called(1);
+      expect(connection.lastWrittenData ?? '',
+          isNot(startsWith('error:AT0009')));
+      expect(connection.closed, isFalse);
+      expect(connection.metaData.fromAtSign, '@chuck'.toAtsign());
+      expect(connection.metaData.isPolAuthenticated, isTrue);
     });
 
     test('a from: before authentication may be sent again', () async {
@@ -265,12 +275,71 @@ void main() async {
     });
   });
 
+  group('A from: naming another atSign', () {
+    final Atsign nairobi = '@nairobi'.toAtsign();
+    late MockSecondaryAddressFinder atDirectory;
+    late FromVerbHandler verbHandler;
+
+    setUp(() {
+      expect(AtSecondaryConfig.clientCertificateRequired, isTrue);
+      AtSecondaryServerImpl.getInstance().currentAtSign = alice;
+      atDirectory = MockSecondaryAddressFinder();
+      when(() => atDirectory.findSecondary(nairobi)).thenAnswer((_) async =>
+          at_lookup.SecondaryAddress('nairobi.example.com', 1234));
+      verbHandler = FromVerbHandler(keyValueStore,
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: atDirectory);
+    });
+
+    const host = 'nairobi.example.com';
+    final presenting = <String, SecureSocket Function()>{
+      'subject': () => _socketPresenting(subject: host),
+      'common name': () => _socketPresenting(commonName: host),
+      'subjectAlternativeName': () => _socketPresenting(sans: [host]),
+    };
+    for (final MapEntry(key: field, value: socket) in presenting.entries) {
+      test(
+          'Given a peer certificate whose $field is the host the atDirectory '
+          'gives for @nairobi, when from:@nairobi is sent, then it is '
+          'answered with a proof: challenge', () async {
+        final connection = _PeerConnection(socket());
+
+        await verbHandler.process('from:@nairobi', connection);
+
+        verify(() => atDirectory.findSecondary(nairobi)).called(1);
+        expect(connection.lastWrittenData, startsWith('data:proof:'));
+        expect(connection.metaData.fromAtSign, nairobi);
+      });
+    }
+
+    test(
+        'Given a peer certificate for another host, when from:@nairobi is '
+        'sent, then it is refused with Certificate Verification Failed',
+        () async {
+      const elsewhere = 'elsewhere.example.com';
+      final connection = _PeerConnection(_socketPresenting(
+          subject: elsewhere, commonName: elsewhere, sans: [elsewhere]));
+
+      await expectLater(
+          verbHandler.process('from:@nairobi', connection),
+          throwsA(isA<UnAuthenticatedException>().having((e) => e.message,
+              'message', contains('Certificate Verification Failed'))));
+
+      verify(() => atDirectory.findSecondary(nairobi)).called(1);
+      expect(connection.lastWrittenData, isNull);
+      expect(connection.metaData.fromAtSign, isNull);
+    });
+  });
+
   group('A from verb clientConfig', () {
     /// The metadata of a connection after `from:` with [clientConfig].
     Future<InboundConnectionMetadata> metadataAfter(
         Map<String, Object?> clientConfig) async {
       final verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       final atConnection = InboundConnectionImpl(mockSocket, '123');
       final verbParams = HashMap<String, String>()
@@ -352,7 +421,9 @@ void main() async {
   group('A group of from verb handler with configuration test', () {
     test('test from verb handler to allow fromAtSign ', () async {
       var verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       await AtConfig(
               keyValueStore, AtSecondaryServerImpl.getInstance().currentAtSign)
           .addToBlockList({'@bob'});
@@ -372,7 +443,9 @@ void main() async {
 
     test('test from verb handler to block fromAtSign ', () async {
       var verbHandler = FromVerbHandler(keyValueStore,
-          commitLog: atCommitLog, accessLog: atAccessLog);
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: RefusingSecondaryAddressFinder());
       await AtConfig(
               keyValueStore, AtSecondaryServerImpl.getInstance().currentAtSign)
           .addToBlockList({'@bob'});
@@ -387,53 +460,6 @@ void main() async {
               await verbHandler.processVerb(response, verbParams, atConnection),
           throwsA(isA<BlockedConnectionException>()));
     });
-
-    /*test('test from verb handler to block fromAtSign first and then allow',
-        () async {
-      var verbHandler = FromVerbHandler(keyValueStore, commitLog: atCommitLog, accessLog: atAccessLog);
-      AtSecondaryServerImpl().currentAtSign = alice;
-      await AtConfig.getInstance().addToBlockList({'@bob'});
-      var inBoundSessionId = '123';
-      var atConnection = InboundConnectionImpl(null, inBoundSessionId);
-      var verbParams = HashMap<String, String>();
-      verbParams.putIfAbsent('atSign', () => '@bob');
-      var response = Response();
-      expect(
-          () async =>
-              await verbHandler.processVerb(response, verbParams, atConnection),
-          throwsA(isA<BlockedConnectionException>()));
-      await AtConfig.getInstance().removeFromBlockList({'@bob'});
-      inBoundSessionId = '456';
-      atConnection = InboundConnectionImpl(null, inBoundSessionId);
-      await verbHandler.processVerb(response, verbParams, atConnection);
-      expect(response.data.startsWith('proof:$inBoundSessionId@bob'), true);
-      InboundConnectionMetadata connectionMetadata = atConnection.metaData;
-      expect(connectionMetadata.from, true);
-      expect(connectionMetadata.fromAtSign, '@bob');
-    });
-
-    test('test from verb handler to allow fromAtSign first and then block',
-        () async {
-      var verbHandler = FromVerbHandler(keyValueStore, commitLog: atCommitLog, accessLog: atAccessLog);
-      AtSecondaryServerImpl().currentAtSign = alice;
-      var inBoundSessionId = '123';
-      var atConnection = InboundConnectionImpl(null, inBoundSessionId);
-      var verbParams = HashMap<String, String>();
-      verbParams.putIfAbsent('atSign', () => '@bob');
-      var response = Response();
-      await verbHandler.processVerb(response, verbParams, atConnection);
-      expect(response.data.startsWith('proof:$inBoundSessionId@bob'), true);
-      InboundConnectionMetadata connectionMetadata = atConnection.metaData;
-      expect(connectionMetadata.from, true);
-      expect(connectionMetadata.fromAtSign, '@bob');
-      await AtConfig.getInstance().addToBlockList({'@bob'});
-      inBoundSessionId = '456';
-      atConnection = InboundConnectionImpl(null, inBoundSessionId);
-      expect(
-          () async =>
-              await verbHandler.processVerb(response, verbParams, atConnection),
-          throwsA(isA<BlockedConnectionException>()));
-    });*/
   });
 
   tearDownAll(() async => await tearDownFunc());
@@ -451,6 +477,39 @@ class _ClosableConnection extends DummyInboundConnection {
   Future<void> close() async {
     closed = true;
   }
+}
+
+/// A [DummyInboundConnection] over the socket [underlying].
+class _PeerConnection extends DummyInboundConnection {
+  _PeerConnection(this.underlying);
+
+  @override
+  final SecureSocket underlying;
+}
+
+class _MockX509Certificate extends Mock implements X509Certificate {}
+
+/// A socket whose peer presented a certificate with the mocked [subject],
+/// and with [commonName] and [sans] in its PEM.
+SecureSocket _socketPresenting(
+    {String subject = 'peer.test',
+    String commonName = 'peer.test',
+    List<String> sans = const []}) {
+  final keyPair = CryptoUtils.generateEcKeyPair();
+  final privateKey = keyPair.privateKey as ECPrivateKey;
+  final csr = X509Utils.generateEccCsrPem(
+      {'CN': commonName}, privateKey, keyPair.publicKey as ECPublicKey);
+  final pem = X509Utils.generateSelfSignedCertificate(privateKey, csr, 1,
+      sans: sans);
+  final certificate = _MockX509Certificate();
+  when(() => certificate.pem).thenReturn(pem);
+  when(() => certificate.subject).thenReturn('/CN=$subject');
+  when(() => certificate.issuer).thenReturn('/CN=$subject');
+  when(() => certificate.startValidity).thenReturn(DateTime.timestamp());
+  when(() => certificate.endValidity).thenReturn(DateTime.timestamp());
+  final socket = MockSecureSocket();
+  when(() => socket.peerCertificate).thenReturn(certificate);
+  return socket;
 }
 
 final String _storageDir = testStoragePath('test/hive');

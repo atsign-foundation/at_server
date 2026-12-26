@@ -40,11 +40,8 @@ class MonitorVerbHandler extends AbstractVerbHandler {
     try {
       await super.process(command, atConnection);
     } on _ReplayFailed catch (failed) {
-      final Object error = failed.error;
-      await GlobalExceptionHandler.getInstance().handle(
-          error is Exception ? error : InternalServerError(error.toString()),
-          stackTrace: failed.stackTrace,
-          atConnection: atConnection);
+      await GlobalExceptionHandler.getInstance().handleThrown(failed.error,
+          stackTrace: failed.stackTrace, atConnection: atConnection);
       await atConnection.close();
     }
   }

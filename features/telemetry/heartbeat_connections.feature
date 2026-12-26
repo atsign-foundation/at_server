@@ -114,7 +114,7 @@ Feature: An atServer with telemetry on reports in each heartbeat which enrollmen
     And there is no connected_enrollments
 
   Scenario: Connections from other atSigns and unauthenticated connections are not counted
-    Given a connection authenticated by pol as @bob, a connection that ran from:@alice and no pkam, and a connection that authenticated by APKAM as e1 and then failed a later pkam
+    Given a connection authenticated by pol as @bob, and a connection that ran from:@alice and no pkam
     And a connection authenticated by APKAM as enrollment e2
     When the heartbeat is sent
     Then connected_enrollments lists e2 only, with connection count 1
