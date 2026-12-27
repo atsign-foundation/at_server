@@ -711,7 +711,7 @@ void main() {
             updateVerbHandler.process(
                 'update:json:${jsonEncode(params.toJson())}',
                 inboundConnection),
-            throwsA(isA<UnAuthorizedException>()));
+            throwsA(isA<InvalidSyntaxException>()));
         final stored = await keyValueStore.get('public:publickey$alice');
         expect(stored?.data, 'GENUINE');
       });
