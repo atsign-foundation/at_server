@@ -34,6 +34,9 @@
   longer one is refused with AT0005 and the connection is closed. A client
   still sending at that point may see only the close. A client sending a
   longer command waits for the answer to its login first.
+- fix: over a WebSocket, a message is refused as its bytes arrive once it
+  passes the connection's limit, before login and after. The count includes
+  its frames, and any pings and pongs sent since the last message ended.
 - fix: the AT0005 answer to a command over its limit names the limit, and the
   atServer logs the refusal at INFO, naming the connection, not at SHOUT.
 

@@ -6,8 +6,9 @@ Feature: How long a command may be before login
   the same limit as a logged-in client, because a notify: it sends carries a value.
 
   The count is of the bytes buffered and not yet taken, so it includes the line end and anything sent behind the
-  command without waiting for its answer. Over a WebSocket the count includes the frames that carry the command,
-  and a command is refused as soon as it passes the limit, whether or not its message has ended.
+  command without waiting for its answer. Over a WebSocket every frame counts, ping and pong frames included,
+  until the next message ends, so a connection that sends only such frames reaches its limit; and a command is
+  refused as soon as it passes the limit, whether or not its message has ended.
 
   A command over its limit is refused: the atServer writes AT0005 and closes the connection without reading the
   rest of the command, so a client that is still sending may see only the close. A client that logs in waits for

@@ -15,7 +15,7 @@ import 'inbound_connection_pool.dart';
 // ignore: implementation_imports, unnecessary_import
 import 'package:at_server_spec/src/at_rate_limiter/at_rate_limiter.dart';
 
-/// Whether the connection [metaData] belongs to has logged in, as the atSign's
+/// Whether the connection [metaData] belongs to has logged in, as the Atsign's
 /// own client or by pol as another atServer.
 bool hasLoggedIn(AtConnectionMetaData metaData) =>
     metaData.isAuthenticated || metaData.isPolAuthenticated;
