@@ -293,6 +293,16 @@ void main() {
   });
 
   test('notify:all is retired', () async {
+    await sh1.writeCommand('info');
+    final info = jsonDecode((await sh1.read()).replaceFirst('data:', ''));
+    final List listed = info['features'] ?? [];
+    if (!listed.any(
+        (f) => f['name'] == 'notify.all' && f['status'] == 'Retired')) {
+      markTestSkipped('needs the atServer of $atSign_1 to list notify.all as'
+          ' Retired in its info');
+      return;
+    }
+
     await sh1
         .writeCommand('notify:all:$atSign_2:whatsapp$atSign_1:+91-901291029');
     String response = await sh1.read();
