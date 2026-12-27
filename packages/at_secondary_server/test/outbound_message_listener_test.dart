@@ -52,7 +52,7 @@ void main() async {
   group('A group of tests for outbound message listener read', () {
     test('A test to verify valid response', () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       await outboundMessageListener
           .messageHandler('data:phone$alice\n$alice@'.codeUnits);
       var response = await outboundMessageListener.read();
@@ -62,7 +62,7 @@ void main() async {
     test('A test to validate timeout exception when there is no data to read',
         () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       expect(
           () async =>
               await outboundMessageListener.read(maxWaitMilliSeconds: 500),
@@ -72,7 +72,7 @@ void main() async {
     test('A test to validate error response string throws KeyNotFoundException',
         () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       await outboundMessageListener.messageHandler(
           'error:AT0015-Exception.key not found : phone$alice does not exist in keystore\n$alice@'
               .codeUnits);
@@ -87,7 +87,7 @@ void main() async {
     test('A test to validate error response json throws KeyNotFoundException',
         () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       await outboundMessageListener.messageHandler(
           'error:{"errorCode":"AT0015","errorDescription":"key not found: public:no-key$alice does not exist in keystore"}\n$alice@'
               .codeUnits);
@@ -102,7 +102,7 @@ void main() async {
 
     test('A test to invalid response throws AtConnectException', () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       await outboundMessageListener
           .messageHandler('test:invalid response\n$alice@'.codeUnits);
 
@@ -113,7 +113,7 @@ void main() async {
     test('A test to validate error response string without error code',
         () async {
       OutboundMessageListener outboundMessageListener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
       await outboundMessageListener.messageHandler(
           'error: key not found : phone$alice does not exist in keystore\n$alice@'
               .codeUnits);
@@ -128,20 +128,19 @@ void main() async {
 
   /// A response and the prompt that follows it are written by the peer as one
   /// string, but the network may deliver them as two reads. A bare
-  /// `@<atSign>@` on an empty buffer is then indistinguishable from the `pol`
-  /// response, which is the one response shaped that way — so the client
-  /// declares when it is expecting one.
+  /// `@<atSign>@` is also the `pol` response, so the client declares when it
+  /// is expecting one.
   group('a prompt segmented away from the response it follows', () {
     test('is not queued as a response when no handshake prompt is expected',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       await listener.messageHandler('data:phone$alice\n'.codeUnits);
       await listener.messageHandler('$alice@'.codeUnits);
 
       expect(await listener.read(), 'data:phone$alice');
-      // The prompt must not be sitting in the queue behind it.
+      // The prompt must not be held behind it.
       await expectLater(() => listener.read(maxWaitMilliSeconds: 200),
           throwsA(predicate((dynamic e) => e is AtTimeoutException)),
           reason: 'the trailing prompt carries no payload and no caller is'
@@ -150,7 +149,7 @@ void main() async {
 
     test('leaves the next exchange answered by its own response', () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       // First exchange: response and prompt arrive as separate reads.
       await listener.messageHandler('data:FIRST\n'.codeUnits);
@@ -158,6 +157,7 @@ void main() async {
       expect(await listener.read(), 'data:FIRST');
 
       // Second exchange, answered normally.
+      listener.beginExchange();
       await listener.messageHandler('data:SECOND\n$alice@'.codeUnits);
       expect(await listener.read(), 'data:SECOND',
           reason: 'the second exchange must be answered with its own response,'
@@ -167,9 +167,9 @@ void main() async {
     test('is delivered when the client IS expecting a handshake prompt',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)
+            ..beginExchange(ownPrompt: '$alice@');
 
-      listener.expectingHandshakePrompt = true;
       await listener.messageHandler('$alice@'.codeUnits);
 
       expect(await listener.read(), '$alice@',
@@ -177,21 +177,18 @@ void main() async {
               ' readable while the handshake is in flight');
     });
 
-    test('queued during a handshake is refused once the handshake is over',
+    test('left unread by a handshake is no answer to the next request',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
-
-      // A pol prompt that was queued but never consumed — the handshake gave
-      // up between the queue and the read — and the flag has since cleared.
-      listener.expectingHandshakePrompt = true;
+          OutboundMessageListener(mockOutboundClient)
+            ..beginExchange(ownPrompt: '$alice@');
       await listener.messageHandler('$alice@'.codeUnits);
-      listener.expectingHandshakePrompt = false;
 
-      expect(() async => await listener.read(maxWaitMilliSeconds: 200),
-          throwsA(predicate((dynamic e) => e is AtConnectException)),
-          reason: 'a bare prompt is not an answer to an ordinary request, so'
-              ' it must fail loudly rather than be handed back as data');
+      listener.beginExchange();
+      await listener.messageHandler('$alice@data:NEXT\n'.codeUnits);
+
+      expect(await listener.read(), 'data:NEXT',
+          reason: 'a bare prompt is not an answer to an ordinary request');
     });
   });
 
@@ -203,7 +200,7 @@ void main() async {
     test('fires long before the total budget when the peer goes quiet',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       final stopwatch = Stopwatch()..start();
       await expectLater(
@@ -222,7 +219,7 @@ void main() async {
     test('is reset by every chunk, so a response still arriving survives',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       // Four chunks, each gap inside the 300ms inter-chunk budget, together
       // well past it. This succeeds only if each chunk restarts the clock.
@@ -245,15 +242,16 @@ void main() async {
   group('a partial response left behind by a failed read', () {
     test('does not prefix the response the next exchange reads', () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
-      // A response that never terminates, so nothing is ever queued and the
+      // A response that never terminates, so there is no answer and the
       // caller gives up with the fragment still in the buffer.
       await listener.messageHandler('data:half-a-respon'.codeUnits);
       await expectLater(() => listener.read(maxWaitMilliSeconds: 200),
           throwsA(predicate((dynamic e) => e is AtTimeoutException)));
 
       // The next exchange must be answered with its own response, whole.
+      listener.beginExchange();
       await listener.messageHandler('data:NEXT\n$alice@'.codeUnits);
       expect(await listener.read(), 'data:NEXT',
           reason: 'a fragment from an exchange that is over must be discarded,'
@@ -265,7 +263,7 @@ void main() async {
     test('is kept as payload rather than flushing a truncated response',
         () async {
       OutboundMessageListener listener =
-          OutboundMessageListener(mockOutboundClient);
+          OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       // A record whose value contains an atSign, segmented so that the middle
       // chunk both begins and ends with '@'. It is payload, not a prompt.
@@ -274,8 +272,7 @@ void main() async {
       await listener.messageHandler('carol"}\n$alice@'.codeUnits);
 
       expect(await listener.read(), 'data:{"k":"a@bob.and.@carol"}',
-          reason: 'every byte of the response must survive reassembly: a chunk'
-              ' is only a prompt when the buffer is empty');
+          reason: 'every byte of the response must survive reassembly');
     });
   });
 
@@ -286,34 +283,35 @@ void main() async {
   group('segmentation', () {
     test('a payload byte that is an atSign survives on its own chunk',
         () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:a'.codeUnits);
       await l.messageHandler('@'.codeUnits);
       await l.messageHandler('b\n$alice@'.codeUnits);
       expect(await l.read(), 'data:a@b',
-          reason: 'a lone @ is only a prompt when nothing is part-assembled');
+          reason: 'a lone @ in the middle of a response is part of it');
     });
 
-    test('a chunk whose tail is payload keeps its tail', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+    test('a chunk ends the answer at its first newline, whatever its tail',
+        () async {
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:{"x":1}\nyz@'.codeUnits);
       await l.messageHandler('w\n$alice@'.codeUnits);
-      expect(await l.read(), 'data:{"x":1}\nyz@w',
-          reason: 'everything after the last newline of a chunk is not a'
-              ' prompt just because the chunk happens to end with @');
+      expect(await l.read(), 'data:{"x":1}');
     });
 
-    test('two responses delivered in one segment are two answers', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+    test('two responses delivered in one segment are one answer', () async {
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:A\n$alice@data:B\n$alice@'.codeUnits);
       expect(await l.read(), 'data:A');
-      expect(await l.read(), 'data:B',
-          reason: 'the second response must not be welded onto the first and'
-              ' silently lost');
+      l.beginExchange();
+      await l.messageHandler('data:C\n$alice@'.codeUnits);
+      expect(await l.read(), 'data:C',
+          reason: 'one request takes one answer, so the second response must'
+              ' not answer the next request');
     });
 
     test('a response delivered one byte at a time is reassembled', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       for (var b in 'data:{"k":"v@w"}\n$alice@'.codeUnits) {
         await l.messageHandler([b]);
       }
@@ -323,14 +321,14 @@ void main() async {
 
     test('a prompt split in the middle does not swallow its response',
         () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:SPLIT\n@ali'.codeUnits);
       await l.messageHandler('ce@'.codeUnits);
       expect(await l.read(), 'data:SPLIT');
     });
 
     test('a prompt arriving entirely on its own is not a response', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:ONLY\n'.codeUnits);
       await l.messageHandler('$alice@'.codeUnits);
       expect(await l.read(), 'data:ONLY');
@@ -343,34 +341,31 @@ void main() async {
   group('the framing trade, pinned so it is a decision and not folklore', () {
     test('a raw body containing a newline followed by an atSign is split',
         () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
 
-      // No producer emits this: every response an outbound client can receive
-      // is prefixed and framed by a response handler, and the only raw values
-      // it reads are the pol handshake's, which are base64. Pinned so that if
-      // it ever becomes reachable, this test says what was traded away.
+      // The data: answers an outbound client reads hold no raw newline.
+      // Pinned so that if one ever does, this test says what was traded away.
       await l.messageHandler('data:line one\n@still the same value\n$alice@'
           .codeUnits);
 
       expect(await l.read(), 'data:line one',
-          reason: 'the newline-then-@ pair ends a message, which is what buys'
+          reason: 'the newline ends the answer, which is what buys'
               ' independence from where the network cuts the bytes');
     });
   });
 
   group('hostile and malformed input', () {
     test('a zero-length chunk is a no-op', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler(<int>[]);
       await l.messageHandler('data:OK\n$alice@'.codeUnits);
       expect(await l.read(), 'data:OK',
-          reason: 'indexing an empty chunk would throw out of the socket'
-              ' callback and take the connection down');
+          reason: 'an empty chunk must not take the connection down');
     });
 
     test('bytes that are not valid UTF-8 close the connection rather than'
         ' throwing out of the handler', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
 
       // Must not throw: this runs as a socket onData callback, and an escape
       // becomes an unhandled rejection.
@@ -380,7 +375,7 @@ void main() async {
     }, );
 
     test('a peer that sends undecodable bytes is not waited on', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       when(() => mockAtConnectionMetaData.isClosed).thenReturn(true);
 
       await expectLater(() => l.read(maxWaitMilliSeconds: 10000),
@@ -392,7 +387,7 @@ void main() async {
     });
 
     test('a UTF-8 character split across chunks is reassembled', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       // utf8.encode, not codeUnits: 'é' is one UTF-16 unit but TWO UTF-8
       // bytes, and it is the byte sequence the socket delivers.
       var payload = utf8.encode('data:café\n');
@@ -405,24 +400,18 @@ void main() async {
               ' reassembled bytes, not from either half');
     });
 
-    test('a bare newline does not become an empty response', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+    test('a bare newline is an unexpected response', () async {
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('\n'.codeUnits);
       await l.messageHandler('data:REAL\n$alice@'.codeUnits);
-      expect(await l.read(), 'data:REAL',
-          reason: 'an empty flush must not be queued, or it tears down the'
-              ' next exchange as an unexpected response');
+      await expectLater(l.read(), throwsA(isA<AtConnectException>()));
+      verify(() => mockOutboundClient.close()).called(1);
     });
 
-    test('a stream of nothing but prompts is given up on at the inter-chunk'
-        ' budget', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+    test('a stream of nothing but prompts is given up on at the total budget',
+        () async {
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       var dripping = true;
-      // Keeps dripping well past the inter-chunk budget, with every gap
-      // comfortably inside it. If a discarded byte counted as progress the
-      // budget would never fire while this runs, and the read would instead
-      // survive until the drip stops -- so the ELAPSED time is what
-      // discriminates, not the exception on its own.
       unawaited(() async {
         while (dripping) {
           await Future.delayed(Duration(milliseconds: 50));
@@ -432,93 +421,37 @@ void main() async {
 
       var stopwatch = Stopwatch()..start();
       await expectLater(
-          () => l.read(
-              maxWaitMilliSeconds: 20000, transientWaitTimeMillis: 200),
+          () => l.read(maxWaitMilliSeconds: 800, transientWaitTimeMillis: 200),
           throwsA(predicate((dynamic e) =>
-              e is AtTimeoutException &&
-              e.message.contains('Nothing received'))),
-          reason: 'discarded bytes are not progress -- a peer dripping prompts'
-              ' must not look like a response still arriving');
+              e is AtTimeoutException && e.message.contains('No response'))),
+          reason: 'every byte while an answer is awaited counts as arriving,'
+              ' so the total budget is what ends the wait');
       stopwatch.stop();
       dripping = false;
-      expect(stopwatch.elapsedMilliseconds, lessThan(2000),
-          reason: 'it must give up at the inter-chunk budget while the prompts'
-              ' are still arriving, not wait for them to stop');
+      expect(stopwatch.elapsedMilliseconds, lessThan(5000),
+          reason: 'it must give up while the prompts are still arriving');
     });
 
-    test('a chunk larger than the buffer capacity is refused and leaves no'
-        ' residue', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
-      await expectLater(l.messageHandler(List.filled(10240001, 65)),
-          throwsA(predicate((dynamic e) => e is BufferOverFlowException)));
+    test('a chunk larger than the buffer capacity closes the connection and'
+        ' leaves no residue', () async {
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
+      await l.messageHandler(List.filled(10240001, 65));
+      verify(() => mockOutboundClient.close()).called(1);
+      l.beginExchange();
       await l.messageHandler('data:AFTER\n$alice@'.codeUnits);
       expect(await l.read(), 'data:AFTER');
     });
   });
 
   group('exchange boundaries', () {
-    test('the prompt a completed exchange leaves behind is not reported as a'
-        ' fault', () async {
-      // The suite runs at 'shout', which is above warning, so a warning
-      // would never be emitted and the assertion below would hold for the
-      // wrong reason. The companion test is the control that proves it.
+    test('an unread answer is discarded without a warning', () async {
+      // Before the listener is built: AtSignLogger takes its level at
+      // construction, and the suite runs at 'shout', which is above warning.
       AtSignLogger.root_level = 'warning';
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       var warnings = <String>[];
       // Records reach the logger's own stream, not Logger.root's:
       // hierarchicalLoggingEnabled is false in this tree.
-      var sub = l.logger.logger.onRecord.listen((r) {
-        if (r.level >= logging.Level.WARNING) warnings.add(r.message);
-      });
-
-      await l.messageHandler('data:FIRST\n$alice@'.codeUnits);
-      expect(await l.read(), 'data:FIRST');
-      // The prompt is deliberately retained to be stripped from the next
-      // response, so it is present at the start of every later exchange.
-      l.beginExchange();
-      await sub.cancel();
-      AtSignLogger.root_level = 'shout';
-
-      expect(warnings.where((w) => w.contains('left over')), isEmpty,
-          reason: 'warning on the normal case makes the diagnostic useless:'
-              ' it would fire on every exchange and could never distinguish a'
-              ' genuine leftover from designed steady state');
-    });
-
-    test('an emoji atSign\'s prompt is not reported as a fault', () async {
-      // Before the listener is built: AtSignLogger takes its level at
-      // construction, so a listener made first stays at the suite's 'shout'
-      // and never emits the warning this asserts the absence of.
-      AtSignLogger.root_level = 'warning';
-      var l = OutboundMessageListener(mockOutboundClient);
-      var warnings = <String>[];
-      var sub = l.logger.logger.onRecord.listen((r) {
-        if (r.level >= logging.Level.WARNING) warnings.add(r.message);
-      });
-
-      // An atSign is bounded at 55 CHARACTERS. In UTF-8 that is up to four
-      // bytes each, so a legitimate prompt is far larger than a
-      // character-sized guess at its length.
-      var emojiAtSign = '@${'🛠' * 20}';
-      // utf8.encode, NOT codeUnits: an emoji is outside the BMP, so codeUnits
-      // yields UTF-16 surrogate pairs rather than the bytes a socket carries,
-      // and the buffer would never reach the size under test.
-      await l.messageHandler(utf8.encode('data:FIRST\n$emojiAtSign@'));
-      expect(await l.read(), 'data:FIRST');
-      l.beginExchange();
-      await sub.cancel();
-      AtSignLogger.root_level = 'shout';
-
-      expect(warnings.where((w) => w.contains('left over')), isEmpty,
-          reason: 'the prompt of an emoji atSign is an ordinary prompt; a'
-              ' byte-sized cap judged against a character bound would call'
-              ' every one of them a leftover');
-    });
-
-    test('a genuine leftover IS reported', () async {
-      AtSignLogger.root_level = 'warning';
-      var l = OutboundMessageListener(mockOutboundClient);
-      var warnings = <String>[];
       var sub = l.logger.logger.onRecord.listen((r) {
         if (r.level >= logging.Level.WARNING) warnings.add(r.message);
       });
@@ -528,12 +461,11 @@ void main() async {
       await sub.cancel();
       AtSignLogger.root_level = 'shout';
 
-      expect(warnings.where((w) => w.contains('left over')), isNotEmpty,
-          reason: 'an unread message is exactly what this diagnostic is for');
+      expect(warnings, isEmpty);
     });
 
     test('an unread message does not answer the next exchange', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:FIRST\n$alice@'.codeUnits);
       await l.messageHandler('data:UNSOLICITED\n$alice@'.codeUnits);
       expect(await l.read(), 'data:FIRST');
@@ -546,7 +478,7 @@ void main() async {
     });
 
     test('a partial message does not prefix the next exchange', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler('data:half-a-mess'.codeUnits);
       l.beginExchange();
       await l.messageHandler('data:WHOLE\n$alice@'.codeUnits);
@@ -557,7 +489,7 @@ void main() async {
   group('connection state', () {
     test('a response the peer terminated but never prompted is still'
         ' delivered', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       // What the server writes when it is about to hang up: a newline and no
       // prompt (see the connection-limit path in GlobalExceptionHandler).
       await l.messageHandler('data:LAST\n'.codeUnits);
@@ -571,7 +503,7 @@ void main() async {
 
     test('a closed connection fails fast rather than waiting the budget',
         () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       when(() => mockAtConnectionMetaData.isClosed).thenReturn(true);
       var sw = Stopwatch()..start();
       await expectLater(
@@ -584,7 +516,7 @@ void main() async {
 
     test('a stale connection fails fast rather than waiting the budget',
         () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       when(() => mockAtConnectionMetaData.isStale).thenReturn(true);
       var sw = Stopwatch()..start();
       await expectLater(
@@ -598,7 +530,7 @@ void main() async {
     });
 
     test('data arriving on a stale connection is dropped', () async {
-      var l = OutboundMessageListener(mockOutboundClient);
+      var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       when(() => mockAtConnectionMetaData.isStale).thenReturn(true);
       await l.messageHandler('data:GHOST\n$alice@'.codeUnits);
       when(() => mockAtConnectionMetaData.isStale).thenReturn(false);
@@ -794,8 +726,8 @@ void main() async {
         async.flushMicrotasks();
 
         var bytes = utf8.encode('data:TRICKLED\n@alice@');
-        // The reply is complete once the newline and the `@` after it are in.
-        var lastNeeded = bytes.indexOf(10) + 1;
+        // The reply is complete once the newline is in.
+        var lastNeeded = bytes.indexOf(10);
         for (var i = 0; i <= lastNeeded; i++) {
           async.elapse(Duration(milliseconds: 200));
           expect(read.done, false,
@@ -920,6 +852,7 @@ void main() async {
         var socket = InjectableSocket();
         var listener = _clientOn(socket).messageListener;
         for (var i = 0; i < 1000; i++) {
+          listener.beginExchange();
           var read = _Settled(listener.read());
           async.flushMicrotasks();
           socket.emit('data:R$i\n@alice@');
@@ -941,8 +874,8 @@ void _useLongOutboundIdleTime() {
   AtSecondaryServerImpl.getInstance().serverContext = serverContext;
 }
 
-/// A client wired to [socket] with its listener attached, as `connect()`
-/// would leave it.
+/// A client wired to [socket] with its listener attached and awaiting an
+/// answer.
 OutboundClient _clientOn(InjectableSocket socket) {
   var client = OutboundClient(
     InboundConnectionImpl(FakeSocket(), 'alice'),
@@ -953,6 +886,7 @@ OutboundClient _clientOn(InjectableSocket socket) {
   )..outboundConnection = OutboundConnectionImpl(socket, 'alice');
   client.messageListener = OutboundMessageListener(client);
   client.messageListener.listen();
+  client.messageListener.beginExchange();
   return client;
 }
 

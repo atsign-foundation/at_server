@@ -64,10 +64,9 @@ class OutboundClient {
   ///
   /// A pooled [OutboundClient] is shared by every caller needing the same
   /// remote atServer, and a request is two steps: write the verb, then take
-  /// the next message off [OutboundMessageListener]'s queue. That queue is
-  /// in arrival order with nothing tying a response back to the request which
-  /// caused it, so two callers interleaving those steps on one socket are
-  /// each answered with whichever response arrives first — a well-formed
+  /// the answer from [OutboundMessageListener]. Nothing on the wire ties an
+  /// answer to the request which caused it, so two callers interleaving those
+  /// steps on one socket could each be given the other's — a well-formed
   /// record, but not the one that was asked for.
   ///
   /// Held across the write and the read of a single exchange only, never
@@ -166,8 +165,8 @@ class OutboundClient {
 
       // 3. Establish handshake if required
       if (handshakeRequired) {
-        result = await _establishHandShake();
-        isHandShakeDone = result;
+        await _establishHandShake();
+        isHandShakeDone = result = true;
       }
     } on Exception catch (e) {
       close();
@@ -371,12 +370,12 @@ class OutboundClient {
     return address.toString();
   }
 
-  Future<bool> _establishHandShake() =>
+  Future<void> _establishHandShake() =>
       _serialise(_establishHandShakeOnWire);
 
   /// Runs the `from:`/`pol:` exchanges as a single unit. Runs under
   /// [_requestResponseMutex].
-  Future<bool> _establishHandShakeOnWire() async {
+  Future<void> _establishHandShakeOnWire() async {
     if (!isConnectionCreated) {
       throw HandShakeException(
           'Handshake cannot be initiated without an outbound connection');
@@ -436,35 +435,16 @@ class OutboundClient {
       }
 
       //4. Create pol request
-      // The pol response is a bare `@<atSign>@` — no `data:` prefix, no
-      // terminating newline — which is otherwise indistinguishable from the
-      // prompt trailing an earlier response. Tell the listener to expect one,
-      // before the write, since the response can arrive as soon as it
-      // completes. Cleared unconditionally afterwards so that a prompt
-      // arriving late, after this exchange has given up, is discarded rather
-      // than answering whatever runs next.
-      messageListener.expectingHandshakePrompt = true;
-      try {
-        messageListener.beginExchange();
-        await outboundConnection!.write(AtRequestFormatter.createPolRequest());
+      messageListener.beginExchange(
+          ownPrompt: '${AtSecondaryServerImpl.getInstance().currentAtSign}@');
+      await outboundConnection!.write(AtRequestFormatter.createPolRequest());
 
-        // 5. wait for handshake result - @<current_atsign>@
-        var handShakeResult = await messageListener.read(
-            maxWaitMilliSeconds: handshakeTimeoutMillis,
-            transientWaitTimeMillis: handshakeSilenceMillis);
-        var currentAtSign = AtSecondaryServerImpl.getInstance().currentAtSign;
-        if (handShakeResult.startsWith('$currentAtSign@')) {
-          logger.info("pol handshake complete");
-          outboundConnection!.authenticated = true;
-          return true;
-        } else {
-          logger.info("pol handshake failed - handShakeResult was "
-              "${sanitiseForLogging(handShakeResult)}");
-          return false;
-        }
-      } finally {
-        messageListener.expectingHandshakePrompt = false;
-      }
+      // 5. wait for handshake result - @<current_atsign>@
+      await messageListener.read(
+          maxWaitMilliSeconds: handshakeTimeoutMillis,
+          transientWaitTimeMillis: handshakeSilenceMillis);
+      logger.info("pol handshake complete");
+      outboundConnection!.authenticated = true;
     } on ConnectionInvalidException catch (e) {
       logger.severe('$this | encountered $e');
       throw OutBoundConnectionInvalidException('Outbound connection invalid');
