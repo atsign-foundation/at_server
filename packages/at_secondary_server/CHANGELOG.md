@@ -4,6 +4,8 @@
   lines is therefore reported by its first line.
 - fix: a handshake with another atServer fails at once, and the connection is
   closed, when the answer to `pol` is not the prompt naming this atServer.
+- fix: an error answer is one line: line ends in its text are written as a
+  space.
 - fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl
   has passed, is answered 404, as one of a record that is not stored is, for
   the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record

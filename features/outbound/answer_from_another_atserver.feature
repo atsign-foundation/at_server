@@ -64,3 +64,8 @@ Feature: An answer from another atServer
     Given @bob's atServer answers a lookup with more than 10,240,000 bytes and no line end
     When @alice's atServer reads the answer
     Then the lookup fails and the connection to @bob's atServer is closed
+
+  Scenario: An error answer is one line
+    Given a request that fails with an error whose text has several lines
+    When the atServer answers it
+    Then the answer is one error: line and the prompt

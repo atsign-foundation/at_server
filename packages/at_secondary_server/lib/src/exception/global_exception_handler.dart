@@ -172,6 +172,8 @@ class GlobalExceptionHandler {
     }
   }
 
+  static final RegExp _lineEnds = RegExp(r'[\r\n]+');
+
   String _getPrompt(AtConnection atConnection) {
     var isAuthenticated = atConnection.metaData.isAuthenticated;
     var atSign = AtSecondaryServerImpl.getInstance().currentAtSign;
@@ -192,8 +194,11 @@ class GlobalExceptionHandler {
     return error_description[errorCode];
   }
 
+  /// Writes the error as one line: each run of line ends in
+  /// [errorDescription] is written as a space.
   Future<void> _writeToSocket(AtConnection atConnection, String prompt,
       String? errorCode, String errorDescription) async {
+    errorDescription = errorDescription.replaceAll(_lineEnds, ' ');
     if (atConnection.metaData.clientVersion ==
         AtConnectionMetaData.clientVersionNotAvailable) {
       await atConnection.write('error:$errorCode-$errorDescription\n$prompt');
