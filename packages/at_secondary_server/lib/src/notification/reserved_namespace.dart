@@ -30,8 +30,9 @@ const String _sppOutsidePasscodeNamespace = 'private:spp';
 final RegExp _wellFormedAtKey =
     RegExp('^(?:${Regexes.charsInEntity}|${Regexes.allowedEmoji})+\$');
 
-/// A leading `cached:` and then `public:`, each at most once.
-final RegExp _scope = RegExp('^(?:cached:)?(?:public:)?', caseSensitive: false);
+/// A leading `cached:` and then `public:`, each at most once and exactly as
+/// written.
+final RegExp _scope = RegExp('^(?:cached:)?(?:public:)?');
 
 /// Every leading `cached:` and `public:`, however many.
 final RegExp _everyScope =

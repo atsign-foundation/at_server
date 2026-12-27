@@ -955,7 +955,7 @@ void main() {
       expect(
           () async =>
               await enrollVerb.processInternal(command, inboundConnection),
-          throwsA(predicate((e) => e is ArgumentError)));
+          throwsA(isA<InvalidSyntaxException>()));
     });
 
     test(

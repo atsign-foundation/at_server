@@ -168,17 +168,28 @@ void telemetryKeyGuardTests() {
 
     test('is refused under another spelling', () async {
       bindCram();
-      final String json = jsonEncode(<String, Object?>{
-        'atKey': ' PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
-        'value': 'x',
-        'metadata': Metadata().toJson(),
-      });
+      for (final (String spelling, Matcher refusal) in [
+        (
+          'PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
+          isA<UnAuthorizedException>()
+        ),
+        (
+          ' PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
+          isA<InvalidSyntaxException>()
+        ),
+      ]) {
+        final String json = jsonEncode(<String, Object?>{
+          'atKey': spelling,
+          'value': 'x',
+          'metadata': Metadata().toJson(),
+        });
 
-      await expectLater(
-        _update().process('update:json:$json', inboundConnection),
-        throwsA(isA<UnAuthorizedException>()),
-      );
-      await expectUnchanged();
+        await expectLater(
+          _update().process('update:json:$json', inboundConnection),
+          throwsA(refusal),
+        );
+        await expectUnchanged();
+      }
     });
 
     test('CONTROL: CRAM may still write another privatekey: key', () async {

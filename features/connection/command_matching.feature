@@ -3,9 +3,11 @@ Feature: How an atServer reads a command
   An atServer reads one command per line. A command is at most 65,536 bytes until its connection has
   authenticated, as a client or as another atServer, and at most 10,240,000 bytes after. A command that holds
   a carriage return or another line terminator inside it is a syntax error, except that another atServer's
-  text notification, or one whose key is not a well-formed atKey, is dropped whatever it holds. Text that a
-  command has no place for is a syntax error, never ignored. The time and memory an atServer spends
-  recognising a command do not grow faster than the command's length.
+  text notification, or one whose key is not a well-formed atKey, is dropped whatever it holds. A verb, its
+  sub-verb and the scopes public: and cached: are read exactly as written; every other word of a command is read
+  in any letter case and means the same. Text that a command has no place for is a syntax
+  error, never ignored. The time and memory an atServer spends recognising a command do not grow faster than
+  the command's length.
 
   Threats.
   @dos: the byte limits are checked before a command is read, and before login where they apply; none adds
@@ -39,6 +41,21 @@ Feature: How an atServer reads a command
       | @alice's authenticated client       | update:  | U+2028          |
       | @alice's authenticated client       | llookup: | carriage return |
 
+  Scenario Outline: The scopes public: and cached: are read only as written
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends <command>
+    Then the answer is error:AT0003
+    And nothing is stored, deleted or sent
+
+    Examples:
+      | command                                       |
+      | update:PUBLIC:phone.wavi@alice v              |
+      | update:meta:Public:phone.wavi@alice:ttl:60000 |
+      | delete:CACHED:@bob:phone.wavi@alice           |
+      | llookup:PUBLIC:phone.wavi@alice               |
+      | lookup:PUBLIC:phone.wavi@bob                  |
+      | notify:@bob:PUBLIC:phone.wavi@alice:v         |
+
   Scenario Outline: Any other word of a command means the same in any letter case
     Given @alice's client is authenticated to @alice's atServer
     When it sends <command>
@@ -49,6 +66,16 @@ Feature: How an atServer reads a command
       | update:TTL:60000:phone.wavi@alice v    | phone.wavi@alice has a ttl of 60000                   |
       | scan:showHidden:TRUE                   | hidden keys are listed                                |
       | lookup:bypassCache:TRUE:phone.wavi@bob | @alice's atServer asks @bob's, whatever it has cached |
+
+  Scenario Outline: A scope is read only where a scope can be
+    Given @alice's atServer holds @republic:phone.wavi@alice
+    When @alice's authenticated client sends <command>
+    Then <outcome>
+
+    Examples:
+      | command                            | outcome                                                      |
+      | llookup:@republic:phone.wavi@alice | it gets that record's value                                  |
+      | delete:@republic:phone.wavi@alice  | @alice's atServer no longer holds @republic:phone.wavi@alice |
 
   Scenario Outline: A key's name may be one letter
     Given @alice's atServer holds @bob:x@alice

@@ -137,8 +137,12 @@ class FromVerbHandler extends AbstractVerbHandler {
 
     if (verbParams[AtConstants.clientConfig] != null &&
         verbParams[AtConstants.clientConfig]!.isNotEmpty) {
-      var decodedClientConfig =
-          jsonDecode(verbParams[AtConstants.clientConfig]!);
+      final Map decodedClientConfig;
+      try {
+        decodedClientConfig = jsonDecode(verbParams[AtConstants.clientConfig]!);
+      } on FormatException {
+        throw InvalidSyntaxException('clientConfig is not a JSON object');
+      }
       final clientVersion = decodedClientConfig[AtConstants.version];
       if (clientVersion is String && _isVersion(clientVersion)) {
         atConnectionMetadata.clientVersion = clientVersion;

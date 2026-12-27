@@ -92,13 +92,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
         throw IllegalArgumentException('Enroll parameters not provided');
       }
     } else {
-      final Map<String, dynamic> enrollParamsJson =
-          jsonDecode(verbParams[AtConstants.enrollParams]!)
-              as Map<String, dynamic>;
-      if (operation == 'request') {
-        _checkRequestedKeysExpiry(enrollParamsJson['apkamKeysExpiryInMillis']);
-      }
-      enrollVerbParams = EnrollParams.fromJson(enrollParamsJson);
+      enrollVerbParams =
+          _readParams(verbParams[AtConstants.enrollParams]!, operation);
       // NOTE folded here, once, to EXACTLY the keystore's fold. Every id
       // comparison on the revoke path is a string comparison against this
       // value.
@@ -1749,6 +1744,27 @@ class EnrollVerbHandler extends AbstractVerbHandler {
     throw IllegalArgumentException(
         'apkamKeysExpiryInMillis must be a whole number of milliseconds from 0 '
         'to $maxApkamKeysExpiryInMillis');
+  }
+
+  /// Reads [params], the JSON of an `enroll:`[operation], throwing
+  /// [InvalidSyntaxException] when it is not JSON of the shape of
+  /// [EnrollParams].
+  static EnrollParams _readParams(String params, String? operation) {
+    final Map<String, dynamic> json;
+    try {
+      json = jsonDecode(params);
+    } on FormatException {
+      throw InvalidSyntaxException('enroll parameters are not a JSON object');
+    }
+    if (operation == 'request') {
+      _checkRequestedKeysExpiry(json['apkamKeysExpiryInMillis']);
+    }
+    try {
+      return EnrollParams.fromJson(json);
+    } catch (_) {
+      // NOTE a value of the wrong type is an Error, not an Exception.
+      throw InvalidSyntaxException('an enroll parameter is of the wrong type');
+    }
   }
 
   /// Throws [IllegalArgumentException] if parameters are not valid.

@@ -46,6 +46,23 @@ void main() {
         expect(client.closeCount, 0);
       }
 
+      group('The scopes public: and cached: are read only as written:', () {
+        for (final String command in [
+          'update:PUBLIC:phone.wavi@alice v',
+          'update:meta:Public:phone.wavi@alice:ttl:60000',
+          'delete:CACHED:@bob:phone.wavi@alice',
+          'llookup:PUBLIC:phone.wavi@alice',
+          'lookup:PUBLIC:phone.wavi@bob',
+          'notify:@bob:PUBLIC:phone.wavi@alice:v',
+        ]) {
+          test(command, () async {
+            await keyValueStore.put(
+                'public:phone.wavi@alice', AtData()..data = 'held');
+            await expectRefused(command);
+          });
+        }
+      });
+
       group('Any other word of a command means the same in any letter case:',
           () {
         test('update:TTL:60000:phone.wavi@alice v', () async {
@@ -87,6 +104,23 @@ void main() {
 
           expect(await answer('lookup:bypassCache:TRUE:phone.wavi@bob'),
               'data:fresh\n@alice@');
+        });
+      });
+
+      group('A scope is read only where a scope can be:', () {
+        const String key = '@republic:phone.wavi@alice';
+
+        setUp(() async {
+          await keyValueStore.put(key, AtData()..data = 'held');
+        });
+
+        test('llookup:$key', () async {
+          expect(await answer('llookup:$key'), 'data:held\n@alice@');
+        });
+
+        test('delete:$key', () async {
+          expect(await answer('delete:$key'), startsWith('data:'));
+          expect(await keyValueStore.exists(key), isFalse);
         });
       });
 
@@ -219,6 +253,36 @@ void main() {
           'notify:@bob:phone.wavi:me@example.com hi',
         ]) {
           test(command, () async => await expectRefused(command));
+        }
+      });
+
+      group('JSON that does not decode, or is not of the shape its verb '
+          'takes, is a syntax error:', () {
+        for (final String command in [
+          'update:json:{',
+          'update:json:{"atKey":1,"value":"v"}',
+          'update:json:{"atKey":"phone.wavi","sharedBy":"@alice","value":"v"}',
+          'update:json:{"atKey":"phone.wavi","value":"v","metadata":[]}',
+          'batch:[1',
+          'batch:[1]',
+          'enroll:list:{',
+          'enroll:list:{"enrollmentStatusFilter":["unheard of"]}',
+          'enroll:list:{"enrollmentStatusFilter":"pending"}',
+          'enroll:revoke:{"enrollmentId":5}',
+          'enroll:request:{"appName":["wavi"]}',
+          'enroll:request:{"namespaces":{"wavi":1}}',
+          'from:@alice:clientConfig:{',
+          'from:@alice:clientConfig:{"version":"3.0.0"}}',
+        ]) {
+          test(command, () async => await expectRefused(command));
+        }
+      });
+
+      test('The key of an update:json: holds no white space', () async {
+        for (final String key in ['my key.wavi', '  ', r'my\rkey.wavi']) {
+          await expectRefused('update:json:{"atKey":"$key",'
+              '"sharedBy":"@alice","value":"v","metadata":{"isPublic":false,'
+              '"isBinary":false,"isEncrypted":false}}');
         }
       });
 

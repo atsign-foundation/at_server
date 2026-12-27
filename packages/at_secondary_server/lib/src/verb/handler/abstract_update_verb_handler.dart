@@ -17,6 +17,7 @@ import 'package:at_secondary/src/utils/handler_util.dart' as hu;
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/characters.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_utils.dart';
 import 'package:mutex/mutex.dart';
@@ -454,7 +455,11 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   /// Holds a decoded `update:json` document to the bar the plain grammar
   /// enforces before a command ever reaches a handler.
   void _validateJsonUpdateParams(UpdateParams updateParams) {
-    // NOTE the atKey CHARSET is deliberately not checked here.
+    // NOTE of the atKey's characters, only white space is checked here.
+    if (!(updateParams.atKey ?? '').codeUnits.every(isVisible)) {
+      throw InvalidSyntaxException(
+          'invalid update:json document: atKey holds white space');
+    }
     final dynamic value = updateParams.value;
     if (value is! String || !_grammarValue.hasMatch(value)) {
       throw InvalidSyntaxException(

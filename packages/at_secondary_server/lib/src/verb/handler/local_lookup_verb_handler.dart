@@ -26,18 +26,6 @@ class LocalLookupVerbHandler extends AbstractVerbHandler {
   }
 
   @override
-  HashMap<String, String?> parse(String command) {
-    var verbParams = super.parse(command);
-    if (command.contains('public:')) {
-      verbParams.putIfAbsent('isPublic', () => 'true');
-    }
-    if (command.contains('cached:')) {
-      verbParams.putIfAbsent('isCached', () => 'true');
-    }
-    return verbParams;
-  }
-
-  @override
   Future<void> processVerb(
       Response response,
       HashMap<String, String?> verbParams,
