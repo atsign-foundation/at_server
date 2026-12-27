@@ -165,6 +165,7 @@ class OutboundMessageListener {
     if (arrived.startsWith(prompt) || arrived.startsWith('@$prompt')) {
       _take(ownPrompt);
     } else if (arrived.startsWith('error:') || arrived.startsWith('@error:')) {
+      // NOTE stops the matching, which copies all that has arrived each time.
       _ownPrompt = null;
     } else if (!['@$prompt', prompt, 'error:', '@error:']
         .any((answer) => answer.startsWith(arrived))) {

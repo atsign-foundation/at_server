@@ -177,6 +177,24 @@ void main() async {
               ' readable while the handshake is in flight');
     });
 
+    test('is not looked for again in every read of a long error: answer',
+        () async {
+      OutboundMessageListener listener =
+          OutboundMessageListener(mockOutboundClient)
+            ..beginExchange(ownPrompt: '$alice@');
+
+      var stopwatch = Stopwatch()..start();
+      await listener.messageHandler('error:'.codeUnits);
+      for (var i = 0; i < 10000; i++) {
+        await listener.messageHandler(List.filled(1000, 120));
+      }
+      stopwatch.stop();
+
+      expect(stopwatch.elapsedMilliseconds, lessThan(2000),
+          reason: 'looking copies all that has arrived, so ten megabytes in'
+              ' small reads would hold up every other connection');
+    });
+
     test('left unread by a handshake is no answer to the next request',
         () async {
       OutboundMessageListener listener =
@@ -462,6 +480,9 @@ void main() async {
       AtSignLogger.root_level = 'shout';
 
       expect(warnings, isEmpty);
+      await expectLater(l.read(maxWaitMilliSeconds: 150),
+          throwsA(isA<AtTimeoutException>()),
+          reason: 'it is not the answer to the request that follows');
     });
 
     test('an unread message does not answer the next exchange', () async {
