@@ -307,19 +307,19 @@ void main() {
 
     await send(
         batchOf([
-          {'id': 1, 'command': 'update:public:phone$alice 1'},
-          {'id': 2, 'command': 'notify:allergies.wavi$alice:v'},
+          {'id': 1, 'command': 'notify:allergies.wavi$alice:v'},
+          {'id': 2, 'command': 'update:public:phone$alice 1'},
         ]),
         connection);
 
     final List<dynamic> entries = entriesOf(connection);
     expect(entries, hasLength(2));
-    expect(entries[0]['id'], 1);
-    expect(entries[0]['response']['data'], isNotNull);
-    expect(entries[1], {
-      'id': 2,
+    expect(entries[0], {
+      'id': 1,
       'response': {'error_code': 'AT0003', 'error_message': 'Invalid syntax'}
     });
+    expect(entries[1]['id'], 2);
+    expect(entries[1]['response']['data'], isNotNull);
     expect((await keyValueStore.get('public:phone$alice'))?.data, '1');
   });
 
