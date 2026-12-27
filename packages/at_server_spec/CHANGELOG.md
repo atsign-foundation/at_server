@@ -1,6 +1,6 @@
 ## 6.0.0
-- ⚠️ BREAKING: `NotifyAll` is removed: an atServer no longer serves
-  `notify:all`.
+- ⚠️ BREAKING: `NotifyAll` and `Subcommand.all` are removed: an atServer no
+  longer serves `notify:all`.
 - ⚠️ BREAKING: the stream verb is removed, with `StreamVerb` and
   `AtConnectionMetaData.isStream` and `streamId`; `acceptRequests` no longer
   takes a stream callback.
