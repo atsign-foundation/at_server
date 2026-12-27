@@ -704,7 +704,6 @@ const List<String> representativeListenerCommands = [
   'notify:status:1\n',
   'notify:remove:1\n',
   'notify:update:1\n',
-  'notify:all:true\n',
   'monitor\n',
   'otp:get\n',
   'keys:get:public:publickey@alice\n',

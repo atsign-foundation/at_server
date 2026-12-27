@@ -67,7 +67,6 @@ Feature: An atSign has at most 55 characters
     Examples:
       | command                                                                                                                                     |
       | notify:update:messageType:key:@over:phone.wavi@alice:v                                                                                      |
-      | notify:all:@bob,@over:phone.wavi@alice:v                                                                                                    |
       | update:@over:phone.wavi@alice v                                                                                                             |
       | update:@over:shared_key.bob@alice v                                                                                                         |
       | update:phone.wavi@over v                                                                                                                    |
@@ -96,7 +95,6 @@ Feature: An atSign has at most 55 characters
     Examples:
       | command                                                 | outcome                                                       |
       | notify:update:messageType:key:@max:phone.wavi@alice:v   | a notification for @max is queued                             |
-      | notify:all:@bob,@max:phone.wavi@alice:v                 | a notification for each of @bob and @max is queued            |
       | update:@max:phone.wavi@alice v                          | @max:phone.wavi@alice holds v                                 |
       | update:meta:@max:phone.wavi@alice:ttl:60000             | @max:phone.wavi@alice has a ttl of 60000                      |
       | delete:@max:phone.wavi@alice                            | @alice's atServer no longer holds @max:phone.wavi@alice       |

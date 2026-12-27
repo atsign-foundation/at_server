@@ -1,4 +1,7 @@
 # 3.22.1
+- ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
+  AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
+  as `Retired`.
 - fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl
   has passed, is answered 404, as one of a record that is not stored is, for
   the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record

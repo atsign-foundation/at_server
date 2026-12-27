@@ -1,4 +1,6 @@
 ## 6.0.0
+- docs: `NotifyAll` is marked deprecated: an atServer no longer serves
+  `notify:all`.
 - ⚠️ BREAKING: the stream verb is removed, with `StreamVerb` and
   `AtConnectionMetaData.isStream` and `streamId`; `acceptRequests` no longer
   takes a stream callback.

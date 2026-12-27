@@ -28,6 +28,10 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   /// Why a client's `messageType:text` notification is refused.
   static const textNotSupported = 'messageType:text is no longer supported';
 
+  /// Why a `notify:all` is refused.
+  static const allNotSupported =
+      'notify:all is no longer supported: send notify: to each recipient';
+
   /// The longest notification id a notify may carry.
   static const int maxIdLength = 36;
 
@@ -48,7 +52,6 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       command.startsWith('${getName(VerbEnum.notify)}:') &&
       !command.startsWith('${getName(VerbEnum.notify)}:list') &&
       !command.startsWith('${getName(VerbEnum.notify)}:status') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:all') &&
       !command.startsWith('${getName(VerbEnum.notify)}:remove') &&
       !command.startsWith('${getName(VerbEnum.notify)}:fetch');
 
@@ -56,6 +59,15 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   Verb getVerb() {
     return notify;
   }
+
+  /// Whether [command] is a `notify:all`, which is refused.
+  static bool isNotifyAll(String command) => command.startsWith('notify:all');
+
+  /// The fields of [command], or none for a `notify:all`, which [processVerb]
+  /// refuses however it is formed.
+  @override
+  HashMap<String, String?> parse(String command) =>
+      isNotifyAll(command) ? HashMap() : super.parse(command);
 
   /// Throws an [SecondaryNotFoundException] if unable to establish connection to another secondary
   /// Throws an [UnAuthorizedException] if notify if invoked with handshake=true and without a successful handshake
@@ -85,6 +97,9 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           !atConnectionMetadata.isPolAuthenticated) {
         throw UnAuthenticatedException(
             'Notify command cannot be executed without authentication');
+      }
+      if (isNotifyAll(verbParams[paramFullCommandAsReceived] ?? '')) {
+        throw InvalidSyntaxException(allNotSupported);
       }
       _refuseOverlongId(verbParams);
       // When connection is authenticated, it indicates the sender side of the
