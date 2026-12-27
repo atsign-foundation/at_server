@@ -4,6 +4,9 @@
   lines is therefore reported by its first line.
 - fix: a handshake with another atServer fails at once, and the connection is
   closed, when the answer to `pol` is not the prompt naming this atServer.
+- fix: an error answer from a peer whose JSON is not an object with a text
+  `errorCode` and `errorDescription` fails the request as an error without a
+  code does.
 - fix: an error answer is one line: line ends in its text are written as a
   space.
 - fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl

@@ -271,8 +271,15 @@ class OutboundMessageListener {
   AtException _throwAtExceptionFromErrorResponse(String errorResponse) {
     try {
       var errorMap = jsonDecode(errorResponse);
-      throw AtExceptionUtils.get(
-          errorMap['errorCode'], errorMap['errorDescription']);
+      if (errorMap
+          case {
+            'errorCode': String errorCode,
+            'errorDescription': String errorDescription
+          }) {
+        throw AtExceptionUtils.get(errorCode, errorDescription);
+      }
+      throw AtConnectException(
+          "Request to remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort} received error response '$errorResponse'");
     } on FormatException {
       // Catching the FormatException to preserve backward compatibility - responses without jsonEncoding.
       // get error code and description from error response

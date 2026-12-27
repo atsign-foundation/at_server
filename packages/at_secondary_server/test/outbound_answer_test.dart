@@ -65,6 +65,16 @@ void main() {
       await expectNextLookupAnswered();
     });
 
+    for (final text in ['5', '{}', '{"errorCode":15,"errorDescription":"x"}']) {
+      test('an error: answer holding the JSON $text fails the lookup',
+          () async {
+        await expectLater(lookUp([utf8.encode('error:$text\n$alice@')]),
+            throwsA(isA<AtConnectException>()));
+        expect(isClosed(), isFalse);
+        await expectNextLookupAnswered();
+      });
+    }
+
     test('An answer is read as soon as its line end arrives', () {
       fakeAsync((async) {
         String? result;
