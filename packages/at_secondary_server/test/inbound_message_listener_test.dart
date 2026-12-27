@@ -22,23 +22,32 @@ Future<void> callback(String value, InboundConnection connection) async {
   sc.add(value);
 }
 
-/// A connection that cannot be written to, and says when it is closed.
-class _UnwritableConnection extends FakeInboundConnection {
-  _UnwritableConnection() : super(FakeSocket(), InboundConnectionMetadata());
+/// A connection that says when it is closed.
+class _ClosableConnection extends FakeInboundConnection {
+  _ClosableConnection(InboundConnectionMetadata metadata)
+      : super(FakeSocket(), metadata);
 
-  final Completer<void> closed = Completer<void>();
+  final Completer<void> _closed = Completer<void>();
 
-  @override
-  Future<void> write(String data) async =>
-      throw ConnectionInvalidException('not taking writes');
+  /// Completes once the server-side code has closed this connection.
+  Future<void> get closed => _closed.future.timeout(const Duration(seconds: 5));
 
   @override
   Future<void> close() async {
     await super.close();
-    if (!closed.isCompleted) {
-      closed.complete();
+    if (!_closed.isCompleted) {
+      _closed.complete();
     }
   }
+}
+
+/// A connection that cannot be written to.
+class _UnwritableConnection extends _ClosableConnection {
+  _UnwritableConnection() : super(InboundConnectionMetadata());
+
+  @override
+  Future<void> write(String data) async =>
+      throw ConnectionInvalidException('not taking writes');
 }
 
 /// Counts the whole-buffer copies [StreamableByteBuffer.getData] makes.
@@ -936,41 +945,42 @@ void main() async {
   });
 
   group('The most bytes a command may take', () {
-    for (final (String who, InboundConnectionMetadata md, int limit) in [
-      ('not authenticated', InboundConnectionMetadata(), 65536),
-      (
-        'authenticated',
-        InboundConnectionMetadata()..isAuthenticated = true,
-        10240000
-      ),
-      (
-        'authenticated by pol',
-        InboundConnectionMetadata()..isPolAuthenticated = true,
-        10240000
-      ),
-    ]) {
-      test('on a connection $who is $limit', () {
-        expect(
-            InboundCommandValidator.maxCommandBytes(
-                FakeInboundConnection(FakeSocket(), md)),
-            limit);
-      });
-    }
-
     test('after login, more than 10240000 is answered AT0005, then closed',
         () async {
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
-      final client = FakeInboundConnection(
-          FakeSocket(), InboundConnectionMetadata()..isAuthenticated = true);
+      final client = _ClosableConnection(
+          InboundConnectionMetadata()..isAuthenticated = true);
       InboundMessageListener(client).listen(callback);
 
       client.socket.addData('a' * 10240001);
-      await Future.delayed(const Duration(milliseconds: 100));
+      await client.closed;
 
       expect(
           client.writes.single,
           'error:AT0005-Buffer limit exceeded :'
           ' A command is at most 10240000 bytes\n@alice@');
+      expect(client.closeCount, 1);
+    });
+  });
+
+  group('Given a connection that has not authenticated', () {
+    test(
+        'when a login and a command over the limit arrive in one read, then neither is taken and it is refused',
+        () async {
+      final client = _ClosableConnection(InboundConnectionMetadata());
+      final List<String> taken = <String>[];
+      InboundMessageListener(client)
+          .listen((String command, InboundConnection _) async {
+        taken.add(command);
+      });
+
+      client.socket
+          .addData('pkam:signature\nupdate:phone.wavi@alice ${'v' * 65537}\n');
+      await client.closed;
+      await pumpEventQueue();
+
+      expect(taken, isEmpty);
+      expect(client.writes.single, startsWith('error:AT0005'));
       expect(client.closeCount, 1);
     });
   });
@@ -999,7 +1009,7 @@ void main() async {
 
       runZonedGuarded(() => InboundMessageListener(client).admits(65537),
           (Object e, _) => unhandled.add(e));
-      await client.closed.future.timeout(const Duration(seconds: 5));
+      await client.closed;
       await pumpEventQueue();
 
       expect(unhandled, isEmpty);

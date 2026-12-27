@@ -31,8 +31,11 @@
 - fix: an atServer continues its handshake with another atServer only when the
   answer to `from:` carries a session name of the issued form.
 - fix: a command is at most 65,536 bytes until its connection authenticates; a
-  longer one is answered AT0005 and the connection is closed. A client sending
-  a longer one waits for the answer to its login first.
+  longer one is refused with AT0005 and the connection is closed. A client
+  still sending at that point may see only the close. A client sending a
+  longer command waits for the answer to its login first.
+- fix: the AT0005 answer to a command over its limit names the limit, and the
+  atServer logs the refusal at INFO, naming the connection, not at SHOUT.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of

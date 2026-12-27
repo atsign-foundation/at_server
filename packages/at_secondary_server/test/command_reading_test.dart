@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:at_commons/at_builders.dart';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_lookup/at_lookup.dart' as at_lookup;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
@@ -20,6 +21,7 @@ import 'test_utils.dart';
 const String _certs =
     '../../tools/build_virtual_environment/ve_base/contents/atsign/secondary/base/certs';
 
+/// Catalogue: features/connection/command_length_before_login.feature
 void main() {
   late SecureServerSocket serverSocket;
   late HttpConnections http;
@@ -32,8 +34,8 @@ void main() {
     final MockSecondaryAddressFinder atDirectory = MockSecondaryAddressFinder();
     // NOTE the host is the name in the client certificate @bob's atServer
     // presents; nothing connects to it.
-    when(() => atDirectory.findSecondary(bob)).thenAnswer((_) async =>
-        at_lookup.SecondaryAddress('vip.ve.atsign.zone', bobPort));
+    when(() => atDirectory.findSecondary(bob)).thenAnswer(
+        (_) async => at_lookup.SecondaryAddress('vip.ve.atsign.zone', bobPort));
     atServer.inboundConnectionManager =
         InboundConnectionManager(serverAtSign: alice, poolSize: 10);
     atServer.verbHandlerManager = DefaultVerbHandlerManager(
@@ -96,8 +98,8 @@ void main() {
       ..connectionFactory = (Uri uri, String? _, int? __) =>
           SecureSocket.startConnect(uri.host, uri.port,
               supportedProtocols: ['http/1.1'], onBadCertificate: (_) => true);
-    final HttpClientRequest request = await httpClient
-        .openUrl('GET', Uri.parse('https://127.0.0.1:${serverSocket.port}/ws'));
+    final HttpClientRequest request = await httpClient.openUrl(
+        'GET', Uri.parse('https://127.0.0.1:${serverSocket.port}/ws'));
     request.headers
       ..set('Connection', 'Upgrade')
       ..set('Upgrade', 'websocket')
@@ -122,8 +124,7 @@ void main() {
     final _Client client =
         overWebSocket ? await connectWebSocket() : await connect();
     client.send('from:$alice\n');
-    final String challenge =
-        (await client.answer()).substring('data:'.length);
+    final String challenge = (await client.answer()).substring('data:'.length);
     final String signature = base64Encode(bobServerSigningKeypair.privateKey
         .createSHA256Signature(utf8.encode(challenge)));
     client.send('pkam:$signature\n');
@@ -151,8 +152,7 @@ void main() {
     });
     when(() => mockOutboundConnection.write('lookup:signing_publickey$bob\n'))
         .thenAnswer((_) async {
-      socketOnDataFn(
-          'data:${bobServerSigningKeypair.publicKey}\n@'.codeUnits);
+      socketOnDataFn('data:${bobServerSigningKeypair.publicKey}\n@'.codeUnits);
     });
     peer.send('pol\n');
     await peer.until(
@@ -161,43 +161,40 @@ void main() {
     return peer;
   }
 
-  group('A command over 65,536 bytes is refused before login', () {
-    test('A command over 65,536 bytes is refused before login', () async {
-      final _Client client = await connect();
+  test('A command over 65,536 bytes is refused before login', () async {
+    final _Client client = await connect();
 
-      client.send('pkam:${'a' * (65537 - 'pkam:'.length)}');
+    client.send('pkam:${'a' * (65537 - 'pkam:'.length)}');
 
-      expect(await client.answer(),
-          'error:AT0005-Exception: A command is at most 65536 bytes before login');
-      await client.closed;
-    });
+    expect(await client.answer(),
+        'error:AT0005-Exception: A command is at most 65536 bytes before login');
+    await client.closed;
+  });
 
-    test(
-        'A command over 65,536 bytes is refused before login: a line of 65,536 '
-        'bytes, its line end included, is read', () async {
-      final _Client client = await connect();
-      final String line =
-          'info:brief${' ' * (65535 - 'info:brief'.length)}\n';
-      expect(line.length, 65536, reason: 'precondition');
+  test(
+      'A command over 65,536 bytes is refused before login: a line of 65,536 '
+      'bytes, its line end included, is read', () async {
+    final _Client client = await connect();
+    final String line = 'info:brief${' ' * (65535 - 'info:brief'.length)}\n';
+    expect(line.length, 65536, reason: 'precondition');
 
-      client.send(line);
+    client.send(line);
 
-      expect(await client.answer(), startsWith('data:'));
-      client.send('info:brief\n');
-      expect(await client.answer(), startsWith('data:'),
-          reason: 'the connection stays open');
-    });
+    expect(await client.answer(), startsWith('data:'));
+    client.send('info:brief\n');
+    expect(await client.answer(), startsWith('data:'),
+        reason: 'the connection stays open');
+  });
 
-    test(
-        'A command over 65,536 bytes is refused before login: a line of 65,537 '
-        'bytes, its line end included', () async {
-      final _Client client = await connect();
+  test(
+      'A command over 65,536 bytes is refused before login: a line of 65,537 '
+      'bytes, its line end included', () async {
+    final _Client client = await connect();
 
-      client.send('info:brief${' ' * (65536 - 'info:brief'.length)}\n');
+    client.send('info:brief${' ' * (65536 - 'info:brief'.length)}\n');
 
-      expect(await client.answer(), startsWith('error:AT0005'));
-      await client.closed;
-    });
+    expect(await client.answer(), startsWith('error:AT0005'));
+    await client.closed;
   });
 
   test('A command over 65,536 bytes is refused before login over a WebSocket',
@@ -237,6 +234,19 @@ void main() {
     }
   });
 
+  test('A command over 10,240,000 bytes is refused after login', () async {
+    final _Client client = await aliceClient();
+    final String start = 'update:phone.wavi$alice ';
+
+    client.send('$start${'v' * (10240001 - start.length)}');
+
+    expect(
+        await client.answer(),
+        'error:AT0005-Buffer limit exceeded :'
+        ' A command is at most 10240000 bytes');
+    await client.closed;
+  });
+
   test(
       'A command over 10,240,000 bytes is refused after login over a WebSocket',
       () async {
@@ -257,23 +267,25 @@ void main() {
   test(
       'A post-quantum enroll:request with 200 namespaces is accepted before login',
       () async {
+    final String otp = 'S' * 32;
     final Map<String, String> namespaces = {
-      for (int i = 0; i < 200; i++) 'n${'$i'.padLeft(63, '0')}': 'rw'
+      for (int i = 0; i < 200; i++) '$i'.padLeft(64, 'n'): 'rw'
     };
-    await OtpVerbHandler(keyValueStore).savePasscode('123ABC',
-        ttl: 60000, isSpp: false, namespaces: namespaces);
-    String enrollRequest(String keyPackage) => 'enroll:request:${jsonEncode({
-          'appName': 'a' * 64,
-          'deviceName': 'd' * 64,
-          'namespaces': namespaces,
-          'otp': '123ABC',
-          'apkamPublicKey': 'k' * 2604,
-          'signingAlgo': 'mldsa65',
-          'metadata': {'keyPackage': keyPackage},
-        })}\n';
-    final String command =
-        enrollRequest('p' * (27638 - enrollRequest('').length));
-    expect(command.length, 27638, reason: 'precondition');
+    await OtpVerbHandler(keyValueStore)
+        .savePasscode(otp, ttl: 60000, isSpp: false, namespaces: namespaces);
+    final String command = (EnrollVerbBuilder()
+          ..operation = EnrollOperationEnum.request
+          ..appName = 'a' * 64
+          ..deviceName = 'd' * 64
+          ..namespaces = namespaces
+          ..otp = otp
+          ..apkamPublicKey = base64Encode(Uint8List(_mlDsa65PublicKeyBytes))
+          ..signingAlgo = 'mldsa65'
+          ..apsk = _apskAdvertisement()
+          ..metadata = {'keyPackage': _signedKeyPackage()}
+          ..apkamKeysExpiryDuration = const Duration(days: 365))
+        .buildCommand();
+    expect(command.length, 27638, reason: 'the length the scenario states');
     final _Client client = await connect();
 
     client.send(command);
@@ -302,6 +314,58 @@ void main() {
 
     expect(await peer.answer(), 'data:success');
   });
+}
+
+const int _mlDsa65PublicKeyBytes = 1952;
+const int _mlDsa65SignatureBytes = 3309;
+const int _mlKem1024PublicKeyBytes = 1568;
+final String _kid = '0' * 16;
+
+/// The `apsk` of an enrollment that signs with one ML-DSA-65 key.
+Map<String, dynamic> _apskAdvertisement() => {
+      'v': 1,
+      'keys': [
+        {
+          'kid': _kid,
+          'use': 'sign',
+          'alg': 'mldsa65',
+          'pub': base64Encode(Uint8List(_mlDsa65PublicKeyBytes)),
+        }
+      ],
+    };
+
+/// A key package holding one ML-KEM-1024 key, signed with ML-DSA-65.
+Map<String, dynamic> _signedKeyPackage() {
+  String encoded(List<int> bytes) =>
+      base64Url.encode(bytes).replaceAll('=', '');
+  String encodedJson(Object json) => encoded(utf8.encode(jsonEncode(json)));
+  return {
+    'payload': encodedJson({
+      'v': 1,
+      'createdAt': '2026-12-26T15:00:00.123456Z',
+      'keys': [
+        {
+          'kid': _kid,
+          'use': 'enc',
+          'alg': 'ml-kem-1024',
+          'pub': base64Encode(Uint8List(_mlKem1024PublicKeyBytes)),
+        }
+      ],
+      'suites': ['ml-kem-1024-rfc9180-v1'],
+    }),
+    'signatures': [
+      {
+        'protected': encodedJson({
+          'alg': 'ML-DSA-65',
+          'typ': 'at-key-package+jws',
+          'kid': _kid,
+          'iss': '$alice',
+          'v': 1,
+        }),
+        'signature': encoded(Uint8List(_mlDsa65SignatureBytes)),
+      }
+    ],
+  };
 }
 
 /// A client's end of a connection to the atServer.
@@ -349,9 +413,8 @@ class _Client {
     // NOTE a mask of zeros leaves the payload as it is.
     socket.add((BytesBuilder()
           ..add(<int>[ended ? 0x81 : 0x01, 0xff])
-          ..add((ByteData(8)..setUint64(0, payload.length))
-              .buffer
-              .asUint8List())
+          ..add(
+              (ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
           ..add(<int>[0, 0, 0, 0])
           ..add(payload))
         .takeBytes());
