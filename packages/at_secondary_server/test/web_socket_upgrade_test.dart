@@ -297,14 +297,16 @@ void main() {
     test(
         'when a message over the limit ends in the same read as a further message, then it is refused once and nothing is dispatched',
         () async {
-      final List<int> overLimit = _message('pkam:${'a' * 65532}');
+      final List<int> overLimit = webSocketTextFrame('pkam:${'a' * 65532}');
       chunks.add(Uint8List.fromList(
-          <int>[..._message(''), ...overLimit.sublist(0, 40000)]));
+          <int>[...webSocketTextFrame(''), ...overLimit.sublist(0, 40000)]));
       await pumpEventQueue();
       expect(refusals, isEmpty, reason: 'precondition: nothing refused yet');
 
-      chunks.add(Uint8List.fromList(
-          <int>[...overLimit.sublist(40000), ..._message('info:brief\n')]));
+      chunks.add(Uint8List.fromList(<int>[
+        ...overLimit.sublist(40000),
+        ...webSocketTextFrame('info:brief\n')
+      ]));
       await pumpEventQueue();
 
       expect(refusals.single.level, Level.INFO);
@@ -324,7 +326,7 @@ void main() {
     test(
         'when it was closed for an invalid verb and more than the limit then arrives, then nothing more is logged or written',
         () async {
-      chunks.add(_message('foo:bar\n'));
+      chunks.add(webSocketTextFrame('foo:bar\n'));
       await pumpEventQueue();
       expect(refusals.single.message, contains('invalid verb'),
           reason: 'precondition: refused for its verb');
@@ -356,18 +358,6 @@ void main() {
       expect(connection.metaData.isClosed, isTrue);
     });
   });
-}
-
-/// A WebSocket text frame carrying the whole of [text].
-Uint8List _message(String text) {
-  final List<int> payload = utf8.encode(text);
-  // NOTE a mask of zeros leaves the payload as it is.
-  return (BytesBuilder()
-        ..add(<int>[0x81, 0xff])
-        ..add((ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
-        ..add(<int>[0, 0, 0, 0])
-        ..add(payload))
-      .takeBytes();
 }
 
 /// A socket that reads the chunks of a stream, and keeps what is written to

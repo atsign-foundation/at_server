@@ -21,6 +21,9 @@ import 'test_utils.dart';
 const String _certs =
     '../../tools/build_virtual_environment/ve_base/contents/atsign/secondary/base/certs';
 
+/// An empty WebSocket ping frame.
+const List<int> _pingFrame = <int>[0x89, 0x80, 0, 0, 0, 0];
+
 /// Catalogue: features/connection/command_length_before_login.feature
 void main() {
   late SecureServerSocket serverSocket;
@@ -234,6 +237,36 @@ void main() {
     }
   });
 
+  group('Given a WebSocket connection that has not authenticated', () {
+    test(
+        'when it sends only ping frames, then it is refused once they pass '
+        '65,536 bytes', () async {
+      final _Client client = await connectWebSocket();
+      final _Client control = await connectWebSocket();
+      const String command = 'info:brief\n';
+      final int underLimit =
+          (65536 - webSocketTextFrame(command).length) ~/ _pingFrame.length;
+      final int overLimit = 65536 ~/ _pingFrame.length + 1;
+
+      client.ping(underLimit);
+      control
+        ..ping(underLimit)
+        ..send(command);
+
+      expect(await control.answer(), startsWith('data:'),
+          reason: 'pings under the limit leave a connection usable');
+      expect(client.unread, isEmpty,
+          reason: 'nothing is refused under the limit');
+      expect(client.isClosed, isFalse,
+          reason: 'the connection stays open under the limit');
+
+      client.ping(overLimit - underLimit);
+
+      expect(await client.answer(), startsWith('error:AT0005'));
+      await client.closed;
+    });
+  });
+
   test('A message sent in the same write as the upgrade request is answered',
       () async {
     final SecureSocket socket = await SecureSocket.connect(
@@ -256,7 +289,7 @@ void main() {
           'Connection: Upgrade\r\n'
           'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
           'Sec-WebSocket-Version: 13\r\n\r\n'),
-      ..._textFrame('info:brief\n', ended: true),
+      ...webSocketTextFrame('info:brief\n'),
     ]);
 
     await answered.future.timeout(const Duration(seconds: 5),
@@ -398,19 +431,6 @@ Map<String, dynamic> _signedKeyPackage() {
   };
 }
 
-/// A WebSocket text frame carrying [text], the last of its message when
-/// [ended].
-List<int> _textFrame(String text, {required bool ended}) {
-  final List<int> payload = utf8.encode(text);
-  // NOTE a mask of zeros leaves the payload as it is.
-  return (BytesBuilder()
-        ..add(<int>[ended ? 0x81 : 0x01, 0xff])
-        ..add((ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
-        ..add(<int>[0, 0, 0, 0])
-        ..add(payload))
-      .takeBytes();
-}
-
 /// A client's end of a connection to the atServer.
 class _Client {
   /// A client of a connection over [socket], or over [webSocket], which runs
@@ -448,11 +468,12 @@ class _Client {
   /// Sends [text] as the start of a WebSocket message that has not ended.
   void sendUnfinished(String text) => _sendMessage(text, ended: false);
 
-  /// Sends an empty WebSocket ping.
-  void ping() => socket.add(<int>[0x89, 0x80, 0, 0, 0, 0]);
+  /// Sends [count] empty WebSocket pings in one write.
+  void ping([int count = 1]) =>
+      socket.add(<int>[for (int i = 0; i < count; i++) ..._pingFrame]);
 
   void _sendMessage(String text, {required bool ended}) =>
-      socket.add(_textFrame(text, ended: ended));
+      socket.add(webSocketTextFrame(text, ended: ended));
 
   void consume() => _consumed = received.length;
 
