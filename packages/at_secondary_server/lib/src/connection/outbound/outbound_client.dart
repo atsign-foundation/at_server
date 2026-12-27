@@ -25,7 +25,6 @@ class OutboundClient {
   static final logger = AtSignLogger('OutboundClient');
 
   static final RegExp _dataPrefix = RegExp('^data:');
-  static final RegExp _trailingPrompt = RegExp(r'\n\S+');
 
   final InboundConnection inboundConnection;
   final String toAtSign;
@@ -359,7 +358,6 @@ class OutboundClient {
     }
     var result =
         await messageListener.read(maxWaitMilliSeconds: lookupTimeoutMillis);
-    result = result.replaceFirst(_trailingPrompt, '');
     lastUsed = DateTime.now();
     return result;
   }
@@ -390,10 +388,6 @@ class OutboundClient {
       var fromResult = await messageListener.read(
           maxWaitMilliSeconds: handshakeTimeoutMillis,
           transientWaitTimeMillis: handshakeSilenceMillis);
-      if (fromResult == '') {
-        throw HandShakeException(
-            'No response received for From:$toAtSign command');
-      }
 
       //3. Get the session ID and the pol challenge from the response
       var cookieParams = SecondaryUtil.getCookieParams(fromResult);
@@ -494,7 +488,6 @@ class OutboundClient {
     // Actually read the response from the remote secondary
     String lookupResult =
         await messageListener.read(maxWaitMilliSeconds: lookupTimeoutMillis);
-    lookupResult = lookupResult.replaceFirst(_trailingPrompt, '');
     lastUsed = DateTime.now();
     return lookupResult;
   }
@@ -537,8 +530,7 @@ class OutboundClient {
       return InfoFeatures(const {});
     }
     lastUsed = DateTime.now();
-    return InfoFeatures.parse(response.replaceFirst(_trailingPrompt, '')) ??
-        InfoFeatures(const {});
+    return InfoFeatures.parse(response) ?? InfoFeatures(const {});
   }
 
   Future<String?> scan({bool handshake = true, String? regex}) =>
@@ -569,7 +561,6 @@ class OutboundClient {
     }
     var scanResult =
         await messageListener.read(maxWaitMilliSeconds: lookupTimeoutMillis);
-    scanResult = scanResult.replaceFirst(_trailingPrompt, '');
     lastUsed = DateTime.now();
     return scanResult;
   }
@@ -645,7 +636,6 @@ class OutboundClient {
     // response.
     var notifyResult =
         await messageListener.read(maxWaitMilliSeconds: notifyTimeoutMillis);
-    //notifyResult = notifyResult.replaceFirst(RegExp(r'\n\S+'), '');
     lastUsed = DateTime.now();
     return notifyResult;
   }
