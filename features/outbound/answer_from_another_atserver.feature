@@ -10,7 +10,9 @@ Feature: An answer from another atServer
 
   Races: the other atServer chooses when its bytes arrive. Text it sends after an answer is dropped if it
   arrives before the next request is sent, and is read as its answer to that request if it arrives after. It
-  could give that answer anyway, so it gains nothing.
+  could give that answer anyway, so it gains nothing. An atServer of an earlier version can answer with an
+  error of several lines; it writes them at once, and if they still arrive apart, with the next request already
+  sent, that request fails and the connection is closed.
   Replay: an answer sent again can only be read as that atServer's answer to a later request on its own
   connection.
   DoS: an atServer holds at most one line of 10,240,000 bytes for a connection to another atServer, and nothing
