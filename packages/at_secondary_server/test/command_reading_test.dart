@@ -90,11 +90,37 @@ void main() {
     return client;
   }
 
+  /// A new WebSocket connection to @alice's atServer, past its first prompt.
+  Future<_Client> connectWebSocket() async {
+    final HttpClient httpClient = HttpClient()
+      ..connectionFactory = (Uri uri, String? _, int? __) =>
+          SecureSocket.startConnect(uri.host, uri.port,
+              supportedProtocols: ['http/1.1'], onBadCertificate: (_) => true);
+    final HttpClientRequest request = await httpClient
+        .openUrl('GET', Uri.parse('https://127.0.0.1:${serverSocket.port}/ws'));
+    request.headers
+      ..set('Connection', 'Upgrade')
+      ..set('Upgrade', 'websocket')
+      ..set('Sec-WebSocket-Key', 'dGhlIHNhbXBsZSBub25jZQ==')
+      ..set('Sec-WebSocket-Version', '13');
+    final HttpClientResponse response = await request.close();
+    expect(response.statusCode, HttpStatus.switchingProtocols,
+        reason: 'precondition: upgraded');
+    final Socket socket = await response.detachSocket();
+    final _Client client = _Client(socket,
+        webSocket: WebSocket.fromUpgradedSocket(socket, serverSide: false));
+    clients.add(client);
+    await client.until(() => client.received == '@', 'the first prompt');
+    client.consume();
+    return client;
+  }
+
   /// A connection on which @alice's client has logged in with pkam:.
-  Future<_Client> aliceClient() async {
+  Future<_Client> aliceClient({bool overWebSocket = false}) async {
     await keyValueStore.put(AtConstants.atPkamPublicKey,
         AtData()..data = bobServerSigningKeypair.publicKey.toString());
-    final _Client client = await connect();
+    final _Client client =
+        overWebSocket ? await connectWebSocket() : await connect();
     client.send('from:$alice\n');
     final String challenge =
         (await client.answer()).substring('data:'.length);
@@ -173,6 +199,57 @@ void main() {
     });
   });
 
+  test('A command over 65,536 bytes is refused before login over a WebSocket',
+      () async {
+    final _Client client = await connectWebSocket();
+
+    client.sendUnfinished('pkam:${'a' * (65537 - 'pkam:'.length)}');
+
+    expect(await client.answer(), startsWith('error:AT0005'));
+    await client.closed;
+  });
+
+  test(
+      'A command over 65,536 bytes is refused before login over a WebSocket: '
+      'the messages that began it are counted', () async {
+    final _Client client = await connectWebSocket();
+
+    client.send('pkam:${'a' * 40000}');
+    client.sendUnfinished('a' * 40000);
+
+    expect(await client.answer(), startsWith('error:AT0005'));
+    await client.closed;
+  });
+
+  test(
+      'A command over 65,536 bytes is refused before login over a WebSocket: '
+      'commands already answered are not counted', () async {
+    final _Client client = await connectWebSocket();
+    final String command =
+        'info:brief${' ' * (1000 - 'info:brief\n'.length)}\n';
+
+    for (int sent = 0; sent <= 2 * 65536; sent += command.length) {
+      client.ping();
+      client.send(command);
+      expect(await client.answer(), startsWith('data:'),
+          reason: 'after $sent bytes');
+    }
+  });
+
+  test(
+      'A command over 10,240,000 bytes is refused after login over a WebSocket',
+      () async {
+    final _Client client = await aliceClient(overWebSocket: true);
+    client.send('update:phone.wavi$alice ${'v' * 1000000}\n');
+    expect(await client.answer(), matches(RegExp(r'^data:\d+$')),
+        reason: 'a command over the limit before login is accepted');
+
+    client.sendUnfinished('update:phone.wavi$alice ${'v' * 10240000}');
+
+    expect(await client.answer(), startsWith('error:AT0005'));
+    await client.closed;
+  });
+
   test(
       'A post-quantum enroll:request with 200 namespaces is accepted before login',
       () async {
@@ -225,12 +302,18 @@ void main() {
 
 /// A client's end of a connection to the atServer.
 class _Client {
-  _Client(this.socket) {
-    socket.listen(_bytes.add, onError: (Object _) => _end(), onDone: _end);
+  /// A client of a connection over [socket], or over [webSocket], which runs
+  /// on [socket].
+  _Client(this.socket, {WebSocket? webSocket})
+      : _overWebSocket = webSocket != null {
+    final Stream<List<int>> incoming =
+        webSocket?.map((message) => utf8.encode(message as String)) ?? socket;
+    incoming.listen(_bytes.add, onError: (Object _) => _end(), onDone: _end);
     socket.done.then((_) {}, onError: (Object _) {});
   }
 
-  final SecureSocket socket;
+  final Socket socket;
+  final bool _overWebSocket;
   final BytesBuilder _bytes = BytesBuilder(copy: true);
   final Completer<void> _ended = Completer<void>();
   int _consumed = 0;
@@ -246,7 +329,29 @@ class _Client {
   Future<void> get closed => _ended.future.timeout(const Duration(seconds: 5),
       onTimeout: () => fail('the atServer did not close the connection'));
 
-  void send(String text) => socket.add(utf8.encode(text));
+  /// Sends [text], as one whole message over a WebSocket.
+  void send(String text) => _overWebSocket
+      ? _sendMessage(text, ended: true)
+      : socket.add(utf8.encode(text));
+
+  /// Sends [text] as the start of a WebSocket message that has not ended.
+  void sendUnfinished(String text) => _sendMessage(text, ended: false);
+
+  /// Sends an empty WebSocket ping.
+  void ping() => socket.add(<int>[0x89, 0x80, 0, 0, 0, 0]);
+
+  void _sendMessage(String text, {required bool ended}) {
+    final List<int> payload = utf8.encode(text);
+    // NOTE a mask of zeros leaves the payload as it is.
+    socket.add((BytesBuilder()
+          ..add(<int>[ended ? 0x81 : 0x01, 0xff])
+          ..add((ByteData(8)..setUint64(0, payload.length))
+              .buffer
+              .asUint8List())
+          ..add(<int>[0, 0, 0, 0])
+          ..add(payload))
+        .takeBytes());
+  }
 
   void consume() => _consumed = received.length;
 

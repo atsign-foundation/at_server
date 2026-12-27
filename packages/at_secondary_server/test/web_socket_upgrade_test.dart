@@ -6,12 +6,14 @@ import 'dart:typed_data';
 import 'package:at_commons/at_commons.dart' show ConnectionInvalidException;
 import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_web_socket_connection.dart';
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/http_request_handler.dart';
 import 'package:at_secondary/src/server/server_context.dart';
 import 'package:at_server_spec/at_server_spec.dart'
     show AuthType, InboundConnection;
 import 'package:logging/logging.dart';
+import 'package:mocktail/mocktail.dart' show Fake;
 import 'package:test/test.dart';
 
 import 'test_utils.dart';
@@ -215,6 +217,33 @@ void main() {
           reason: 'one text frame carrying @, with no compression bit');
     });
   });
+
+  group('Given a filtered socket', () {
+    test(
+        'when a chunk arrives before it is told what to admit, then the chunk is dropped and a later one is passed on',
+        () async {
+      final StreamController<Uint8List> chunks = StreamController<Uint8List>();
+      final FilteredSocket filtered =
+          FilteredSocket(_ChunkSocket(chunks.stream));
+      final StreamIterator<Uint8List> passedOn =
+          StreamIterator<Uint8List>(filtered);
+      final Future<bool> next = passedOn.moveNext();
+      chunks.add(utf8.encode('first'));
+      await pumpEventQueue();
+
+      filtered.admits = (_) => true;
+      chunks.add(utf8.encode('second'));
+
+      expect(await next, isTrue);
+      expect(utf8.decode(passedOn.current), 'second');
+      await passedOn.cancel();
+    });
+  });
+}
+
+/// A socket that reads the chunks of a stream, and does nothing else.
+class _ChunkSocket extends StreamView<Uint8List> with Fake implements Socket {
+  _ChunkSocket(super.chunks);
 }
 
 /// A raw socket that upgraded to a WebSocket, and what it has read.

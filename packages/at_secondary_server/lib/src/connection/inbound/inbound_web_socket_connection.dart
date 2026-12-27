@@ -6,6 +6,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/connection/inbound/inbound_connection_pool.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_message_listener.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_write_queue.dart';
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/server_context.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
@@ -96,6 +97,9 @@ class InboundWebSocketConnection
   @override
   void acceptRequests(Function(String, InboundConnection) callback) {
     var listener = InboundMessageListener(this);
+    if (socket case final FilteredSocket filtered) {
+      filtered.admits = listener.admits;
+    }
     listener.listen(callback);
   }
 

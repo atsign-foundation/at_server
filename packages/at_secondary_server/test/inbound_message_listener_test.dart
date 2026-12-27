@@ -22,6 +22,25 @@ Future<void> callback(String value, InboundConnection connection) async {
   sc.add(value);
 }
 
+/// A connection that cannot be written to, and says when it is closed.
+class _UnwritableConnection extends FakeInboundConnection {
+  _UnwritableConnection() : super(FakeSocket(), InboundConnectionMetadata());
+
+  final Completer<void> closed = Completer<void>();
+
+  @override
+  Future<void> write(String data) async =>
+      throw ConnectionInvalidException('not taking writes');
+
+  @override
+  Future<void> close() async {
+    await super.close();
+    if (!closed.isCompleted) {
+      closed.complete();
+    }
+  }
+}
+
 /// Counts the whole-buffer copies [StreamableByteBuffer.getData] makes.
 class _CopyCountingBuffer extends StreamableByteBuffer {
   int copies = 0;
@@ -920,6 +939,37 @@ void main() async {
 
       expect(client.writes.single, startsWith('error:AT0005'));
       expect(client.closeCount, 1);
+    });
+  });
+
+  group('Given a WebSocket message over the limit that has not ended', () {
+    test('when more of it arrives, then it is refused once and none is admitted',
+        () async {
+      final client =
+          FakeInboundConnection(FakeSocket(), InboundConnectionMetadata());
+      final listener = InboundMessageListener(client);
+
+      expect(listener.admits(65536), isTrue);
+      expect(listener.admits(1), isFalse);
+      expect(listener.admits(1), isFalse);
+      await pumpEventQueue();
+
+      expect(client.writes.single, startsWith('error:AT0005'));
+      expect(client.closeCount, 1);
+    });
+
+    test(
+        'when the refusal cannot be written, then the connection is closed and no error is left unhandled',
+        () async {
+      final List<Object> unhandled = <Object>[];
+      final client = _UnwritableConnection();
+
+      runZonedGuarded(() => InboundMessageListener(client).admits(65537),
+          (Object e, _) => unhandled.add(e));
+      await client.closed.future.timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+
+      expect(unhandled, isEmpty);
     });
   });
 
