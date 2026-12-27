@@ -46,8 +46,8 @@ bool _isUpgradeRequest(HttpRequest request) {
 
 /// A socket that passes on a chunk it reads only when [admits] allows it, and
 /// drops it otherwise.
-class FilteredSocket extends StreamView<Uint8List> implements Socket {
-  FilteredSocket(this._socket) : super(_socket);
+class FilteredSocket extends Stream<Uint8List> implements Socket {
+  FilteredSocket(this._socket);
 
   final Socket _socket;
 

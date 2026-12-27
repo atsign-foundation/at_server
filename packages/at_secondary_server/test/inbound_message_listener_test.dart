@@ -50,6 +50,17 @@ class _UnwritableConnection extends _ClosableConnection {
       throw ConnectionInvalidException('not taking writes');
 }
 
+/// A connection whose writes never finish.
+class _BlockedConnection extends _ClosableConnection {
+  _BlockedConnection() : super(InboundConnectionMetadata());
+
+  @override
+  Future<void> write(String data) {
+    writes.add(data);
+    return Completer<void>().future;
+  }
+}
+
 /// Counts the whole-buffer copies [StreamableByteBuffer.getData] makes.
 class _CopyCountingBuffer extends StreamableByteBuffer {
   int copies = 0;
@@ -982,6 +993,29 @@ void main() async {
       expect(taken, isEmpty);
       expect(client.writes.single, startsWith('error:AT0005'));
       expect(client.closeCount, 1);
+    });
+
+    test(
+        'when a command arrives while the refusal of a longer one is being written, then it is not taken',
+        () async {
+      final client = _BlockedConnection();
+      final List<String> taken = <String>[];
+      InboundMessageListener(client)
+          .listen((String command, InboundConnection _) async {
+        taken.add(command);
+      });
+      client.socket.addData('pkam:${'a' * 65532}');
+      await pumpEventQueue();
+      expect(client.writes.single, startsWith('error:AT0005'),
+          reason: 'precondition: refused');
+      expect(client.closeCount, 0,
+          reason: 'precondition: the refusal is still being written');
+
+      client.socket.addData('info:brief\n');
+      await pumpEventQueue();
+
+      expect(taken, isEmpty);
+      expect(client.writes, hasLength(1));
     });
   });
 
