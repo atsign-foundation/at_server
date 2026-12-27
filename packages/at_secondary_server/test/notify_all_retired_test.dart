@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:at_secondary/src/connection/inbound/inbound_message_listener.dart';
+import 'package:at_server_spec/at_server_spec.dart';
 import 'package:test/test.dart';
 
 import 'atsign_bound_harness.dart';
@@ -12,6 +14,17 @@ void main() {
   const String refusedToAlice = 'error:AT0003-Invalid syntax : $refusal\n'
       '@alice@';
   const String refusedToPeer = 'error:AT0003-Exception: $refusal\n@';
+  const String notifySyntax = 'Invalid syntax. e.g notify:@colin:key@kevin';
+
+  /// Delivers [command] to [connection] as bytes, through the listener that
+  /// reads an inbound connection.
+  Future<void> arrive(String command, Connection connection) async {
+    InboundMessageListener(connection).listen(
+        (String command, InboundConnection c) async =>
+            await send(command, c as Connection));
+    connection.socket.addData('$command\n');
+    await pumpEventQueue();
+  }
 
   setUpAll(() async => await verbTestsSetUpAll());
   setUp(() async => await setUpAtSignBound());
@@ -63,14 +76,11 @@ void main() {
 
   group('notify:all is refused, whatever follows it:', () {
     for (final (String name, String command) in [
-      ('nothing', 'notify:all'),
-      ('a colon', 'notify:all:'),
       ('no value', 'notify:all:@bob:phone.wavi@alice'),
       ('a delete', 'notify:all:delete:@bob:phone.wavi@alice'),
       ('a text', 'notify:all:messageType:text:@bob,@carol:hello'),
       ('a ttr that is no number', 'notify:all:ttr:x:@bob:phone.wavi@alice:v'),
       ('a reserved namespace', 'notify:all:@bob:x.__manage@alice:v'),
-      ('more letters', 'notify:allergies.wavi@alice'),
       (
         'a value of a million characters',
         'notify:all:@bob:phone.wavi@alice:${'v' * 1000000}'
@@ -100,13 +110,42 @@ void main() {
     final Connection one = unauthenticated();
     final List<Object?> before = await footprint();
 
-    await send('notify:all:@bob:phone.wavi@alice:v', all);
-    await send('notify:@bob:phone.wavi@alice:v', one);
+    await arrive('notify:all:@bob:phone.wavi@alice:v', all);
+    await arrive('notify:@bob:phone.wavi@alice:v', one);
 
-    expect(all.writes.single, startsWith('error:AT0401-'));
-    expect(all.writes, one.writes);
-    expect(all.closeCount, one.closeCount);
+    expect(all.writes,
+        ['error:AT0401-Exception: Command cannot be executed without auth\n@']);
+    expect(one.writes, all.writes);
+    expect(all.closeCount, 0);
+    expect(one.closeCount, 0);
     expect(await footprint(), before);
+    expectNothingLookedUp();
+  });
+
+  group('Only notify:all itself is retired', () {
+    for (final (String command, String reason) in [
+      ('notify:all', refusal),
+      ('notify:all:', refusal),
+      ('notify:all:@bob:phone.wavi@alice:v', refusal),
+      ('notify:allergies.wavi@alice:v', notifySyntax),
+    ]) {
+      test(command, () async {
+        final Connection client = aliceClient();
+        final Connection bobAtServer = peer(bob);
+        final List<Object?> before = await footprint();
+
+        await send(command, client);
+        await send(command, bobAtServer);
+
+        expect(
+            client.writes, ['error:AT0003-Invalid syntax : $reason\n@alice@']);
+        expect(bobAtServer.writes, ['error:AT0003-Exception: $reason\n@']);
+        expect(await footprint(), before);
+        expectNothingLookedUp();
+        expect(client.closeCount, 0);
+        expect(bobAtServer.closeCount, 0);
+      });
+    }
   });
 
   group('info lists notify.all as Retired', () {

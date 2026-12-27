@@ -61,13 +61,17 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   }
 
   /// Whether [command] is a `notify:all`, which is refused.
-  static bool isNotifyAll(String command) => command.startsWith('notify:all');
+  static bool isNotifyAll(String command) =>
+      command == 'notify:all' || command.startsWith('notify:all:');
 
-  /// The fields of [command], or none for a `notify:all`, which [processVerb]
-  /// refuses however it is formed.
+  /// Throws [InvalidSyntaxException] for a `notify:all`, however it is formed.
   @override
-  HashMap<String, String?> parse(String command) =>
-      isNotifyAll(command) ? HashMap() : super.parse(command);
+  HashMap<String, String?> parse(String command) {
+    if (isNotifyAll(command)) {
+      throw InvalidSyntaxException(allNotSupported);
+    }
+    return super.parse(command);
+  }
 
   /// Throws an [SecondaryNotFoundException] if unable to establish connection to another secondary
   /// Throws an [UnAuthorizedException] if notify if invoked with handshake=true and without a successful handshake
@@ -97,9 +101,6 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           !atConnectionMetadata.isPolAuthenticated) {
         throw UnAuthenticatedException(
             'Notify command cannot be executed without authentication');
-      }
-      if (isNotifyAll(verbParams[paramFullCommandAsReceived] ?? '')) {
-        throw InvalidSyntaxException(allNotSupported);
       }
       _refuseOverlongId(verbParams);
       // When connection is authenticated, it indicates the sender side of the
