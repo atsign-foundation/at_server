@@ -167,7 +167,8 @@ void main() {
 
       client.send('pkam:${'a' * (65537 - 'pkam:'.length)}');
 
-      expect(await client.answer(), startsWith('error:AT0005'));
+      expect(await client.answer(),
+          'error:AT0005-Exception: A command is at most 65536 bytes before login');
       await client.closed;
     });
 
@@ -246,7 +247,10 @@ void main() {
 
     client.sendUnfinished('update:phone.wavi$alice ${'v' * 10240000}');
 
-    expect(await client.answer(), startsWith('error:AT0005'));
+    expect(
+        await client.answer(),
+        'error:AT0005-Buffer limit exceeded :'
+        ' A command is at most 10240000 bytes');
     await client.closed;
   });
 

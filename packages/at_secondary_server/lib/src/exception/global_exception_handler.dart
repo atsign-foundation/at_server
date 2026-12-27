@@ -40,8 +40,13 @@ class GlobalExceptionHandler {
       StackTrace? stackTrace}) async {
     // NOTE an exception's message can include request text.
     final String loggable = sanitiseForLogging(exception.toString());
-    if (exception is BufferOverFlowException ||
-        exception is ConnectionInvalidException) {
+    if (exception is BufferOverFlowException) {
+      logger.info(atConnection == null
+          ? loggable
+          : logger.getAtConnectionLogMessage(atConnection.metaData, loggable));
+      await _sendResponseForException(exception, atConnection);
+      _closeConnection(atConnection);
+    } else if (exception is ConnectionInvalidException) {
       logger.shout(loggable);
       await _sendResponseForException(exception, atConnection);
       _closeConnection(atConnection);

@@ -136,13 +136,16 @@ class InboundMessageListener {
     return false;
   }
 
-  /// Answers AT0005 and closes the connection.
+  /// Answers AT0005, naming the limit, and closes the connection.
   Future<void> _refuseOverLimit() async {
     _buffer.clear();
+    final int limit = InboundCommandValidator.maxCommandBytes(connection);
+    final String when =
+        limit == InboundCommandValidator.maxUnauthenticatedCommandBytes
+            ? ' before login'
+            : '';
     await GlobalExceptionHandler.getInstance().handle(
-        BufferOverFlowException('InboundBuffer overflow: server received'
-            ' request which exceeded the buffer size limit.'
-            ' Terminating the connection.'),
+        BufferOverFlowException('A command is at most $limit bytes$when'),
         atConnection: connection);
   }
 

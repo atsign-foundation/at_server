@@ -903,6 +903,36 @@ void main() async {
       expect(records.single.message,
           isNot(matches(RegExp(r'[\x00-\x1f\x7f-\x9f]'))));
     });
+
+    for (final (String who, bool isAuthenticated) in [
+      ('has not authenticated', false),
+      ('has authenticated', true),
+    ]) {
+      test(
+          'logs a command over its limit at INFO, naming the connection, when the connection $who',
+          () async {
+        final InboundConnectionMetadata metadata = InboundConnectionMetadata()
+          ..sessionID = '_session'
+          ..isAuthenticated = isAuthenticated;
+        final Level prior = logger.logger.level;
+        logger.level = 'finest';
+        final List<LogRecord> records = <LogRecord>[];
+        final StreamSubscription<LogRecord> sub =
+            logger.logger.onRecord.listen(records.add);
+        try {
+          await GlobalExceptionHandler.getInstance().handle(
+              BufferOverFlowException('over the limit'),
+              atConnection: FakeInboundConnection(FakeSocket(), metadata));
+        } finally {
+          await sub.cancel();
+          logger.logger.level = prior;
+        }
+
+        expect(records.single.level, Level.INFO);
+        expect(records.single.message,
+            '${'_session'.hashCode}|Exception: over the limit');
+      });
+    }
   });
 
   group('The most bytes a command may take', () {
@@ -937,7 +967,10 @@ void main() async {
       client.socket.addData('a' * 10240001);
       await Future.delayed(const Duration(milliseconds: 100));
 
-      expect(client.writes.single, startsWith('error:AT0005'));
+      expect(
+          client.writes.single,
+          'error:AT0005-Buffer limit exceeded :'
+          ' A command is at most 10240000 bytes\n@alice@');
       expect(client.closeCount, 1);
     });
   });
