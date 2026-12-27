@@ -300,6 +300,29 @@ void main() {
     expect((await keyValueStore.get('public:phone$alice'))?.data, '1');
   });
 
+  test(
+      'A malformed notify in a batch that only begins like notify:all is'
+      ' answered AT0003, and the others still run', () async {
+    final Connection connection = client(AuthType.pkamLegacy);
+
+    await send(
+        batchOf([
+          {'id': 1, 'command': 'update:public:phone$alice 1'},
+          {'id': 2, 'command': 'notify:allergies.wavi$alice:v'},
+        ]),
+        connection);
+
+    final List<dynamic> entries = entriesOf(connection);
+    expect(entries, hasLength(2));
+    expect(entries[0]['id'], 1);
+    expect(entries[0]['response']['data'], isNotNull);
+    expect(entries[1], {
+      'id': 2,
+      'response': {'error_code': 'AT0003', 'error_message': 'Invalid syntax'}
+    });
+    expect((await keyValueStore.get('public:phone$alice'))?.data, '1');
+  });
+
   test('when a batch is not a list, then it is refused with AT0003', () async {
     final Connection connection = client(AuthType.cram);
 
