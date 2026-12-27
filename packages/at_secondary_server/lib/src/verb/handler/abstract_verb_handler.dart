@@ -45,12 +45,13 @@ abstract class AbstractVerbHandler implements VerbHandler {
   @override
   bool accept(String command) => CommandVerb.of(command) == commandVerb;
 
-  /// The fields of [command], throwing [InvalidSyntaxException] with the
-  /// verb's usage when it is not well formed.
+  /// The fields of [command], throwing [InvalidSyntaxException] when it is too
+  /// long, or with the verb's usage when it is not well formed.
   HashMap<String, String?> parse(String command) {
     try {
       return handler_util.getVerbParam(command);
-    } on InvalidSyntaxException {
+    } on InvalidSyntaxException catch (e) {
+      if (e.message == handler_util.tooLongBeforeValue) rethrow;
       throw InvalidSyntaxException('Invalid syntax. ${getVerb().usage()}');
     }
   }

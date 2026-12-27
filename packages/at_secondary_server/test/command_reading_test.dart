@@ -366,21 +366,24 @@ void main() {
 
   test('A long command may follow the answer to a login', () async {
     final _Client client = await aliceClient();
-    final String value = 'v' * 1000000;
+    final String value = 'v' * 5000000;
 
     client.send('update:phone.wavi$alice $value\n');
 
     expect(await client.answer(), matches(RegExp(r'^data:\d+$')));
-    expect((await keyValueStore.get('phone.wavi$alice'))!.data, value);
+    final String? stored = (await keyValueStore.get('phone.wavi$alice'))!.data;
+    expect(stored == value, isTrue);
   });
 
   test('Another atServer may send a long command once it has completed pol',
       () async {
     final _Client peer = await bobAtServer();
 
-    peer.send('notify:$alice:phone.wavi$bob:${'v' * 1000000}\n');
+    peer.send('notify:$alice:phone.wavi$bob:${'v' * 5000000}\n');
 
     expect(await peer.answer(), 'data:success');
+    final List<AtNotification> stored = await notifStore.iterate().toList();
+    expect(stored.single.atValue, hasLength(5000000));
   });
 
   /// Expects [client]'s connection to be open, by a command it answers.
@@ -410,6 +413,28 @@ void main() {
     });
     return warnings;
   }
+
+  group('A command that carries no value is at most 262,144 characters', () {
+    for (final (String command, String part, String before, String after) in [
+      ('llookup:', 'key', 'llookup:', '@alice'),
+      ('delete:', 'key', 'delete:', '@alice'),
+      ('scan', 'regex', 'scan ', ''),
+      ('update:meta:', 'key', 'update:meta:', '@alice'),
+      ('notify:status:', 'id', 'notify:status:', ''),
+    ]) {
+      test(
+          'A command that carries no value is at most 262,144 characters: '
+          '$command, $part', () async {
+        final _Client client = await aliceClient();
+        final int length = 2000000 - before.length - after.length;
+
+        client.send('$before${'k' * length}$after\n');
+
+        expect(await client.answer(), startsWith('error:AT0003'));
+        await expectOpen(client);
+      });
+    }
+  });
 
   group('A number has at most 18 digits', () {
     const String number = '1000000000000000000';

@@ -88,6 +88,121 @@ void main() {
         expect(client.closeCount, 0);
       }
 
+      group('A long value is read whole:', () {
+        /// [length] characters, none like the one before it.
+        String value(int length) => String.fromCharCodes(
+            Iterable.generate(length, (i) => 0x61 + i % 26));
+
+        for (final int size in [262145, 10230000]) {
+          test('update: for phone.wavi@alice, $size', () async {
+            final String given = value(size);
+
+            expect(await answer('update:phone.wavi@alice $given'),
+                startsWith('data:'));
+
+            final String? stored =
+                (await keyValueStore.get('phone.wavi@alice'))!.data;
+            expect(stored == given, isTrue);
+          });
+        }
+
+        test('update:json: for phone.wavi@alice, 5,000,000', () async {
+          final String given = value(5000000);
+
+          expect(
+              await answer('update:json:${jsonEncode({
+                    'atKey': 'phone.wavi',
+                    'sharedBy': '@alice',
+                    'value': given,
+                    'metadata': {
+                      'isPublic': false,
+                      'isBinary': false,
+                      'isEncrypted': false,
+                    },
+                  })}'),
+              startsWith('data:'));
+
+          final String? stored =
+              (await keyValueStore.get('phone.wavi@alice'))!.data;
+          expect(stored == given, isTrue);
+        });
+
+        test('notify: for @bob:phone.wavi@alice, 5,000,000', () async {
+          final String given = value(5000000);
+
+          expect(await answer('notify:@bob:phone.wavi@alice:$given'),
+              startsWith('data:'));
+
+          final AtNotification sent = (await notifStore.iterate().toList())
+              .singleWhere((n) => n.type == NotificationType.sent);
+          expect(sent.atValue == given, isTrue);
+        });
+      });
+
+      group('The most characters before a value, or with none, is 262,144:',
+          () {
+        const String tooLong = 'error:AT0003-Invalid syntax : a command has at'
+            ' most 262144 characters before its value\n@alice@';
+
+        /// [before] and [after] with enough letters between them to make
+        /// [length] characters.
+        String filled(String before, String after, int length) =>
+            '$before${'k' * (length - before.length - after.length)}$after';
+
+        test('a command that carries no value', () async {
+          expect(await answer(filled('notify:status:', '', 262144)),
+              'data:null\n@alice@');
+          expect(await answer(filled('notify:status:', '', 262145)), tooLong);
+        });
+
+        test('the text before the value of an update: or a notify:', () async {
+          for (final (String verb, String value) in [
+            ('update:', '@alice v'),
+            ('update:', '@alice ${'v' * 300000}'),
+            ('notify:@bob:', '@alice:v'),
+            ('notify:@bob:', '@alice:${'v' * 300000}'),
+          ]) {
+            final int valueLength = value.lastIndexOf(RegExp('[ :]'));
+            final int length = 262144 + value.length - valueLength - 1;
+            expect(await answer(filled(verb, value, length)),
+                startsWith('error:AT0016-'),
+                reason: 'it is read, and its key is too long for a key');
+            expect(await answer(filled(verb, value, length + 1)), tooLong);
+          }
+        });
+
+        test("JSON is a value, but for a from:'s", () async {
+          final String filler = 'x' * 300000;
+          expect(
+              await answer('enroll:list:{"enrollmentStatusFilter":["pending"],'
+                  '"filler":"$filler"}'),
+              startsWith('data:'));
+          expect(
+              await answer(
+                  'batch:[{"id":1,"command":"update:phone.wavi@alice $filler"}]'),
+              isNot(contains('AT0003')));
+          expect(
+              await answer('from:@alice:clientConfig:{"filler":"$filler"}'),
+              tooLong);
+        });
+      });
+
+      test('a key too long to store is refused at once', () async {
+        final Stopwatch clock = Stopwatch()..start();
+
+        expect(await answer('update:${'k' * 60000}@alice v'),
+            startsWith('error:AT0016-'));
+
+        expect(clock.elapsedMilliseconds, lessThan(1000));
+      });
+
+      test(
+          "Everything before a long command's value fits within the first "
+          '262,144 characters', () async {
+        await expectRefused('update:ttl:60000:dataSignature:${'s' * 150000}'
+            ':${'k' * 150000}@alice v');
+      });
+
       group('The scopes public: and cached: are read only as written:', () {
         for (final String command in [
           'update:PUBLIC:phone.wavi@alice v',
