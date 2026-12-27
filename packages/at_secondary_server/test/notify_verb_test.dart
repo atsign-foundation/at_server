@@ -874,6 +874,58 @@ void main() {
               e.message ==
                   'Connection with enrollment ID $enrollmentId is not authorized to notify key: @bob:phone.wavi$alice')));
     });
+
+    group('notify: judges the key it is asked to send', () {
+      const enrollments = <String, Map<String, String>?>{
+        'cram': null,
+        'chat.myapp:r': {'chat.myapp': 'r'},
+        'chat.myapp:rw': {'chat.myapp': 'rw'},
+        '*:rw': {'*': 'rw'},
+      };
+      // FROZEN: whether each of the enrollments above, in that order, may
+      // notify the key.
+      const mayNotify = <String, List<bool>>{
+        '@bob:msg.chat.myapp': [true, false, true, true],
+        '@bob:x.other': [true, false, false, true],
+        '@bob:shared_key': [true, false, true, true],
+        '@bob:shared_key.bob': [true, false, false, true],
+        '@alice:signing_privatekey': [true, false, false, false],
+      };
+
+      for (final (
+            int column,
+            MapEntry(key: name, value: namespaces)
+          ) in enrollments.entries.indexed) {
+        test('for $name', () async {
+          inboundConnection.metadata
+            ..isAuthenticated = true
+            ..authType = AuthType.cram;
+          if (namespaces != null) {
+            inboundConnection.metadata
+              ..authType = AuthType.apkam
+              ..enrollmentId = await createAndPersistAnEnrollment(
+                  'myapp', 'pixel', namespaces);
+          }
+
+          for (final MapEntry(key: key, value: allowed) in mayNotify.entries) {
+            final int before = (await notifStore.iterate().toList()).length;
+            Future<void> notify() => notifyVerbHandler.processInternal(
+                'notify:$key$alice:v', inboundConnection);
+
+            if (allowed[column]) {
+              await notify();
+            } else {
+              await expectLater(notify(), throwsA(isA<UnAuthorizedException>()),
+                  reason: '$key for $name');
+            }
+
+            expect((await notifStore.iterate().toList()).length,
+                before + (allowed[column] ? 1 : 0),
+                reason: '$key for $name');
+          }
+        });
+      }
+    });
   });
   group(
       'A group of test to verify authorization check for notify fetch, notify status and notify remove verbs',
