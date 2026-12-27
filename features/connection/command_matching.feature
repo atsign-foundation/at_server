@@ -76,6 +76,7 @@ Feature: How an atServer reads a command
       | command                            | outcome                                                      |
       | llookup:@republic:phone.wavi@alice | it gets that record's value                                  |
       | delete:@republic:phone.wavi@alice  | @alice's atServer no longer holds @republic:phone.wavi@alice |
+      | notify:@bob:publicity.wavi@alice:v | @bob is notified of @bob:publicity.wavi@alice                |
 
   Scenario Outline: A key's name may be one letter
     Given @alice's atServer holds @bob:x@alice

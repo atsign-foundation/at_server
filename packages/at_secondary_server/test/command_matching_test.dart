@@ -122,6 +122,17 @@ void main() {
           expect(await answer('delete:$key'), startsWith('data:'));
           expect(await keyValueStore.exists(key), isFalse);
         });
+
+        test('notify:@bob:publicity.wavi@alice:v', () async {
+          expect(await answer('notify:@bob:publicity.wavi@alice:v'),
+              startsWith('data:'));
+
+          final AtNotification sent = (await notifStore.iterate().toList())
+              .singleWhere((n) => n.type == NotificationType.sent);
+          expect(sent.toAtSign, '@bob');
+          expect(sent.notification, '@bob:publicity.wavi@alice');
+          expect(sent.atMetadata!.isEncrypted, isTrue);
+        });
       });
 
       group("A key's name may be one letter:", () {

@@ -715,7 +715,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
 
   @visibleForTesting
   static bool getIsEncrypted(String key, String? isEncryptedStr) {
-    if (key.startsWith('public')) {
+    if (key.startsWith('public:')) {
       return false;
     }
     // respect the 'false' value if one was supplied
@@ -735,17 +735,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
               OperationType.delete);
 
   String _getFullFormedAtKey(HashMap<String, String?> verbParam) {
-    // In the notify regex, although, "public" and "forAtSign" are mutually exclusive
-    // for the "publicScope" named group.
-    //
-    // When notifying the public key's, the receiver atSign is not a part of the atKey
-    // (which is not the case in the shared key Eg. "@receiverAtSign":something.namespace@senderAtSign").
-    // So the receiver atSign has to mentioned explicitly. So command would look like
-    // "@receiverAtSign:public:something.namespace@senderAtSign". So when regex is applied
-    // the "publicScope" named group contains "@receiverAtSign" and "atKey" named group contains
-    // "public:something.namespace".
-    //
-    if (verbParam[AtConstants.atKey]!.startsWith('public')) {
+    // NOTE a public: key is named without its recipient.
+    if (verbParam[AtConstants.atKey]!.startsWith('public:')) {
       return '${verbParam[AtConstants.atKey]}${verbParam[AtConstants.atSign]}';
     }
     return '${verbParam[AtConstants.forAtSign]}:${verbParam[AtConstants.atKey]}${verbParam[AtConstants.atSign]}';
