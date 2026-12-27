@@ -1,4 +1,4 @@
-# 3.22.1
+# 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
   as `Retired`.
