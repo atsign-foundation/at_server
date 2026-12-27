@@ -141,9 +141,7 @@ class InboundMessageListener {
     _buffer.clear();
     final int limit = InboundCommandValidator.maxCommandBytes(connection);
     final String when =
-        limit == InboundCommandValidator.maxUnauthenticatedCommandBytes
-            ? ' before login'
-            : '';
+        hasLoggedIn(connection.metaData) ? '' : ' before login';
     await GlobalExceptionHandler.getInstance().handle(
         BufferOverFlowException('A command is at most $limit bytes$when'),
         atConnection: connection);

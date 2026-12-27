@@ -15,6 +15,11 @@ import 'inbound_connection_pool.dart';
 // ignore: implementation_imports, unnecessary_import
 import 'package:at_server_spec/src/at_rate_limiter/at_rate_limiter.dart';
 
+/// Whether the connection [metaData] belongs to has logged in, as the atSign's
+/// own client or by pol as another atServer.
+bool hasLoggedIn(AtConnectionMetaData metaData) =>
+    metaData.isAuthenticated || metaData.isPolAuthenticated;
+
 class InboundRateLimiter implements AtRateLimiter {
   /// The maximum number of requests allowed within the specified time frame.
   @override
@@ -123,8 +128,7 @@ class InboundIdleChecker {
   /// false otherwise
   bool _idleForLongerThanMax() {
     var idleTimeMillis = _getIdleTimeMillis();
-    if (connection.metaData.isAuthenticated ||
-        connection.metaData.isPolAuthenticated) {
+    if (hasLoggedIn(connection.metaData)) {
       return idleTimeMillis > authenticatedMaxAllowableIdleTimeMillis;
     } else {
       return idleTimeMillis > unauthenticatedMaxAllowableIdleTimeMillis;
@@ -151,8 +155,7 @@ class InboundIdleChecker {
     // We're past the low water mark. Let's use some fancier logic to mark connections invalid increasingly aggressively.
     double idleTimeReductionFactor =
         1 - (numConnectionsOverLwm / (poolMaxConnections - lowWaterMark));
-    if (!connection.metaData.isAuthenticated &&
-        !connection.metaData.isPolAuthenticated) {
+    if (!hasLoggedIn(connection.metaData)) {
       // For **unauthenticated** connections, we deem invalid if idle time is greater than
       // ((maxIdleTime - minIdleTime) * (1 - numConnectionsOverLwm / (maxConnections - connectionsLowWaterMark))) + minIdleTime
       //
@@ -234,8 +237,7 @@ class InboundCommandValidator {
   /// The most bytes [connection] may have buffered and not yet taken, counting
   /// every command waiting there, line ends included.
   static int maxCommandBytes(AtConnection connection) =>
-      connection.metaData.isAuthenticated ||
-              connection.metaData.isPolAuthenticated
+      hasLoggedIn(connection.metaData)
           ? maxAuthenticatedCommandBytes
           : maxUnauthenticatedCommandBytes;
 
@@ -277,8 +279,6 @@ class InboundCommandValidator {
         ? _maxBytesForValidation
         : bytes.length;
     String command = _allowMalformedUtf8.convert(bytes, 0, prefixLen).trim();
-    var isAuthenticated = connection.metaData.isAuthenticated ||
-        connection.metaData.isPolAuthenticated;
 
     // `scan` and `monitor` are the two verbs whose arguments are
     // delimited by a space rather than `:`, so the verb-then-colon
@@ -346,7 +346,7 @@ class InboundCommandValidator {
       requiresAuth = subcommand?.requiresAuth ?? verb.requiresAuth;
     }
 
-    if (requiresAuth && !isAuthenticated) {
+    if (requiresAuth && !hasLoggedIn(connection.metaData)) {
       throw UnAuthenticatedException('Command cannot be executed without auth');
     }
   }
