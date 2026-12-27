@@ -227,11 +227,12 @@ class InboundCommandValidator {
   ///      subcommand's `requiresAuth: true` was observed).
   static const int minBytesForValidation = 16;
 
-  /// The most bytes a command may take on a connection that has not
-  /// authenticated.
+  /// The most bytes a connection that has not authenticated may have buffered
+  /// and not yet taken.
   static const int maxUnauthenticatedCommandBytes = 65536;
 
-  /// The most bytes a command may take on an authenticated connection.
+  /// The most bytes an authenticated connection may have buffered and not yet
+  /// taken.
   static const int maxAuthenticatedCommandBytes = 10240000;
 
   /// The most bytes [connection] may have buffered and not yet taken, counting
