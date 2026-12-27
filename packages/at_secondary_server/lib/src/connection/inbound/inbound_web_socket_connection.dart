@@ -22,7 +22,7 @@ class InboundWebSocketConnection
   WebSocket ws;
 
   /// The socket [ws] runs over.
-  final Socket socket;
+  final FilteredSocket socket;
 
   AtSignLogger logger = AtSignLogger('InboundWebSocketConnection');
 
@@ -97,9 +97,7 @@ class InboundWebSocketConnection
   @override
   void acceptRequests(Function(String, InboundConnection) callback) {
     var listener = InboundMessageListener(this);
-    if (socket case final FilteredSocket filtered) {
-      filtered.admits = listener.admits;
-    }
+    socket.admits = listener.admits;
     listener.listen(callback);
   }
 
