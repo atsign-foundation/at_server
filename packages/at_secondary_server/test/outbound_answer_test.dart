@@ -90,6 +90,26 @@ void main() {
       });
     });
 
+    test(
+        'An answer is the same however its bytes arrive: '
+        'a prompt cut inside a character', () async {
+      final prompt = utf8.encode('@🦄é@');
+      for (var cut = 0; cut <= prompt.length; cut++) {
+        expect(
+            await lookUp([
+              [...utf8.encode('data:one\n'), ...prompt.sublist(0, cut)]
+            ]),
+            'data:one',
+            reason: 'cut at $cut');
+        expect(
+            await lookUp([
+              [...prompt.sublist(cut), ...utf8.encode('data:two\n')]
+            ]),
+            'data:two',
+            reason: 'cut at $cut');
+      }
+    });
+
     test('An answer is the same however its bytes arrive', () async {
       final first = utf8.encode('data:{"d":"a@b:c"}\n$alice@');
       final second = utf8.encode('data:é@\n$alice@');
@@ -152,6 +172,14 @@ void main() {
         expect(isClosed(), true);
       });
     }
+
+    test('a long unexpected answer is quoted by its first 2,100 characters',
+        () async {
+      await expectLater(
+          lookUp([utf8.encode('${'x' * 5000}\n')]),
+          throwsA(isA<AtConnectException>().having((e) => e.message, 'message',
+              startsWith("Unexpected response '${'x' * 2100}...' from"))));
+    });
 
     test('An answer longer than the bound fails the request', () async {
       await expectLater(lookUp([List.filled(bound + 1, 120)]),

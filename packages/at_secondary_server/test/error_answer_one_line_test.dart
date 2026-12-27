@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'test_utils.dart';
 
-/// The last scenario of
+/// The scenario "An error answer is one line" of
 /// features/outbound/answer_from_another_atserver.feature.
 void main() {
   final handler = GlobalExceptionHandler.getInstance();
@@ -39,7 +39,7 @@ void main() {
     await handler.handle(severalLines, atConnection: connection);
     expect(connection.writes, [
       'error:{"errorCode":"AT0015",'
-          '"errorDescription":"Exception: first second third"}\n@'
+          '"errorDescription":"Exception: first\\nsecond\\r\\n\\nthird"}\n@'
     ]);
   });
 }

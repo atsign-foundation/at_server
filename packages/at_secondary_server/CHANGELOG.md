@@ -1,14 +1,15 @@
 # 3.22.1
 - fix: an atServer reads one line as another atServer's answer to a request,
   and drops anything else that atServer sends. An error answer of several
-  lines is therefore reported by its first line.
+  lines is therefore reported by its first line, and a first line that is
+  blank fails the request.
 - fix: a handshake with another atServer fails at once, and the connection is
   closed, when the answer to `pol` is not the prompt naming this atServer.
-- fix: an error answer from a peer whose JSON is not an object with a text
-  `errorCode` and `errorDescription` fails the request as an error without a
-  code does.
-- fix: an error answer is one line: line ends in its text are written as a
-  space.
+- fix: an `error:` answer from another atServer whose JSON does not hold a
+  text `errorCode` and `errorDescription` fails the request with a connection
+  error, as an error with no code does.
+- fix: an error answer in the plain form is one line: line ends in its text
+  are written as a space. The JSON form is unchanged.
 - fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl
   has passed, is answered 404, as one of a record that is not stored is, for
   the value, `at_rt=meta` and `at_rt=all`. Setting a ttb on a public record

@@ -15,6 +15,8 @@ import 'package:meta/meta.dart';
 class OutboundMessageListener {
   static final RegExp _errorPrefix = RegExp('^error:');
   static const int _newLine = 10;
+  static const int _colon = 58;
+  static const int _at = 64;
 
   OutboundClient outboundClient;
   var logger = AtSignLogger('OutboundMessageListener');
@@ -30,6 +32,9 @@ class OutboundMessageListener {
 
   /// This atServer's own prompt while it is the answer awaited, else null.
   String? _ownPrompt;
+
+  /// Whether what has arrived is still compared with [_ownPrompt].
+  bool _matchingPrompt = false;
 
   /// How long since the peer last sent bytes this listener KEPT.
   ///
@@ -101,19 +106,20 @@ class OutboundMessageListener {
   void beginExchange({String? ownPrompt}) {
     _answer = null;
     _ownPrompt = ownPrompt;
+    _matchingPrompt = ownPrompt != null;
     _buffer.clear();
     _awaitingAnswer = true;
     _sinceLastReceived.reset();
   }
 
-  /// Removes a prompt which the peer wrote after its previous answer and which
-  /// arrived in front of this one: `@alice@data:x` is the answer `data:x`.
-  String _stripPrompt(String line) {
-    var colonIndex = line.indexOf(':');
-    if (colonIndex < 0) {
-      return line;
-    }
-    return line.substring(line.substring(0, colonIndex).lastIndexOf('@') + 1);
+  /// Removes whatever [line] holds up to the last `@` before its first colon:
+  /// a prompt which the peer wrote after its previous answer, or the end of
+  /// one, which arrived in front of this answer. `@alice@data:x` is the answer
+  /// `data:x`.
+  List<int> _stripPrompt(List<int> line) {
+    // NOTE on bytes, since a read can end inside a character of the prompt.
+    final int colon = line.indexOf(_colon);
+    return colon < 0 ? line : line.sublist(line.lastIndexOf(_at, colon) + 1);
   }
 
   /// Takes the bytes the peer sends up to the first line end as the answer to
@@ -137,14 +143,14 @@ class OutboundMessageListener {
     }
     _buffer.append(line);
     _sinceLastReceived.reset();
-    if (_ownPrompt != null) {
+    if (_matchingPrompt) {
       _matchOwnPrompt(_ownPrompt!);
     }
     if (lineEnd < 0 || !_awaitingAnswer) {
       return;
     }
     try {
-      _take(_stripPrompt(utf8.decode(_buffer.getData()).trim()));
+      _take(utf8.decode(_stripPrompt(_buffer.getData())).trim());
     } on FormatException catch (e) {
       logger.warning('Closing the connection to ${outboundClient.toAtSign}:'
           ' its answer is not valid UTF-8 ($e)');
@@ -166,12 +172,16 @@ class OutboundMessageListener {
       _take(ownPrompt);
     } else if (arrived.startsWith('error:') || arrived.startsWith('@error:')) {
       // NOTE stops the matching, which copies all that has arrived each time.
-      _ownPrompt = null;
+      _matchingPrompt = false;
     } else if (!['@$prompt', prompt, 'error:', '@error:']
         .any((answer) => answer.startsWith(arrived))) {
       _take(utf8.decode(_buffer.getData(), allowMalformed: true));
     }
   }
+
+  /// [answer] as an exception message quotes it: its first 2,100 characters.
+  String _quoted(String answer) =>
+      answer.length <= 2100 ? answer : '${answer.substring(0, 2100)}...';
 
   /// Holds [answer] for [read], and stops awaiting one.
   void _take(String answer) {
@@ -191,7 +201,8 @@ class OutboundMessageListener {
 
   /// Returns the answer to the request in hand, waiting for it if need be.
   /// Note: Exceptions thrown here, if not handled anywhere else, will be handled in [AtSecondaryServerImpl._executeVerbCallBack].
-  /// Throws [AtConnectException] upon an 'error:...' response from the remote secondary.
+  /// Throws the [AtException] for its code upon an 'error:...' response from
+  /// the remote secondary, or [AtConnectException] when it has no usable code.
   /// Throws [AtConnectException] upon any other answer, except this atServer's
   /// own prompt when [beginExchange] was given it.
   /// Throws [AtTimeoutException] if the whole exchange exceeds
@@ -215,8 +226,6 @@ class OutboundMessageListener {
             : result == _ownPrompt) {
           return result;
         } else if (result.startsWith('error:')) {
-          // Right now, all callers of this method only expect there ever to be a 'data:' response.
-          // So right now, the right thing to do here is to throw an exception.
           // We can leave the connection open since an 'error:' response indicates normal functioning on the other end
           result = result.replaceFirst(_errorPrefix, '');
           _throwAtExceptionFromErrorResponse(result);
@@ -224,7 +233,7 @@ class OutboundMessageListener {
           // any other response is unexpected and bad, so close the connection and throw an exception
           _closeOutboundClient();
           throw AtConnectException(
-              "Unexpected response '$result' from remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort}");
+              "Unexpected response '${_quoted(result)}' from remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort}");
         }
       }
       // Once the connection is closed no response can ever arrive —
@@ -279,7 +288,7 @@ class OutboundMessageListener {
         throw AtExceptionUtils.get(errorCode, errorDescription);
       }
       throw AtConnectException(
-          "Request to remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort} received error response '$errorResponse'");
+          "Request to remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort} received error response '${_quoted(errorResponse)}'");
     } on FormatException {
       // Catching the FormatException to preserve backward compatibility - responses without jsonEncoding.
       // get error code and description from error response
@@ -290,11 +299,11 @@ class OutboundMessageListener {
         logger.finer('errorCode: $errorCode');
       } on Exception {
         logger.warning(
-            'Unable to extract error code from errorResponse: $errorResponse');
+            'Unable to extract error code from errorResponse: ${sanitiseForLogging(errorResponse)}');
         // if we are unable to get errorCode from error response, do nothing
       } on Error {
         logger.warning(
-            'Unable to extract error code from errorResponse: $errorResponse');
+            'Unable to extract error code from errorResponse: ${sanitiseForLogging(errorResponse)}');
         // if we are unable to get errorCode from error response, do nothing
       }
       if (errorCode != null && errorCode.isNotEmpty) {
@@ -303,7 +312,7 @@ class OutboundMessageListener {
         throw AtExceptionUtils.get(errorCode, errorDescription);
       } else {
         throw AtConnectException(
-            "Request to remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort} received error response '$errorResponse'");
+            "Request to remote secondary ${outboundClient.toAtSign} at ${outboundClient.toHost}:${outboundClient.toPort} received error response '${_quoted(errorResponse)}'");
       }
     }
   }

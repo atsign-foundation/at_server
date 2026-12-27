@@ -372,7 +372,7 @@ void main() async {
     });
   });
 
-  group('hostile and malformed input', () {
+  group('malformed input', () {
     test('a zero-length chunk is a no-op', () async {
       var l = OutboundMessageListener(mockOutboundClient)..beginExchange();
       await l.messageHandler(<int>[]);
