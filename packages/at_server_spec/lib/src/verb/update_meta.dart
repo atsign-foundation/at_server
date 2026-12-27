@@ -20,6 +20,9 @@ import 'package:at_commons/at_commons.dart';
 /// cAt / uAt / eAt / aAt:
 /// Caller-asserted createdAt / updatedAt / expiresAt / availableAt, as
 /// ISO 8601 UTC timestamps, stored faithfully instead of being rederived.
+/// An asserted cAt is stored only by the write that creates the record; on a
+/// record the atServer already holds it is ignored and the rest of the update
+/// applies.
 /// An asserted eAt/aAt with no accompanying ttl/ttb also stores the
 /// relative it implies. Once set, expiresAt/availableAt move only when a
 /// request speaks about that axis (an assertion, a fresh ttl/ttb, ttl:0
