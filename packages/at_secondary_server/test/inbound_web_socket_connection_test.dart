@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:at_commons/at_commons.dart'
-    show AtsignString, ConnectionInvalidException;
-import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
+import 'package:at_commons/at_commons.dart' show ConnectionInvalidException;
 import 'package:at_secondary/src/connection/inbound/inbound_web_socket_connection.dart';
 import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
@@ -187,9 +185,6 @@ void main() {
     test(
         'when its client sends a close frame, then the connection closes without waiting on the listener',
         () async {
-      AtSecondaryServerImpl.getInstance().inboundConnectionManager =
-          InboundConnectionManager(
-              serverAtSign: '@alice'.toAtsign(), poolSize: 10);
       final HttpServer http =
           await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => http.close(force: true));
@@ -208,7 +203,8 @@ void main() {
       final (WebSocket ws, FilteredSocket socket) = await upgraded;
       final connection =
           InboundWebSocketConnection(ws, socket, 'closing', null);
-      connection.acceptRequests((_, __) async {});
+      socket.admits = (_) => true;
+      ws.listen((_) {}, onError: (_) {});
       await connection.write('@');
       await Future<void>.delayed(const Duration(milliseconds: 100));
 

@@ -234,6 +234,36 @@ void main() {
     }
   });
 
+  test('A message sent in the same write as the upgrade request is answered',
+      () async {
+    final SecureSocket socket = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4, serverSocket.port,
+        supportedProtocols: ['http/1.1'], onBadCertificate: (_) => true);
+    addTearDown(socket.destroy);
+    final List<int> received = <int>[];
+    final Completer<void> answered = Completer<void>();
+    socket.listen((Uint8List chunk) {
+      received.addAll(chunk);
+      if (!answered.isCompleted && latin1.decode(received).contains('data:{')) {
+        answered.complete();
+      }
+    }, onError: (Object _) {});
+
+    socket.add(<int>[
+      ...utf8.encode('GET /ws HTTP/1.1\r\n'
+          'Host: 127.0.0.1:${serverSocket.port}\r\n'
+          'Upgrade: websocket\r\n'
+          'Connection: Upgrade\r\n'
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
+          'Sec-WebSocket-Version: 13\r\n\r\n'),
+      ..._textFrame('info:brief\n', ended: true),
+    ]);
+
+    await answered.future.timeout(const Duration(seconds: 5),
+        onTimeout: () => fail('no answer; received'
+            ' "${latin1.decode(received)}"'));
+  });
+
   test('A command over 10,240,000 bytes is refused after login', () async {
     final _Client client = await aliceClient();
     final String start = 'update:phone.wavi$alice ';
@@ -368,6 +398,19 @@ Map<String, dynamic> _signedKeyPackage() {
   };
 }
 
+/// A WebSocket text frame carrying [text], the last of its message when
+/// [ended].
+List<int> _textFrame(String text, {required bool ended}) {
+  final List<int> payload = utf8.encode(text);
+  // NOTE a mask of zeros leaves the payload as it is.
+  return (BytesBuilder()
+        ..add(<int>[ended ? 0x81 : 0x01, 0xff])
+        ..add((ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
+        ..add(<int>[0, 0, 0, 0])
+        ..add(payload))
+      .takeBytes();
+}
+
 /// A client's end of a connection to the atServer.
 class _Client {
   /// A client of a connection over [socket], or over [webSocket], which runs
@@ -408,17 +451,8 @@ class _Client {
   /// Sends an empty WebSocket ping.
   void ping() => socket.add(<int>[0x89, 0x80, 0, 0, 0, 0]);
 
-  void _sendMessage(String text, {required bool ended}) {
-    final List<int> payload = utf8.encode(text);
-    // NOTE a mask of zeros leaves the payload as it is.
-    socket.add((BytesBuilder()
-          ..add(<int>[ended ? 0x81 : 0x01, 0xff])
-          ..add(
-              (ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
-          ..add(<int>[0, 0, 0, 0])
-          ..add(payload))
-        .takeBytes());
-  }
+  void _sendMessage(String text, {required bool ended}) =>
+      socket.add(_textFrame(text, ended: ended));
 
   void consume() => _consumed = received.length;
 

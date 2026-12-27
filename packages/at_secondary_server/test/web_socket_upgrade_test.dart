@@ -337,6 +337,24 @@ void main() {
       expect(refusals, hasLength(1));
       expect(socket.written, written);
     });
+
+    test(
+        "when the client's TCP connection ends with no close frame, then the connection closes",
+        () async {
+      await chunks.close();
+      await pumpEventQueue();
+
+      expect(connection.metaData.isClosed, isTrue);
+    });
+
+    test(
+        'when reading its socket fails, then the connection closes and no error is left unhandled',
+        () async {
+      chunks.addError(const SocketException('connection reset'));
+      await pumpEventQueue();
+
+      expect(connection.metaData.isClosed, isTrue);
+    });
   });
 }
 
