@@ -224,6 +224,21 @@ class InboundCommandValidator {
   ///      subcommand's `requiresAuth: true` was observed).
   static const int minBytesForValidation = 16;
 
+  /// The most bytes a command may take on a connection that has not
+  /// authenticated.
+  static const int maxUnauthenticatedCommandBytes = 65536;
+
+  /// The most bytes a command may take on an authenticated connection.
+  static const int maxAuthenticatedCommandBytes = 10240000;
+
+  /// The most bytes [connection] may have buffered and not yet taken, counting
+  /// every command waiting there, line ends included.
+  static int maxCommandBytes(AtConnection connection) =>
+      connection.metaData.isAuthenticated ||
+              connection.metaData.isPolAuthenticated
+          ? maxAuthenticatedCommandBytes
+          : maxUnauthenticatedCommandBytes;
+
   static final Utf8Decoder _allowMalformedUtf8 =
       Utf8Decoder(allowMalformed: true);
 

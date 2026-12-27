@@ -17,7 +17,8 @@ import 'package:logging/logging.dart' show Level;
 class InboundMessageListener {
   InboundConnection connection;
   var logger = AtSignLogger('InboundListener');
-  final _buffer = StreamableByteBuffer(capacity: 10240000);
+  final _buffer = StreamableByteBuffer(
+      capacity: InboundCommandValidator.maxAuthenticatedCommandBytes);
 
   /// True while [_drain] is dispatching. Append signals arriving during a
   /// dispatch are dropped: the running loop re-reads the buffer after every
@@ -133,9 +134,8 @@ class InboundMessageListener {
       _buffer.clear();
       return;
     }
-    // If buffer has capacity add data to buffer,
-    // Else raise bufferOverFlowException and close the connection.
-    if (!_buffer.isOverFlow(data)) {
+    if (_buffer.length() + data.length <=
+        InboundCommandValidator.maxCommandBytes(connection)) {
       _buffer.append(data);
     } else {
       _buffer.clear();

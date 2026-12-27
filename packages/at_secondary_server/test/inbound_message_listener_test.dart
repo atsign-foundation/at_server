@@ -886,6 +886,43 @@ void main() async {
     });
   });
 
+  group('The most bytes a command may take', () {
+    for (final (String who, InboundConnectionMetadata md, int limit) in [
+      ('not authenticated', InboundConnectionMetadata(), 65536),
+      (
+        'authenticated',
+        InboundConnectionMetadata()..isAuthenticated = true,
+        10240000
+      ),
+      (
+        'authenticated by pol',
+        InboundConnectionMetadata()..isPolAuthenticated = true,
+        10240000
+      ),
+    ]) {
+      test('on a connection $who is $limit', () {
+        expect(
+            InboundCommandValidator.maxCommandBytes(
+                FakeInboundConnection(FakeSocket(), md)),
+            limit);
+      });
+    }
+
+    test('after login, more than 10240000 is answered AT0005, then closed',
+        () async {
+      AtSecondaryServerImpl.getInstance().currentAtSign = alice;
+      final client = FakeInboundConnection(
+          FakeSocket(), InboundConnectionMetadata()..isAuthenticated = true);
+      InboundMessageListener(client).listen(callback);
+
+      client.socket.addData('a' * 10240001);
+      await Future.delayed(const Duration(milliseconds: 100));
+
+      expect(client.writes.single, startsWith('error:AT0005'));
+      expect(client.closeCount, 1);
+    });
+  });
+
   group('An invalid verb', () {
     test('is logged at finer, with its control characters escaped', () {
       final AtSignLogger logger = InboundCommandValidator.logger;

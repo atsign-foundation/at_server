@@ -30,6 +30,9 @@
   certificate it presents to other atServers, or that it presents none.
 - fix: an atServer continues its handshake with another atServer only when the
   answer to `from:` carries a session name of the issued form.
+- fix: a command is at most 65,536 bytes until its connection authenticates; a
+  longer one is answered AT0005 and the connection is closed. A client sending
+  a longer one waits for the answer to its login first.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
