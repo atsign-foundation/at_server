@@ -7,6 +7,7 @@ import 'package:at_secondary/src/connection/inbound/connection_util.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_message_listener.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_web_socket_connection.dart';
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:mocktail/mocktail.dart';
@@ -139,8 +140,8 @@ void main() {
         return Completer<void>().future;
       });
 
-      final wsConnection =
-          InboundWebSocketConnection(ws, FakeSocket(), '123', null);
+      final wsConnection = InboundWebSocketConnection(
+          ws, FilteredSocket(FakeSocket()), '123', null);
       when(() => pool.remove(wsConnection)).thenReturn(null);
       final wsDispatched = <String>[];
       wsConnection.acceptRequests((String command, InboundConnection c) async =>
