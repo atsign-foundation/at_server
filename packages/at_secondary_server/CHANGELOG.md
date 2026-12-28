@@ -15,6 +15,16 @@
 - fix: a command sent on a connection whose own enrollment has been revoked
   or has expired is answered with the error a `pkam:` naming it would get
   (AT0027, AT0028), then the connection is closed.
+- fix: the atServer reads every command with one parser, written from
+  `docs/command-grammar.abnf`. Reading a command takes time in proportion to
+  its length.
+- fix: a command with text it has no place for answers AT0003, as does an
+  `update:` that names no owner, a scope word (`public:`, `cached:`) not in
+  lower case, and a number of more than 18 digits.
+- fix: JSON in `from:` or `enroll:` that does not decode, or is not of the
+  shape the verb takes, answers AT0003.
+- fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
+  character.
 - build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
   which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
   Neither affects signature verification, which is all the atServer uses
