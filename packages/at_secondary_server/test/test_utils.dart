@@ -508,6 +508,19 @@ Future<void> verbTestsTearDown() async {
   }
 }
 
+/// A WebSocket text frame carrying [text], the last of its message when
+/// [ended].
+Uint8List webSocketTextFrame(String text, {bool ended = true}) {
+  final List<int> payload = utf8.encode(text);
+  // NOTE a mask of zeros leaves the payload as it is.
+  return (BytesBuilder()
+        ..add(<int>[ended ? 0x81 : 0x01, 0xff])
+        ..add((ByteData(8)..setUint64(0, payload.length)).buffer.asUint8List())
+        ..add(<int>[0, 0, 0, 0])
+        ..add(payload))
+      .takeBytes();
+}
+
 final Random testUtilsRandom = Random();
 
 Map decodeResponse(String sentToClient) {

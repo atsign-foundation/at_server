@@ -6,12 +6,16 @@ import 'dart:typed_data';
 import 'package:at_commons/at_commons.dart' show ConnectionInvalidException;
 import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_web_socket_connection.dart';
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
+import 'package:at_secondary/src/exception/global_exception_handler.dart'
+    show logger;
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/http_request_handler.dart';
 import 'package:at_secondary/src/server/server_context.dart';
 import 'package:at_server_spec/at_server_spec.dart'
     show AuthType, InboundConnection;
 import 'package:logging/logging.dart';
+import 'package:mocktail/mocktail.dart' show Fake;
 import 'package:test/test.dart';
 
 import 'test_utils.dart';
@@ -215,6 +219,169 @@ void main() {
           reason: 'one text frame carrying @, with no compression bit');
     });
   });
+
+  group('Given a filtered socket', () {
+    test(
+        'when a chunk arrives before it is told what to admit, then the chunk is dropped and a later one is passed on',
+        () async {
+      final StreamController<Uint8List> chunks = StreamController<Uint8List>();
+      final FilteredSocket filtered =
+          FilteredSocket(_ChunkSocket(chunks.stream));
+      final StreamIterator<Uint8List> passedOn =
+          StreamIterator<Uint8List>(filtered);
+      final Future<bool> next = passedOn.moveNext();
+      chunks.add(utf8.encode('first'));
+      await pumpEventQueue();
+
+      filtered.admits = (_) => true;
+      chunks.add(utf8.encode('second'));
+
+      expect(await next, isTrue);
+      expect(utf8.decode(passedOn.current), 'second');
+      await passedOn.cancel();
+    });
+
+    test(
+        'when it is read as a broadcast stream, then only what it admits is passed on',
+        () async {
+      final StreamController<Uint8List> chunks = StreamController<Uint8List>();
+      final FilteredSocket filtered =
+          FilteredSocket(_ChunkSocket(chunks.stream))
+            ..admits = (int length) => length < 5;
+      final List<String> passedOn = <String>[];
+      filtered
+          .asBroadcastStream()
+          .listen((Uint8List chunk) => passedOn.add(utf8.decode(chunk)));
+
+      chunks
+        ..add(utf8.encode('first'))
+        ..add(utf8.encode('next'));
+      await pumpEventQueue();
+
+      expect(passedOn, ['next']);
+    });
+  });
+
+  group('Given a WebSocket connection that has not logged in', () {
+    late StreamController<Uint8List> chunks;
+    late _ChunkSocket socket;
+    late InboundWebSocketConnection connection;
+    late List<String> taken;
+    late List<LogRecord> refusals;
+
+    setUp(() {
+      chunks = StreamController<Uint8List>();
+      socket = _ChunkSocket(chunks.stream);
+      final FilteredSocket filtered = FilteredSocket(socket);
+      connection = InboundWebSocketConnection(
+          WebSocket.fromUpgradedSocket(filtered, serverSide: true),
+          filtered,
+          'chunks',
+          null);
+      taken = <String>[];
+      connection.acceptRequests(
+          (String command, InboundConnection _) async => taken.add(command));
+      addTearDown(chunks.close);
+
+      final Level priorLevel = logger.logger.level;
+      logger.level = 'finest';
+      refusals = <LogRecord>[];
+      final StreamSubscription<LogRecord> logs =
+          logger.logger.onRecord.listen(refusals.add);
+      addTearDown(() async {
+        await logs.cancel();
+        logger.logger.level = priorLevel;
+      });
+    });
+
+    test(
+        'when a message over the limit ends in the same read as a further message, then it is refused once and nothing is dispatched',
+        () async {
+      final List<int> overLimit = webSocketTextFrame('pkam:${'a' * 65532}');
+      chunks.add(Uint8List.fromList(
+          <int>[...webSocketTextFrame(''), ...overLimit.sublist(0, 40000)]));
+      await pumpEventQueue();
+      expect(refusals, isEmpty, reason: 'precondition: nothing refused yet');
+
+      chunks.add(Uint8List.fromList(<int>[
+        ...overLimit.sublist(40000),
+        ...webSocketTextFrame('info:brief\n')
+      ]));
+      await pumpEventQueue();
+
+      expect(refusals.single.level, Level.INFO);
+      expect(refusals.single.message,
+          endsWith('A command is at most 65536 bytes before login'));
+      expect(taken, isEmpty);
+      expect('error:'.allMatches(socket.written), hasLength(1));
+      expect(connection.metaData.isClosed, isTrue);
+
+      chunks.add(Uint8List(65537));
+      await pumpEventQueue();
+
+      expect(refusals, hasLength(1),
+          reason: 'what arrives after the refusal is not refused again');
+    });
+
+    test(
+        'when it was closed for an invalid verb and more than the limit then arrives, then nothing more is logged or written',
+        () async {
+      chunks.add(webSocketTextFrame('foo:bar\n'));
+      await pumpEventQueue();
+      expect(refusals.single.message, contains('invalid verb'),
+          reason: 'precondition: refused for its verb');
+      expect(connection.metaData.isClosed, isTrue, reason: 'precondition');
+      final String written = socket.written;
+
+      chunks.add(Uint8List(65537));
+      await pumpEventQueue();
+
+      expect(refusals, hasLength(1));
+      expect(socket.written, written);
+    });
+
+    test(
+        "when the client's TCP connection ends with no close frame, then the connection closes",
+        () async {
+      await chunks.close();
+      await pumpEventQueue();
+
+      expect(connection.metaData.isClosed, isTrue);
+    });
+
+    test(
+        'when reading its socket fails, then the connection closes and no error is left unhandled',
+        () async {
+      chunks.addError(const SocketException('connection reset'));
+      await pumpEventQueue();
+
+      expect(connection.metaData.isClosed, isTrue);
+    });
+  });
+}
+
+/// A socket that reads the chunks of a stream, and keeps what is written to
+/// it.
+class _ChunkSocket extends StreamView<Uint8List> with Fake implements Socket {
+  _ChunkSocket(super.chunks);
+
+  final List<int> _written = <int>[];
+
+  /// Everything written to this socket, one character for each byte.
+  String get written => latin1.decode(_written);
+
+  @override
+  InternetAddress get remoteAddress => InternetAddress.loopbackIPv4;
+
+  @override
+  int get remotePort => 9999;
+
+  @override
+  Future<dynamic> addStream(Stream<List<int>> stream) =>
+      stream.forEach(_written.addAll);
+
+  @override
+  Future<dynamic> close() async {}
 }
 
 /// A raw socket that upgraded to a WebSocket, and what it has read.
