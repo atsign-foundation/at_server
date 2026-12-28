@@ -80,6 +80,14 @@ void main() {
       ),
       (
         AuthType.pkamLegacy,
+        'notify:remove, with no id',
+        [
+          {'id': 9, 'command': 'notify:remove'},
+          {'id': 9, 'command': 'notify:removeX'}
+        ]
+      ),
+      (
+        AuthType.pkamLegacy,
         'notify:all:@bob:phone.wavi@alice:v',
         [
           {'id': 9, 'command': 'notify:all:@bob:phone.wavi$alice:v'}
