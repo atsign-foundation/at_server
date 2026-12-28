@@ -11,8 +11,9 @@ import 'test_utils.dart';
 void main() {
   verbTestsSetUpLogging();
 
-  const twoLines = 'first line\nsecond line';
-  const oneLine = r'first line\nsecond line';
+  // A carriage return: an answer ends at its first \n.
+  const twoLines = 'first line\rsecond line';
+  const oneLine = r'first line\rsecond line';
 
   group('Given an atServer dialling another atServer', () {
     setUp(() async {
@@ -52,20 +53,19 @@ void main() {
 
       final sessionName = '${SecondaryUtil.makeSessionId()}$alice';
       final challenge = SecondaryUtil.buildBoundPolChallenge(bob);
+      final refused = throwsA(isA<ConnectionInvalidException>()
+          .having((e) => e.message, 'message', contains(twoLines)));
+
       bobAnswers(
           from: 'data:proof:$sessionName:$challenge', pol: 'data:$twoLines');
-      await dialBob().connect();
-      expect(logged.where((m) => m.startsWith('pol handshake failed')),
-          ['pol handshake failed - handShakeResult was data:$oneLine']);
+      await expectLater(dialBob().connect(), refused);
 
       bobAnswers(from: twoLines);
-      await expectLater(
-          dialBob().connect(),
-          throwsA(isA<ConnectionInvalidException>()
-              .having((e) => e.message, 'message', contains(twoLines))));
-      expect(logged.where((m) => m.startsWith('Connection failed to $bob')), [
-        allOf(contains(oneLine), isNot(contains('\n'))),
-      ]);
+      await expectLater(dialBob().connect(), refused);
+
+      final onOneLine = allOf(contains(oneLine), isNot(contains('\r')));
+      expect(logged.where((m) => m.startsWith('Connection failed to $bob')),
+          [onOneLine, onOneLine]);
     });
   });
 }
