@@ -1,4 +1,7 @@
-# 3.22.1
+# 3.23.0
+- ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
+  AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
+  as `Retired`.
 - fix: `update`, `update:meta` and `update:json` ignore a stated `cAt` on a
   record the atServer already holds, and apply the rest of the update.
 - fix: an HTTP GET of a public record whose ttb has not passed, or whose ttl

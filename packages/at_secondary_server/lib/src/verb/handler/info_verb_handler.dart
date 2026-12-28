@@ -30,7 +30,7 @@ class InfoVerbHandler extends AbstractVerbHandler {
     },
     {
       'name': InfoFeature.notifyAll,
-      'status': InfoFeatureStatus.deprecated,
+      'status': InfoFeatureStatus.retired,
       'description': 'notify:all: send a notify to each recipient instead',
     },
     {

@@ -4,7 +4,6 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
-import 'package:at_secondary/src/verb/handler/notify_all_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 import 'package:at_utils/at_utils.dart' show AtSignLogger;
@@ -241,34 +240,6 @@ void main() {
                   '__manage')));
       expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
     });
-
-    test('cram, notify:all to $bob, naming a namespace of 5000 characters',
-        () async {
-      asAlicesCramClient();
-
-      await expectLater(
-          NotifyAllVerbHandler(keyValueStore, notificationManager)
-              .process('notify:all:$bob:x.__$longName$alice', connection),
-          throwsA(isA<UnAuthorizedException>().having(
-              (e) => e.message,
-              'message',
-              allOf(startsWith('Notification may not use reserved namespace'),
-                  isShortened))));
-      expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
-    });
-
-    test('cram, notify:all to $bob and $alice', () async {
-      asAlicesCramClient();
-
-      await expectLater(
-          NotifyAllVerbHandler(keyValueStore, notificationManager)
-              .process('notify:all:$bob,$alice:x.__manage$alice', connection),
-          throwsA(isA<UnAuthorizedException>().having(
-              (e) => e.message,
-              'message',
-              'Notification may not use reserved namespace __manage')));
-      expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
-    });
   });
 
   group(
@@ -285,16 +256,6 @@ void main() {
         await expectLater(
             notifyVerbHandler.process(
                 'notify:update:messageType:key:$bob:$key$alice:x', connection),
-            throwsA(isA<InvalidSyntaxException>()));
-        expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
-      });
-    }
-
-    for (final String key in ['x#y.wavi', 'x.__manage#y.wavi']) {
-      test('notify:all to $bob of $key$alice', () async {
-        await expectLater(
-            NotifyAllVerbHandler(keyValueStore, notificationManager)
-                .process('notify:all:$bob:$key$alice', connection),
             throwsA(isA<InvalidSyntaxException>()));
         expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
       });

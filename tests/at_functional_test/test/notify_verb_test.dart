@@ -29,21 +29,30 @@ void main() {
   });
 
   group('A client\'s text notification is refused', () {
-    for (final verb in ['notify', 'notify:all']) {
-      test(verb, () async {
-        String control = await firstAtSignConnection.sendRequestToServer(
-            '$verb:messageType:key:$firstAtSign:phone-$uniqueId$firstAtSign');
-        expect(control, startsWith('data:'),
-            reason: 'control: a key notification is accepted');
+    test('notify', () async {
+      String control = await firstAtSignConnection.sendRequestToServer(
+          'notify:messageType:key:$firstAtSign:phone-$uniqueId$firstAtSign');
+      expect(control, startsWith('data:'),
+          reason: 'control: a key notification is accepted');
 
-        String response = await firstAtSignConnection.sendRequestToServer(
-            '$verb:messageType:text:$firstAtSign:hello-$uniqueId');
-        var errorMap = jsonDecode(response.replaceFirst('error:', ''));
-        expect(errorMap['errorCode'], 'AT0003');
-        expect(errorMap['errorDescription'],
-            'Invalid syntax : messageType:text is no longer supported');
-      });
-    }
+      String response = await firstAtSignConnection.sendRequestToServer(
+          'notify:messageType:text:$firstAtSign:hello-$uniqueId');
+      var errorMap = jsonDecode(response.replaceFirst('error:', ''));
+      expect(errorMap['errorCode'], 'AT0003');
+      expect(errorMap['errorDescription'],
+          'Invalid syntax : messageType:text is no longer supported');
+    });
+  });
+
+  test('notify:all is retired', () async {
+    String response = await firstAtSignConnection.sendRequestToServer(
+        'notify:all:$firstAtSign:phone-$uniqueId$firstAtSign:v');
+    var errorMap = jsonDecode(response.replaceFirst('error:', ''));
+    expect(errorMap['errorCode'], 'AT0003');
+    expect(
+        errorMap['errorDescription'],
+        'Invalid syntax : notify:all is no longer supported: send notify: to'
+        ' each recipient');
   });
 
   group('A group of negative tests of notify verb', () {

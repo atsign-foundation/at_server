@@ -70,7 +70,6 @@ enum Subcommand {
   remove,
   status(requiresAuth: false),
   update,
-  all,
   //keys
   put,
   get;

@@ -534,11 +534,10 @@ void main() {
     // FROZEN: the names and statuses on the wire.
     expect(features.statusOf('notify.eph'), 'GA');
     expect(features.statusOf('notify.eAtn'), 'GA');
-    expect(features.statusOf('notify.all'), 'Deprecated');
+    expect(features.statusOf('notify.all'), 'Retired');
     expect(features.statusOf('notify.text'), 'Retired');
-    expect(['notify.eph', 'notify.eAtn', 'notify.all'].every(features.has),
-        isTrue);
-    expect(features.has('notify.text'), isFalse,
+    expect(['notify.eph', 'notify.eAtn'].every(features.has), isTrue);
+    expect(['notify.all', 'notify.text'].any(features.has), isFalse,
         reason: 'a retired feature reads as absent');
   });
 
