@@ -165,9 +165,8 @@ final class CommandRefusal implements ParsedCommand {
 
 /// Reads [command] by the grammar in `docs/command-grammar.abnf`.
 ///
-/// The value of an `update:` or `notify:`, and JSON after the bracket that
-/// begins it, are handed on unread: the caller refuses a line terminator in
-/// one, and the JSON decoder judges the JSON.
+/// JSON is read only as far as the grammar describes it: the JSON decoder
+/// judges what follows the bracket that begins it.
 ParsedCommand parseCommand(String command) {
   final CommandVerb? verb = CommandVerb.of(command);
   if (verb == null) return const CommandRefusal(null, 'expected a verb');

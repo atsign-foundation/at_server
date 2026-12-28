@@ -49,7 +49,7 @@ void _readNotifyRecord(CommandReader reader) {
   _readNotifyKey(reader);
   if (reader.atEnd) return;
   readOwner(reader);
-  if (reader.take(':')) reader.takeUnread('value');
+  if (reader.take(':')) reader.takeText('value');
 }
 
 void _readNotifyKey(CommandReader reader) {
@@ -98,7 +98,7 @@ void readMonitor(CommandReader reader) {
     'selfNotifications',
     'multiplexed'
   ]) {
-    if (reader.takeWholeWord(word)) reader.fields[word] = word;
+    if (reader.takeWord(':$word')) reader.fields[word] = word;
   }
   if (reader.take(':')) reader.takeNumber('epochMillis');
   if (reader.atEnd) return;

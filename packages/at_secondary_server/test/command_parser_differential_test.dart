@@ -168,9 +168,6 @@ String withoutPrefixes(CommandVerb verb, String key) {
 bool beginsJson(String? text, [String opening = '{']) =>
     (text ?? '').trimLeft().startsWith(opening);
 
-String? jsonOf(Fields? fields) =>
-    fields?['json'] ?? fields?['enrollParams'] ?? fields?['clientConfig'];
-
 bool isNegative(String? number) => (number ?? '').startsWith('-');
 
 bool isNamespaceListing(Fields? fields) =>
@@ -180,8 +177,8 @@ bool isNamespaceListing(Fields? fields) =>
 final List<Expected> expected = [
   // What the parser refuses.
   Expected(
-      'a line terminator is refused outside a value, a notify: key and what '
-          'follows messageType:text:',
+      'a line terminator is refused outside a notify: key and what follows '
+          'messageType:text:',
       'llookup:pho\rne@alice',
       {...CommandVerb.values}..remove(CommandVerb.notify),
       (it) => it.refused && holdsLineTerminator(it.command)),
@@ -367,14 +364,6 @@ final List<Expected> expected = [
               .any((id) => id.isEmpty || id.startsWith('0'))),
 
   // What only the parser accepts.
-  Expected(
-      'a line terminator in a value or in JSON is left to the caller',
-      'update:phone@alice a\nb',
-      const {},
-      (it) =>
-          it.accepted &&
-          (holdsLineTerminator(it.parser!['value']) ||
-              holdsLineTerminator(jsonOf(it.parser)))),
   Expected(
       'nothing after messageType:text: is read',
       'notify:messageType:text:@bob:mail me',

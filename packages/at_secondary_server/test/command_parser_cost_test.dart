@@ -57,18 +57,12 @@ final Map<String, String Function(int)> shapes = {
   'stats a regex': (n) => 'stats:3:${letters(n)}',
   'info text': (n) => 'info:${letters(n)}',
   'noop: digits': (n) => 'noop:${'1' * n}',
-};
-
-/// The commands that end with text handed on without being looked at.
-final Map<String, String Function(int)> unreadShapes = {
-  'an update: value': (n) => 'update:phone@alice ${letters(n)}',
-  'an update:json: document': (n) => 'update:json:{${letters(n)}',
-  'a notify: value': (n) => 'notify:@bob:phone@alice:${letters(n)}',
-  'what follows messageType:text:': (n) =>
-      'notify:messageType:text:${letters(n)}',
-  'a batch: list': (n) => 'batch:[${letters(n)}',
-  'the JSON of an enroll:': (n) => 'enroll:request:{${letters(n)}',
-  'a clientConfig': (n) => 'from:@alice:clientConfig:{${letters(n)}',
+  'update: a value': (n) => 'update:phone@alice ${letters(n)}',
+  'update:json: a document': (n) => 'update:json:{${letters(n)}',
+  'notify: a value': (n) => 'notify:@bob:phone@alice:${letters(n)}',
+  'batch: a list': (n) => 'batch:[${letters(n)}',
+  'enroll: JSON': (n) => 'enroll:request:{${letters(n)}',
+  'from: a clientConfig': (n) => 'from:@alice:clientConfig:{${letters(n)}',
 };
 
 /// How many times parsing [command] looks at a character.
@@ -97,18 +91,17 @@ void main() {
     });
   }
 
-  for (final MapEntry(key: shape, value: command) in unreadShapes.entries) {
-    test(
-        'Given $shape of 5,000,000 and of 10,000,000 characters, '
-        'then parsing looks at the same few characters', () {
-      final int looks = looksAt(command(5000000));
-      expect(looks, lessThan(500));
-      expect(looksAt(command(10000000)), looks);
-    });
-  }
+  test(
+      'Given what follows messageType:text:, of 5,000,000 and of 10,000,000 '
+      'characters, then parsing looks at the same few characters', () {
+    String command(int n) => 'notify:messageType:text:${letters(n)}';
+    final int looks = looksAt(command(5000000));
+    expect(looks, lessThan(500));
+    expect(looksAt(command(10000000)), looks);
+  });
 
   for (final MapEntry(key: shape, value: command) in {
-    'an update: value': unreadShapes['an update: value']!,
+    'an update: value': shapes['update: a value']!,
     'an update: key': shapes['update: a key']!,
     'a notify: key of colons': shapes['notify: a key of colons with no owner']!,
     'a list of atSigns': shapes['config: a list of atSigns']!,

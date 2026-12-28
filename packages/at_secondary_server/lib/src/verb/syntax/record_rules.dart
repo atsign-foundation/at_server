@@ -16,7 +16,7 @@ void readUpdate(CommandReader reader) {
   readKeyOrReserved(reader, 'privatekey:at_pkam_publickey', scoped,
       ownerOptional: false);
   reader.expect(' ');
-  reader.takeUnread('value');
+  reader.takeText('value');
 }
 
 /// `update-meta`.
@@ -85,7 +85,7 @@ void readPlookup(CommandReader reader) {
 /// `scan`.
 void readScan(CommandReader reader) {
   reader.expect('scan');
-  if (reader.takeWholeWord('cl')) reader.fields['commitLog'] = '';
+  if (reader.takeWord(':cl')) reader.fields['commitLog'] = '';
   if (reader.takeElement('showhidden')) reader.takeBoolean('showhidden');
   if (reader.sees(':@')) _readScanAtSign(reader);
   if (reader.takeElement('page')) reader.takeNumber('page');

@@ -7,6 +7,7 @@ const String time = '2026-01-02T03:04:05Z';
 const String thirtySix = 'abcdefghijklmnopqrstuvwxyz-0123_4567';
 const String eighteenDigits = '999999999999999999';
 const String nineteenDigits = '1000000000000000000';
+const List<String> lineTerminators = ['\n', '\r', '\u2028', '\u2029'];
 
 /// Every element of `metadata`, in its order, with the field it becomes.
 const List<(String, String, String)> metadata = [
@@ -469,6 +470,7 @@ final Map<CommandVerb, List<String>> refused = {
     'from:@alice:clientConfig:',
     'from:@alice:clientConfig',
     'from:@alice bob',
+    for (final end in lineTerminators) 'from:@alice:clientConfig:{$end}',
   ],
   CommandVerb.to: ['to:', 'to:@', 'to:@a@b', 'to:@a:b', 'to:a b'],
   CommandVerb.cram: ['cram:', 'cram:a\rb'],
@@ -520,6 +522,11 @@ final Map<CommandVerb, List<String>> refused = {
     'update:my key@alice v',
     'update:configkey v',
     'update:_foo v',
+    for (final end in lineTerminators) ...[
+      'update:phone@alice a${end}b',
+      'update:phone@alice $end',
+      'update:json:{$end}',
+    ],
   ],
   CommandVerb.updateMeta: [
     'update:meta:phone',
@@ -605,6 +612,7 @@ final Map<CommandVerb, List<String>> refused = {
     'notify:ttln:-5:@bob:phone@alice',
     'notify:strategy:latest:priority:low:@bob:phone@alice',
     'notify:all:@bob:phone@alice:v',
+    for (final end in lineTerminators) 'notify:@bob:phone@alice:a${end}b',
   ],
   CommandVerb.notifyList: [
     'notify:list:',
@@ -649,7 +657,12 @@ final Map<CommandVerb, List<String>> refused = {
     'sync:from:5:',
     'sync:from:5 x',
   ],
-  CommandVerb.batch: ['batch:', 'batch:x', 'batch:{"id":1}'],
+  CommandVerb.batch: [
+    'batch:',
+    'batch:x',
+    'batch:{"id":1}',
+    for (final end in lineTerminators) 'batch:[$end]',
+  ],
   CommandVerb.enroll: [
     'enroll:',
     'enroll:REQUEST:{}',
@@ -662,6 +675,7 @@ final Map<CommandVerb, List<String>> refused = {
     'enroll:listns:',
     'enroll:listns:wavi:x',
     'enroll:listns:wavi{}',
+    for (final end in lineTerminators) 'enroll:request:{$end}',
   ],
   CommandVerb.otp: [
     'otp:LIST',
@@ -760,21 +774,12 @@ void main() {
     }
   });
 
-  group('Given the text a command ends with', () {
-    test(
-        'when an update: value holds a line terminator, '
-        'then the value is handed on for the caller to judge', () {
-      expect(fieldsOf('update:phone@alice a\nb')['value'], 'a\nb');
-      expect(fieldsOf('notify:@bob:phone@alice:a\rb')['value'], 'a\rb');
-    });
-
-    test(
-        'when JSON is not complete, '
-        'then it is handed on for the JSON decoder to judge', () {
-      expect(fieldsOf('update:json:{')['json'], '{');
-      expect(fieldsOf('batch:[1')['json'], '[1');
-      expect(fieldsOf('enroll:request:{x')['enrollParams'], '{x');
-    });
+  test(
+      'Given JSON that is not complete, '
+      'then it is handed on for the JSON decoder to judge', () {
+    expect(fieldsOf('update:json:{')['json'], '{');
+    expect(fieldsOf('batch:[1')['json'], '[1');
+    expect(fieldsOf('enroll:request:{x')['enrollParams'], '{x');
   });
 
   group('Given a refused command', () {

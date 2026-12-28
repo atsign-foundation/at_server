@@ -89,14 +89,6 @@ class CommandReader {
           _unit(word.length + 1) == _colon,
       word.length + 1);
 
-  /// Takes `:`[word] if [word] is the whole word there, for the places no key
-  /// can follow.
-  bool takeWholeWord(String word) => _takeIf(
-      _unit() == _colon &&
-          _seesAt(1, word, exact: false) &&
-          _endsWord(_unit(word.length + 1)),
-      word.length + 1);
-
   /// Takes the longest run of characters [allowed] allows, refusing fewer than
   /// [min] or more than [max] of them.
   void skip(CharacterRule allowed, String expected, {int min = 1, int? max}) {
@@ -122,6 +114,9 @@ class CommandReader {
 
   /// Takes one of [words], as [takeOneOf] does, if one comes next, else
   /// returns null.
+  ///
+  /// A `word-char` after a word means it is another word: that tells `spp` from
+  /// a `passcode` that begins with it.
   String? takeAnyOf(String field, List<String> words, {bool exact = false}) {
     for (final String word in words) {
       if (_seesAt(0, word, exact: exact) && !isWordChar(_unit(word.length))) {
@@ -190,26 +185,15 @@ class CommandReader {
   /// `1*any`, to the end of the command.
   void takeText(String field) => takeRun(field, isAny, 'text as $field');
 
-  /// The rest of the command, which must not be empty, as [field].
-  ///
-  /// It is not looked at, so it may hold a line terminator, which the grammar
-  /// does not allow: that is for the caller to refuse.
-  void takeUnread(String field) {
-    if (atEnd) refuse('text as $field');
-    fields[field] = _command.substring(_at);
-    skipRest();
-  }
-
   /// `json-object`, or `json-array` where [opening] is `[`, as [field].
   ///
-  /// It is looked at only as far as [opening]. The JSON decoder judges it, and
-  /// a line terminator in it is for the caller to refuse.
+  /// What follows [opening] is read as `any`, for the JSON decoder to judge.
   void takeJson(String field, {String opening = '{'}) {
     final int start = _at;
     skip(_isJsonSpace, 'JSON as $field', min: 0);
     if (!sees(opening)) refuse('JSON beginning "$opening" as $field');
-    fields[field] = _command.substring(start);
-    skipRest();
+    skip(isAny, 'JSON as $field');
+    fields[field] = since(start);
   }
 
   /// Moves to the end of the command without looking at what is left of it.
@@ -246,11 +230,4 @@ class CommandReader {
       unit >= 0x41 && unit <= 0x5a ? unit + 0x20 : unit;
 
   static bool _isJsonSpace(int unit) => unit == 0x20 || unit == 0x09;
-
-  static bool _endsWord(int unit) =>
-      unit == _end ||
-      unit == _colon ||
-      unit == 0x40 ||
-      unit == 0x7b ||
-      !isVisible(unit);
 }

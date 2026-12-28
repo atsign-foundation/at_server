@@ -1,5 +1,8 @@
 ; The commands an atServer reads
 ;
+; What reads commands by this grammar today is the parser in packages/at_secondary_server/lib/src/verb/syntax,
+; which the atServer does not yet call.
+;
 ; Notation: ABNF (RFC 5234) with the %s of RFC 7405.
 ;   "word"     read in either case, ASCII letters only
 ;   %s"word"   read exactly as written
@@ -17,14 +20,14 @@
 ;
 ; READING IT LEFT TO RIGHT
 ;
-; Every command has at most one reading. One character decides every step except where a ":" is followed by a
-; letter. There the reader looks at the word up to the next ":", "@", "{", white space or the end:
+; Every command has at most one reading. One character decides every step except between words that begin
+; alike, such as "list" and "listns", or "spp" and a passcode, which the reader compares to their end, and
+; where a word could be an element's name or begin a key:
 ;
-;   R1  When a key can still follow, the word is an element's name only if a ":" comes straight after it.
-;       Then that element has begun and must be complete. Otherwise the word begins the key, so
-;       "update:ttl v" writes the key "ttl" and "update:ttl:x:phone@alice v" is a syntax error.
-;   R2  When no key can follow (after the owner in update:meta, and in monitor, scan, enroll and sync:from),
-;       the word is an element's name if it is the whole word.
+;   R1  When a key can still follow, or the signature of a pkam, the word is an element's name only if a ":"
+;       comes straight after it. Then that element has begun and must be complete. Otherwise the word begins
+;       the key, so "update:ttl@alice v" writes the key "ttl" and "update:ttl:x:phone@alice v" is a syntax
+;       error.
 ;
 ; Elements come in the order written, each at most once. No choice is ever undone. Three rules need more
 ; than that, and say so where they are: stats-ids, sync-regex and list-regex.
@@ -32,7 +35,9 @@
 ; WHAT IT IS GIVEN
 ;
 ;   One command, without the LF that ends it. A command sent on its own has had its leading and trailing
-;   white space removed, so its value never ends in white space.
+;   white space removed, so its value never ends in white space. White space there is what Dart's String.trim
+;   removes: U+0009-000D, U+0020, U+0085, U+00A0, U+1680, U+2000-200A, U+2028, U+2029, U+202F, U+205F, U+3000
+;   and U+FEFF. The rule "blank" is a smaller set, without U+0085 and the four line terminators.
 ;
 ; LINE TERMINATORS
 ;
@@ -44,6 +49,10 @@
 ;   is at most 248 characters, 255 with "cached:" (Atsign Protocol specification, 6.4), and an atSign has at
 ;   most 55 code points after its "@" (specification, 5). Both are counted after the names are put together
 ;   and folded.
+;
+;   Whether a JSON text is JSON. The grammar requires optional spaces and tabs, then the opening "{" or "[",
+;   then no line terminator up to the end of the command. The JSON decoder judges the rest, so
+;   "update:json:{}x" is a command here and an error there.
 
 
 ; ---------------------------------------------------------------- one command
@@ -71,9 +80,10 @@ boolean   = "true" / "false"
 number    = 1*18DIGIT                    ; always fits a signed 64-bit integer
 timestamp = 4DIGIT "-" 2DIGIT "-" 2DIGIT %s"T" 2DIGIT ":" 2DIGIT ":" 2DIGIT [ "." 1*DIGIT ] "Z"
 
-json-object = <a JSON object, RFC 8259, up to the end of the command, holding no line terminator>
-json-array  = <a JSON array, RFC 8259, up to the end of the command, holding no line terminator>
-                                         ; the text is handed on whole; the JSON decoder judges it
+json-object = <optional spaces and tabs, then "{", then *any, to the end of the command>
+json-array  = <optional spaces and tabs, then "[", then *any, to the end of the command>
+                                         ; the text is handed on whole; the JSON decoder judges whether it is
+                                         ; a JSON object or array, RFC 8259
 
 
 ; ---------------------------------------------------------------- atSigns, keys, values
@@ -214,8 +224,9 @@ commit-seq  = "-1" / number              ; => from_commit_seq
 limit       = number                     ; => limit
 skip-deletes-until = number              ; => skipDeletesUntil
 sync-regex  = <1*any that does not begin "limit:" or "skipDeletesUntil:">         ; => regex
-                                         ; R2 with the ":" included: a misplaced or malformed limit is an
-                                         ; error, never a regular expression
+                                         ; with the ":" included: a misplaced or malformed limit is an
+                                         ; error, never a regular expression; "limit" with no ":" after it
+                                         ; is one
 
 batch       = %s"batch:" entries
 entries     = json-array                 ; => json

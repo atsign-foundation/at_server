@@ -27,7 +27,7 @@ void readEnroll(CommandReader reader) {
     reader.takeRun('listNamespace', isListNamespaceChar, 'a namespace');
     return;
   }
-  if (reader.takeWholeWord('force')) reader.fields['force'] = 'force';
+  if (reader.takeWord(':force')) reader.fields['force'] = 'force';
   if (reader.atEnd) return;
   reader.take(':');
   reader.takeJson('enrollParams');
