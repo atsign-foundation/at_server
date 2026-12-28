@@ -505,7 +505,7 @@ void main() {
     }
   });
 
-  group("a line terminator in the value of another atServer's notification is "
+  group("A line terminator in the value of another atServer's notification is "
       'an error', () {
     for (final (String what, String key) in [
       ('a well-formed key', 'phone.wavi'),
@@ -519,6 +519,31 @@ void main() {
         expect(await peer.answer(), startsWith('error:AT0003'));
         expect(await notificationCount(), 0);
         await expectOpen(peer);
+      });
+    }
+  });
+
+  group(
+      'JSON that does not decode, or is not of the shape its verb takes, is a '
+      'syntax error: a client that has not authenticated,', () {
+    for (final String command in [
+      'enroll:request:{',
+      'enroll:request:{"appName":1}',
+      'from:@alice:clientConfig:{',
+      'from:@alice:clientConfig:{"version":"3.0.0"}}',
+    ]) {
+      test(command, () async {
+        final _Client client = await connect();
+        Future<List<String>> keys() async =>
+            (await keyValueStore.getKeys()).toList();
+        final List<String> before = await keys();
+
+        client.send('$command\n');
+
+        expect(await client.answer(), startsWith('error:AT0003'));
+        await client.closed;
+        expect(await keys(), before);
+        expect(await notificationCount(), 0);
       });
     }
   });
@@ -598,7 +623,7 @@ void main() {
       });
     }
 
-    test('a line ended with a carriage return and a line feed is read',
+    test('A line ended with a carriage return and a line feed is read',
         () async {
       final _Client client = await aliceClient();
 

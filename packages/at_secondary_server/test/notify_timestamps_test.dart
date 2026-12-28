@@ -77,10 +77,10 @@ void main() {
           .build();
 
       final body = notificationManager.prepareNotifyCommandBody(n);
-      // Wire-shape pin: this is the contract every deployed receiver's
-      // regex must accept — the fragment order is frozen by
-      // VerbSyntax.metadataFragment (timestamps sit between ccd and
-      // isEncrypted). Only ttln's value is clock-dependent.
+      // Wire-shape pin: this is the contract every deployed receiver must
+      // accept — the element order is the grammar's `metadata` (timestamps
+      // sit between ccd and isEncrypted). Only ttln's value is
+      // clock-dependent.
       expect(
           body,
           matches(RegExp(r'^id:ts-pin-1:update:messageType:key'

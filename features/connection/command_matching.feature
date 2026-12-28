@@ -25,11 +25,20 @@ Feature: How an atServer reads a command
     Then the answer is error:AT0003
 
     Examples:
-      | who                                 | command  | terminator      |
-      | a client that has not authenticated | pkam:    | carriage return |
-      | @alice's authenticated client       | notify:  | carriage return |
-      | @alice's authenticated client       | update:  | U+2028          |
-      | @alice's authenticated client       | llookup: | carriage return |
+      | who                                 | command        | terminator      |
+      | a client that has not authenticated | pkam:          | carriage return |
+      | @alice's authenticated client       | notify:        | carriage return |
+      | @alice's authenticated client       | update:        | U+2028          |
+      | @alice's authenticated client       | llookup:       | carriage return |
+      | @alice's authenticated client       | notify:list:   | carriage return |
+      | @alice's authenticated client       | notify:remove: | carriage return |
+      | @alice's authenticated client       | enroll:listns: | U+2028          |
+
+  Scenario: A line ended with a carriage return and a line feed is read
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends update:phone.wavi@alice hello, ended with a carriage return and a line feed
+    Then the answer is not an error
+    And phone.wavi@alice holds hello, without the carriage return
 
   Scenario Outline: The scopes public: and cached: are read only as written
     Given @alice's client is authenticated to @alice's atServer
@@ -87,12 +96,17 @@ Feature: How an atServer reads a command
     Then the answer is error:AT0003
 
     Examples:
-      | command                                 |
-      | llookup:my key.wavi@alice               |
-      | lookup:my key.wavi@bob                  |
-      | delete:my key.wavi@alice                |
-      | update:meta:my key.wavi@alice:ttl:60000 |
-      | update:my key.wavi@alice v              |
+      | command                                           |
+      | llookup:my key.wavi@alice                         |
+      | lookup:my key.wavi@bob                            |
+      | delete:my key.wavi@alice                          |
+      | update:meta:my key.wavi@alice:ttl:60000           |
+      | update:my key.wavi@alice v                        |
+      | plookup:my key.wavi@bob                           |
+      | notify:@bob:my key.wavi@alice:v                   |
+      | notify:@bob:my key.wavi@alice:v, its blank U+2009 |
+      | llookup:  @alice, its key two spaces              |
+      | notify:@bob:  @alice:v, its key two spaces        |
 
   Scenario Outline: A number has at most 18 digits
     Given @alice's client is authenticated to @alice's atServer
@@ -177,6 +191,60 @@ Feature: How an atServer reads a command
       | notify:@bob:phone.wavi::hello            |
       | notify:@bob:phone.wavi:me@example.com hi |
 
+  Scenario Outline: JSON that does not decode, or is not of the shape its verb takes, is a syntax error
+    Given <who> on a connection to @alice's atServer
+    When it sends <command>
+    Then the answer is error:AT0003
+    And nothing is stored or sent
+    And the connection <connection>
+
+    Examples:
+      | who                                 | command                                                            | connection |
+      | @alice's authenticated client       | update:json:{                                                      | stays open |
+      | @alice's authenticated client       | update:json:{"atKey":1,"value":"v"}                                | stays open |
+      | @alice's authenticated client       | update:json:{"atKey":"phone.wavi","sharedBy":"@alice","value":"v"} | stays open |
+      | @alice's authenticated client       | update:json:{"atKey":"phone.wavi","value":"v","metadata":[]}       | stays open |
+      | @alice's authenticated client       | batch:[1                                                           | stays open |
+      | @alice's authenticated client       | batch:[1]                                                          | stays open |
+      | @alice's authenticated client       | enroll:list:{                                                      | stays open |
+      | @alice's authenticated client       | enroll:list:{"enrollmentStatusFilter":["unheard of"]}              | stays open |
+      | @alice's authenticated client       | enroll:list:{"enrollmentStatusFilter":"pending"}                   | stays open |
+      | @alice's authenticated client       | enroll:revoke:{"enrollmentId":5}                                   | stays open |
+      | @alice's authenticated client       | enroll:request:{"appName":["wavi"]}                                | stays open |
+      | @alice's authenticated client       | enroll:request:{"namespaces":{"wavi":1}}                           | stays open |
+      | @alice's authenticated client       | from:@alice:clientConfig:{                                         | stays open |
+      | @alice's authenticated client       | from:@alice:clientConfig:{"version":"3.0.0"}}                      | stays open |
+      | a client that has not authenticated | enroll:request:{                                                   | closes     |
+      | a client that has not authenticated | enroll:request:{"appName":1}                                       | closes     |
+      | a client that has not authenticated | from:@alice:clientConfig:{                                         | closes     |
+      | a client that has not authenticated | from:@alice:clientConfig:{"version":"3.0.0"}}                      | closes     |
+
+  Scenario Outline: The key of an update:json: holds no white space
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends an update:json: whose atKey is <what>
+    Then the answer is error:AT0003
+    And nothing is stored or sent
+    And the connection stays open
+
+    Examples:
+      | what                                                     |
+      | my key.wavi                                              |
+      | two spaces                                               |
+      | my\rkey.wavi, whose \r JSON decodes to a carriage return |
+
+  Scenario Outline: JSON that holds a line terminator is a syntax error
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends <command> with a <terminator> between two parts of its JSON
+    Then the answer is error:AT0003
+    And nothing is stored or sent
+    And the connection stays open
+
+    Examples:
+      | command      | terminator      |
+      | update:json: | carriage return |
+      | batch:       | U+2028          |
+      | enroll:list: | carriage return |
+
   Scenario: Another atServer's notification of a one-letter key is accepted
     Given @bob's atServer has completed pol on a connection to @alice's atServer
     When it sends notify:@alice:x@bob:v
@@ -212,6 +280,20 @@ Feature: How an atServer reads a command
       | two colons together |
       | a carriage return   |
       | U+2028              |
+      | a blank             |
+      | only blanks         |
+
+  Scenario Outline: A line terminator in the value of another atServer's notification is an error
+    Given @bob's atServer has completed pol on a connection to @alice's atServer
+    When it sends a notification to @alice of <key> of @bob's, with a carriage return in its value
+    Then the answer is error:AT0003
+    And nothing is stored
+    And the connection stays open
+
+    Examples:
+      | key                         |
+      | a well-formed key           |
+      | a key that holds two colons |
 
   Scenario: Another atServer's notification that cannot be read is an error
     Given @bob's atServer has completed pol on a connection to @alice's atServer

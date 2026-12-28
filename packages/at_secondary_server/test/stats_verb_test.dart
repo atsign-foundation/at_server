@@ -75,6 +75,22 @@ void main() {
       expect(result, true);
     });
 
+    test('the ids of a stats command are read without the colon before them',
+        () {
+      final handler = StatsVerbHandler(mockKeyStore);
+      for (final (String command, Set<String> ids) in [
+        ('stats:1', {'1'}),
+        ('stats:1,2,3', {'1', '2', '3'}),
+        ('stats:15:.wavi', {'15'}),
+      ]) {
+        expect(handler.getStatsIDSet(handler.parse(command)['statId']!), ids);
+      }
+      for (final command in ['stats::1', 'stats:1:2', 'stats:1,:2']) {
+        expect(
+            () => handler.parse(command), throwsA(isA<InvalidSyntaxException>()));
+      }
+    });
+
     test('test stats key- invalid keyword', () {
       var command = 'staats';
       expect(

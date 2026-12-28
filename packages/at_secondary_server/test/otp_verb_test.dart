@@ -779,8 +779,8 @@ void main() {
     });
 
     test('otp:get refuses a ttl too large to parse', () async {
-      // NOTE a maximum above the 5-minute default, so a silent fallback to
-      // the default would be accepted and this test would fail.
+      // NOTE a maximum above the 5-minute default, so an otp:get read
+      // without its ttl would be accepted and this test would fail.
       AtSecondaryConfig.otpMaxTtlInMinutes = 10;
       await expectLater(issue('otp:get:ttl:99999999999999999999'),
           throwsA(isA<InvalidSyntaxException>()));
