@@ -142,10 +142,12 @@ void main() {
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
-    test('test update key- no atsign', () {
+    test('test update key- no atsign - should fail', () {
       var command = 'update:location us';
-      var paramsMap = getVerbParam(command);
-      expect(paramsMap[AtConstants.atKey], 'location');
+      expect(
+          () => getVerbParam(command),
+          throwsA(predicate((dynamic e) =>
+              e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update key- key with colon - should fail', () {

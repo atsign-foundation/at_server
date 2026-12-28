@@ -159,6 +159,7 @@ void main() {
           'lookup:my key.wavi@bob',
           'delete:my key.wavi@alice',
           'update:meta:my key.wavi@alice:ttl:60000',
+          'update:my key.wavi@alice v',
           'plookup:my key.wavi@bob',
           'notify:@bob:my key.wavi@alice:v',
           'notify:@bob:my\u2009key.wavi@alice:v',
@@ -255,6 +256,18 @@ void main() {
 
       test('keys: answers only keys:get:keyName:', () async {
         await expectRefused('keys:put:self:namespace:wavi:keyName:myKey v');
+      });
+
+      group("An update: names the key's owner:", () {
+        for (final String command in [
+          'update:phone.wavi v',
+          'update:public:phone.wavi v',
+          'update:@bob:phone.wavi v',
+          'update:configkey v',
+          'update:_foo v',
+        ]) {
+          test(command, () async => await expectRefused(command));
+        }
       });
 
       group("A notify: carries a value only after the key's owner:", () {

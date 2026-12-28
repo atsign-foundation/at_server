@@ -102,6 +102,7 @@ Feature: How an atServer reads a command
       | lookup:my key.wavi@bob                  |
       | delete:my key.wavi@alice                |
       | update:meta:my key.wavi@alice:ttl:60000 |
+      | update:my key.wavi@alice v              |
 
   Scenario Outline: A number has at most 18 digits
     Given @alice's client is authenticated to @alice's atServer
@@ -159,6 +160,20 @@ Feature: How an atServer reads a command
     Given @alice's client is authenticated to @alice's atServer
     When it sends keys:put:self:namespace:wavi:keyName:myKey v
     Then the answer is error:AT0003
+
+  Scenario Outline: An update: names the key's owner
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends <command>
+    Then the answer is error:AT0003
+    And nothing is stored or sent
+
+    Examples:
+      | command                    |
+      | update:phone.wavi v        |
+      | update:public:phone.wavi v |
+      | update:@bob:phone.wavi v   |
+      | update:configkey v         |
+      | update:_foo v              |
 
   Scenario Outline: A notify: carries a value only after the key's owner
     Given @alice's client is authenticated to @alice's atServer
