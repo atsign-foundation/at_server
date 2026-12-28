@@ -1,0 +1,329 @@
+; The commands an atServer reads
+;
+; What reads commands by this grammar today is the parser in packages/at_secondary_server/lib/src/verb/syntax,
+; which the atServer does not yet call.
+;
+; Notation: ABNF (RFC 5234) with the %s of RFC 7405.
+;   "word"     read in either case, ASCII letters only
+;   %s"word"   read exactly as written
+;   %xNN       a Unicode code point, after the command has been decoded from UTF-8
+;   <text>     said in words, because ABNF cannot say it (4 places: two JSON texts, two regular expressions)
+; ALPHA, DIGIT and SP are RFC 5234's own.
+;
+; Letter case: a verb and its sub-verb, and the scope words "public" and "cached", are exact. Every other
+; quoted word is read in either case. Keys, atSigns and values are handed on as they were sent.
+;
+; "=> name" in a comment is the field a rule's text becomes: the key the verb's handler reads.
+; "=> name, as spelt here" means each quoted word in it reaches the handler in this file's spelling.
+; "=> name = text" means the field holds that text whenever the rule is present.
+; A field that is not sent is absent (null).
+;
+; READING IT LEFT TO RIGHT
+;
+; Every command has at most one reading. One character decides every step except between words that begin
+; alike, such as "list" and "listns", or "spp" and a passcode, which the reader compares to their end, and
+; where a word could be an element's name or begin a key:
+;
+;   R1  When a key can still follow, or the signature of a pkam, the word is an element's name only if a ":"
+;       comes straight after it. Then that element has begun and must be complete. Otherwise the word begins
+;       the key, so "update:ttl@alice v" writes the key "ttl" and "update:ttl:x:phone@alice v" is a syntax
+;       error.
+;
+; Elements come in the order written, each at most once. No choice is ever undone. Three rules need more
+; than that, and say so where they are: stats-ids, sync-regex and list-regex.
+;
+; WHAT IT IS GIVEN
+;
+;   One command, without the LF that ends it. A command sent on its own has had its leading and trailing
+;   white space removed, so its value never ends in white space. White space there is what Dart's String.trim
+;   removes: U+0009-000D, U+0020, U+0085, U+00A0, U+1680, U+2000-200A, U+2028, U+2029, U+202F, U+205F, U+3000
+;   and U+FEFF. The rule "blank" is a smaller set, without U+0085 and the four line terminators.
+;
+; LINE TERMINATORS
+;
+;   LF, CR, U+2028 and U+2029 may appear in notify-key and unread, and nowhere else.
+;
+; WHAT IT LEAVES TO OTHERS
+;
+;   The length of a command, of a value, of a key and of an atSign. A stored key, prefix and owner included,
+;   is at most 248 characters, 255 with "cached:" (Atsign Protocol specification, 6.4), and an atSign has at
+;   most 55 code points after its "@" (specification, 5). Both are counted after the names are put together
+;   and folded.
+;
+;   Whether a JSON text is JSON. The grammar requires optional spaces and tabs, then the opening "{" or "[",
+;   then no line terminator up to the end of the command. The JSON decoder judges the rest, so
+;   "update:json:{}x" is a command here and an error there.
+
+
+; ---------------------------------------------------------------- one command
+
+command = from / to / cram / pkam / pol
+        / update / update-meta / delete / lookup / plookup / llookup / scan
+        / notify / notify-list / notify-status / notify-fetch / notify-remove
+        / monitor / sync-from / batch
+        / enroll / otp / keys / config / stats / info / noop
+
+
+; ---------------------------------------------------------------- characters
+
+any       = visible / blank              ; every character but the four line terminators
+visible   = part-char / ":" / "@"
+part-char = plain-char / "," / "{"       ; not ":", not "@", not white space
+plain-char = %x00-08 / %x0E-1F / %x21-2B / %x2D-39 / %x3B-3F / %x41-7A / %x7C-9F / %xA1-167F
+          / %x1681-1FFF / %x200B-2027 / %x202A-202E / %x2030-205E / %x2060-2FFF / %x3001-FEFE
+          / %xFF00-10FFFF
+blank     = %x09 / %x0B-0C / %x20 / %xA0 / %x1680 / %x2000-200A / %x202F / %x205F / %x3000 / %xFEFF
+word-char = ALPHA / DIGIT / "_"
+id-char   = word-char / "-"
+
+boolean   = "true" / "false"
+number    = 1*18DIGIT                    ; always fits a signed 64-bit integer
+timestamp = 4DIGIT "-" 2DIGIT "-" 2DIGIT %s"T" 2DIGIT ":" 2DIGIT ":" 2DIGIT [ "." 1*DIGIT ] "Z"
+
+json-object = <optional spaces and tabs, then "{", then *any, to the end of the command>
+json-array  = <optional spaces and tabs, then "[", then *any, to the end of the command>
+                                         ; the text is handed on whole; the JSON decoder judges whether it is
+                                         ; a JSON object or array, RFC 8259
+
+
+; ---------------------------------------------------------------- atSigns, keys, values
+
+atsign-name  = 1*part-char               ; the handler puts it in canonical form and refuses the characters
+                                         ; the specification, 5, does not allow
+owner        = "@" owner-name
+owner-name   = atsign-name               ; => atSign
+recipient    = "@" recipient-name
+recipient-name = atsign-name             ; => forAtSign
+sender       = [ "@" ] atsign-name       ; => atSign
+                                         ; keeps its "@" when it is sent with one
+
+scope        = ":" ( public / recipient )
+public       = %s"public"                ; => publicScope
+stored-scope = ":" ( stored-public / recipient )
+stored-public = %s"public"               ; => isPublic = true
+cached       = %s":cached"               ; => isCached = true
+
+key          = 1*part-char               ; => atKey
+                                         ; a name and its namespace, "phone.wavi": the last "." divides
+                                         ; them, and that is decided later, not here
+notify-key   = ( %x00-39 / %x3B-3F / %x41-10FFFF ) *( %x00-3F / %x41-10FFFF )      ; => atKey
+                                         ; ends at the first "@", or at the end of the command. Any other
+                                         ; character is read: the handler, not the grammar, judges whether
+                                         ; the text is a key
+read-key     = [ "private:" / "local:" ] 1*part-char      ; => atKey
+lookup-key   = [ %s"cached:" ] [ %s"public:" / "private:" / "local:" / "@" atsign-name ":" ] 1*part-char
+                                         ; => atKey
+
+value        = 1*any                     ; => value
+                                         ; starts straight after the SP or ":" before it, whatever its
+                                         ; first character is
+
+
+; ---------------------------------------------------------------- metadata, in this order only
+
+metadata = [ ":ttl:" ttl ] [ ":ttb:" ttb ] [ ":ttr:" ttr ] [ ":ccd:" ccd ]
+           [ ":cAt:" created-at ] [ ":uAt:" updated-at ] [ ":eAt:" expires-at ] [ ":aAt:" available-at ]
+           [ ":dataSignature:" data-signature ] [ ":sharedKeyStatus:" shared-key-status ]
+           [ ":isBinary:" is-binary ] [ ":isEncrypted:" is-encrypted ]
+           [ ":sharedKeyEnc:" shared-key-enc ] [ ":pubKeyCS:" pub-key-cs ]
+           [ ":pubKeyHash:" pub-key-hash ] [ ":hashingAlgo:" pub-key-hashing-algo ]
+           [ ":encoding:" encoding ] [ ":encKeyName:" enc-key-name ] [ ":encAlgo:" enc-algo ]
+           [ ":ivNonce:" iv-nonce ] [ ":skeEncKeyName:" ske-enc-key-name ] [ ":skeEncAlgo:" ske-enc-algo ]
+           [ ":immutable:" immutable ] [ ":appMetadata:" app-metadata ]
+
+tag-text             = 1*part-char       ; "null" clears a stored text field (specification, 7.1)
+
+ttl                  = number            ; => ttl
+ttb                  = number            ; => ttb
+ttr                  = "-1" / number     ; => ttr
+ccd                  = boolean           ; => ccd, as spelt here
+created-at           = timestamp         ; => createdAt
+updated-at           = timestamp         ; => updatedAt
+expires-at           = timestamp         ; => expiresAt
+available-at         = timestamp         ; => availableAt
+data-signature       = tag-text          ; => dataSignature
+shared-key-status    = tag-text          ; => sharedKeyStatus
+                                         ; no handler reads it
+is-binary            = boolean           ; => isBinary, as spelt here
+is-encrypted         = boolean           ; => isEncrypted, as spelt here
+shared-key-enc       = tag-text          ; => sharedKeyEnc
+pub-key-cs           = tag-text          ; => pubKeyCS
+pub-key-hash         = tag-text          ; => pubKeyHash
+pub-key-hashing-algo = tag-text          ; => hashingAlgo
+encoding             = tag-text          ; => encoding
+enc-key-name         = tag-text          ; => encKeyName
+enc-algo             = tag-text          ; => encAlgo
+iv-nonce             = tag-text          ; => ivNonce
+ske-enc-key-name     = tag-text          ; => skeEncKeyName
+ske-enc-algo         = tag-text          ; => skeEncAlgo
+immutable            = boolean           ; => immutable, as spelt here
+app-metadata         = tag-text          ; => appMetadata
+
+
+; ---------------------------------------------------------------- login
+
+from  = %s"from:" sender [ ":clientConfig:" client-config ]
+client-config = json-object              ; => clientConfig
+
+to    = %s"to:" sender
+
+cram  = %s"cram:" digest
+digest = 1*any                           ; => digest
+
+pkam  = %s"pkam:" [ "signingAlgo:" signing-algo ":" ] [ "hashingAlgo:" hashing-algo ":" ]
+        [ "enrollmentId:" enrollment-id ":" ] signature
+signing-algo  = "ecc_secp256r1" / "rsa2048" / "mldsa65"   ; => signingAlgo, as spelt here
+hashing-algo  = "sha256" / "sha512"      ; => hashingAlgo, as spelt here
+enrollment-id = 1*part-char              ; => enrollmentId
+signature     = 1*part-char              ; => signature
+                                         ; base64
+
+pol   = %s"pol"
+
+
+; ---------------------------------------------------------------- records
+
+nc          = ":nc"                      ; => noCommit = ""
+
+update      = %s"update" [ nc ] ( ":json:" update-params / metadata update-key SP value )
+update-params = json-object              ; => json
+update-key  = [ scope ] ":" key owner
+            / ":" pkam-key
+pkam-key    = "privatekey:at_pkam_publickey"              ; => atKey, as spelt here
+
+; Every update command that begins "update:meta:" is this one. "update:meta@alice v"
+; writes a key named "meta".
+update-meta = %s"update:meta" [ nc ] [ scope ] ":" key owner metadata
+
+delete      = %s"delete" [ ":dAt:" deleted-at ] [ nc ] [ ":" force ] [ ":priority:" priority ] [ cached ]
+              ( [ stored-scope ] ":" key [ owner ] / ":" cram-key )
+deleted-at  = timestamp                  ; => deletedAt
+force       = "force"                    ; => force, as spelt here
+priority    = "low" / "medium" / "high"  ; => priority, as spelt here
+cram-key    = "privatekey:at_secret"     ; => atKey, as spelt here
+
+llookup     = %s"llookup" [ ":" detail ] [ cached ] [ stored-scope ] ":" read-key owner
+detail      = "meta" / "all"             ; => operation, as spelt here
+
+lookup      = %s"lookup:" [ "bypassCache:" bypass-cache ":" ] [ detail ":" ] lookup-key owner
+plookup     = %s"plookup:" [ "bypassCache:" bypass-cache ":" ] [ detail ":" ] key owner
+bypass-cache = boolean                   ; => bypassCache, as spelt here
+
+scan        = %s"scan" [ commit-log ] [ ":showhidden:" show-hidden ] [ ":" scan-atsign ]
+              [ ":page:" page ] [ SP scan-regex ]
+commit-log  = ":cl"                      ; => commitLog = ""
+show-hidden = boolean                    ; => showhidden, as spelt here
+scan-atsign = "@" atsign-name            ; => forAtSign
+page        = number                     ; => page
+                                         ; no handler reads it
+scan-regex  = 1*visible                  ; => regex
+
+sync-from   = %s"sync:from:" commit-seq [ ":limit:" limit ] [ ":skipDeletesUntil:" skip-deletes-until ]
+              [ ":" sync-regex ]
+commit-seq  = "-1" / number              ; => from_commit_seq
+limit       = number                     ; => limit
+skip-deletes-until = number              ; => skipDeletesUntil
+sync-regex  = <1*any that does not begin "limit:" or "skipDeletesUntil:">         ; => regex
+                                         ; with the ":" included: a misplaced or malformed limit is an
+                                         ; error, never a regular expression; "limit" with no ":" after it
+                                         ; is one
+
+batch       = %s"batch:" entries
+entries     = json-array                 ; => json
+
+
+; ---------------------------------------------------------------- notifications
+
+notify      = %s"notify" [ ":id:" id ] [ ":" operation ] ( notify-text / notify-record )
+id          = 1*36id-char                ; => id
+operation   = "update" / "delete"        ; => operation, as spelt here
+
+; The text form. Nothing after it is read, whatever it holds.
+notify-text = ":messageType:" retired-type ":" unread
+retired-type = "text"                    ; => messageType, as spelt here
+unread      = *%x00-10FFFF               ; not a field
+
+notify-record = [ ":messageType:" message-type ] [ ":priority:" priority ] [ ":strategy:" strategy ]
+              [ ":latestN:" latest-n ] [ ":notifier:" notifier ] [ ":ttln:" ttln ] [ ":eAtn:" expires-at-n ]
+              [ ":" ephemeral ] metadata ":" recipient ":" notify-key [ owner [ ":" value ] ]
+message-type = "key"                     ; => messageType, as spelt here
+strategy    = "all" / "latest"           ; => strategy, as spelt here
+latest-n    = number                     ; => latestN
+notifier    = 1*( part-char / "@" )      ; => notifier
+ttln        = number                     ; => ttln
+expires-at-n = timestamp                 ; => notificationExpiresAt
+ephemeral   = "eph"                      ; => ephemeral, as spelt here
+
+notify-list = %s"notify:list" [ ":" from-date [ ":" to-date ] ] [ ":" list-regex ]
+date        = 4DIGIT "-" ( "0" / "1" ) DIGIT "-" %x30-33 DIGIT
+from-date   = date                       ; => fromDate
+to-date     = date                       ; => toDate
+list-regex  = <1*any that does not begin 4DIGIT "-">                              ; => regex
+                                         ; five characters of lookahead: a badly written date is an error,
+                                         ; never a regular expression
+
+notify-status = %s"notify:status:" notification-id
+notify-fetch  = %s"notify:fetch:" notification-id
+notification-id = 1*id-char              ; => notificationId
+notify-remove = %s"notify:remove:" remove-id
+remove-id     = 1*id-char                ; => id
+                                         ; no length: a stored id may be longer than 36
+
+monitor     = %s"monitor" [ ":" strict ] [ ":" self-notifications ] [ ":" multiplexed ]
+              [ ":" epoch-millis ] [ SP monitor-regex ]
+strict      = "strict"                   ; => strict, as spelt here
+                                         ; no handler reads it
+self-notifications = "selfNotifications" ; => selfNotifications, as spelt here
+multiplexed = "multiplexed"              ; => multiplexed, as spelt here
+                                         ; no handler reads it
+epoch-millis = number                    ; => epochMillis
+monitor-regex = 1*any                    ; => regex
+
+
+; ---------------------------------------------------------------- enrollments, passcodes, administration
+
+enroll      = %s"enroll:" ( list-op ":" list-namespace / enroll-op [ ":" force ] [ [ ":" ] enroll-params ] )
+list-op     = %s"listns" / %s"infons"    ; => operation
+list-namespace = 1*( plain-char / "," / "@" / blank )     ; => listNamespace
+enroll-op   = %s"request" / %s"approve" / %s"deny" / %s"revoke" / %s"unrevoke" / %s"list" / %s"fetch"
+            / %s"delete" / %s"update" / %s"link"          ; => operation
+enroll-params = json-object              ; => enrollParams
+                                         ; the ":" before it is optional
+
+otp         = %s"otp:" ( otp-get [ ":ttl:" ttl ] / otp-put ":" passcode [ ":ttl:" ttl ] / otp-list
+            / otp-delete ":" ( spp / passcode ) )
+otp-get     = %s"get"                    ; => operation
+otp-put     = %s"put"                    ; => operation
+otp-list    = %s"list"                   ; => operation
+otp-delete  = %s"delete"                 ; => operation
+passcode    = 6*word-char                ; => otp
+spp         = "spp"                      ; => otp, as spelt here
+
+keys        = %s"keys:" keys-get ":keyName:" key-name
+keys-get    = %s"get"                    ; => operation
+key-name    = 1*visible                  ; => keyName
+
+config      = %s"config:" ( %s"block:" block-show / %s"block:" block-change ":" atsigns
+            / config-set ":" new-config / config-read ":" config-key )
+block-show   = %s"show"                  ; => operation
+block-change = %s"add" / %s"remove"      ; => operation
+atsigns     = "@" atsign-name *( SP "@" atsign-name )     ; => atSign
+config-set  = %s"set"                    ; => setOperation
+config-read = %s"reset" / %s"print"      ; => setOperation
+new-config  = config-name "=" ( boolean / number )        ; => configNew, as spelt here
+config-key  = config-name                ; => configNew
+config-name = 1*ALPHA
+
+stats       = %s"stats" [ ":" ( stat-regex-id ":" stats-regex / stats-ids ) ]
+stat-regex-id = "3" / "15"               ; => statId
+stats-ids   = stat-id *( "," stat-id )   ; => statId
+                                         ; read the digits first: "3" or "15" then ":" is the form with a
+                                         ; regular expression
+stat-id     = %x31-39 *17DIGIT
+stats-regex = 1*any                      ; => regex
+
+info        = %s"info" [ %s":brief" / %s":mtlsbrief" / %s":mtls" ]
+
+noop        = %s"noop:" delay-millis
+delay-millis = number                    ; => delayMillis
+                                         ; the handler refuses more than 5000

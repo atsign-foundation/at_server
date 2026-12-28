@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/http_connections.dart';
 import 'package:at_server_spec/at_server_spec.dart';
@@ -40,7 +41,7 @@ void main() {
     verbTestsSetUpLogging();
     registerFallbackValue(_FakeSecureSocket());
     registerFallbackValue(_FakeWebSocket());
-    registerFallbackValue(_FakeSocket());
+    registerFallbackValue(FilteredSocket(_FakeSocket()));
     registerFallbackValue((String _, InboundConnection __) {});
     registerFallbackValue((List<int> _, InboundConnection __) {});
   });
@@ -100,7 +101,7 @@ void main() {
 
     final uncaught = await uncaughtFrom(() =>
         AtSecondaryServerImpl.getInstance()
-            .webSocketListener(ws, _FakeSocket()));
+            .webSocketListener(ws, FilteredSocket(_FakeSocket())));
 
     expect(uncaught, isEmpty);
     expect(ws.closed, isTrue);

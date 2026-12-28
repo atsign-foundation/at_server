@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/connection/inbound/connection_util.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/constants/wire_param_names.dart';
 import 'package:at_secondary/src/notification/notification_key_length.dart';
@@ -97,8 +98,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
         verbParams[AtConstants.atSign] =
             verbParams[AtConstants.atSign]!.toAtsign();
       }
-      if (!atConnectionMetadata.isAuthenticated &&
-          !atConnectionMetadata.isPolAuthenticated) {
+      if (!hasLoggedIn(atConnectionMetadata)) {
         throw UnAuthenticatedException(
             'Notify command cannot be executed without authentication');
       }
