@@ -29,6 +29,10 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   /// Why a client's `messageType:text` notification is refused.
   static const textNotSupported = 'messageType:text is no longer supported';
 
+  /// Why a `notify:all` is refused.
+  static const allNotSupported =
+      'notify:all is no longer supported: send notify: to each recipient';
+
   /// The longest notification id a notify may carry.
   static const int maxIdLength = 36;
 
@@ -49,13 +53,25 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       command.startsWith('${getName(VerbEnum.notify)}:') &&
       !command.startsWith('${getName(VerbEnum.notify)}:list') &&
       !command.startsWith('${getName(VerbEnum.notify)}:status') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:all') &&
       !command.startsWith('${getName(VerbEnum.notify)}:remove') &&
       !command.startsWith('${getName(VerbEnum.notify)}:fetch');
 
   @override
   Verb getVerb() {
     return notify;
+  }
+
+  /// Whether [command] is a `notify:all`, which is refused.
+  static bool isNotifyAll(String command) =>
+      command == 'notify:all' || command.startsWith('notify:all:');
+
+  /// Throws [InvalidSyntaxException] for a `notify:all`, however it is formed.
+  @override
+  HashMap<String, String?> parse(String command) {
+    if (isNotifyAll(command)) {
+      throw InvalidSyntaxException(allNotSupported);
+    }
+    return super.parse(command);
   }
 
   /// Throws an [SecondaryNotFoundException] if unable to establish connection to another secondary
