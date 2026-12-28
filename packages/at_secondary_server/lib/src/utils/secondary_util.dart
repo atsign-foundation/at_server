@@ -57,10 +57,7 @@ class SecondaryUtil {
   }
 
   static List<String> getCookieParams(String fromResult) {
-    var proof = fromResult.replaceFirst('\n@', '');
-    proof = proof.trim();
-    List listAnswer = proof.split(':');
-    return listAnswer as List<String>;
+    return fromResult.split(':');
   }
 
   static String convertCommand(String command) {
