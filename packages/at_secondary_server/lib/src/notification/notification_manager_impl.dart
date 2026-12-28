@@ -448,7 +448,7 @@ class NotificationManager {
       // then), so an ordinary delete's wire shape is exactly what it
       // always was.
       //
-      // appMetadata is the LAST group in VerbSyntax.metadataFragment;
+      // appMetadata is the LAST element of the grammar's `metadata`;
       // since this body is built back-to-front, it is prepended first.
       if (atNotification.atMetadata!.appMetadata != null) {
         commandBody =
@@ -494,8 +494,8 @@ class NotificationManager {
           (atNotification.atMetadata!.isEncrypted ?? false) ? 'true' : 'false';
       commandBody = '${AtConstants.isEncrypted}:$isEncryptedStr:$commandBody';
 
-      // The four timestamp groups sit between ccd and dataSignature in
-      // VerbSyntax.metadataFragment, so in this back-to-front build they
+      // The four timestamps sit between ccd and dataSignature in the
+      // grammar's `metadata`, so in this back-to-front build they
       // are prepended (in reverse order) between the isEncrypted prepend
       // above and the ttr:ccd prepend below.
       if (atMetaData.availableAt != null) {

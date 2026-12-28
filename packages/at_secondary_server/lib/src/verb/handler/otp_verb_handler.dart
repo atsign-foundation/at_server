@@ -82,12 +82,9 @@ class OtpVerbHandler extends AbstractVerbHandler {
           throw UnAuthorizedException(
               'otp:put requires full privilege (*:rw and __manage:rw)');
         }
-        int sppTtl = int.tryParse(verbParams[AtConstants.ttl] ?? '') ?? -1;
-        String? spp = verbParams['otp'];
-        if (spp == null) {
-          throw InvalidSyntaxException('otp:put requires a passcode');
-        }
-        await savePasscode(spp, ttl: sppTtl, isSpp: true);
+        final String? ttl = verbParams[AtConstants.ttl];
+        await savePasscode(verbParams['otp']!,
+            ttl: ttl == null ? -1 : int.parse(ttl), isSpp: true);
         // NOTE the namespace-less SPP older atServers stored is removed, so an
         // SPP once replaced is never accepted again.
         await keyStore.remove(
@@ -107,10 +104,7 @@ class OtpVerbHandler extends AbstractVerbHandler {
         }
         break;
       case 'delete':
-        String? passcode = verbParams['otp'];
-        if (passcode == null) {
-          throw InvalidSyntaxException('otp:delete requires a passcode');
-        }
+        final String passcode = verbParams['otp']!;
         final deleteMetaData =
             atConnection.metaData as InboundConnectionMetadata;
         // NOTE a caller not allowed to delete still gets ok, so delete
@@ -123,8 +117,6 @@ class OtpVerbHandler extends AbstractVerbHandler {
         }
         response.data = 'ok';
         break;
-      default:
-        throw InvalidSyntaxException('$operation is not a valid operation');
     }
   }
 

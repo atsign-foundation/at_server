@@ -325,8 +325,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
             (metadata.ttb == null || metadata.ttb == 0));
   }
 
-  /// The value charset the plain grammar pins: ` (?<value>.+)`, and Dart's
-  /// `.` does not match a newline.
+  /// The grammar's `value`: one character or more, none a line terminator.
   static final RegExp _grammarValue = RegExp(r'^.+$');
 
   UpdateParams getUpdateParams(HashMap<String, String?> verbParams) {
@@ -452,8 +451,8 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     }
   }
 
-  /// Holds a decoded `update:json` document to the bar the plain grammar
-  /// enforces before a command ever reaches a handler.
+  /// Checks what the grammar leaves to the handler in a decoded `update:json`
+  /// document: the white space in its atKey, its value, atSigns and metadata.
   void _validateJsonUpdateParams(UpdateParams updateParams) {
     // NOTE of the atKey's characters, only white space is checked here.
     if (!(updateParams.atKey ?? '').codeUnits.every(isVisible)) {

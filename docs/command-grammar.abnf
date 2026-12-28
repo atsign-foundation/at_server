@@ -1,7 +1,7 @@
 ; The commands an atServer reads
 ;
-; What reads commands by this grammar today is the parser in packages/at_secondary_server/lib/src/verb/syntax,
-; which the atServer does not yet call.
+; The atServer reads commands by this grammar, with the parser in
+; packages/at_secondary_server/lib/src/verb/syntax.
 ;
 ; Notation: ABNF (RFC 5234) with the %s of RFC 7405.
 ;   "word"     read in either case, ASCII letters only

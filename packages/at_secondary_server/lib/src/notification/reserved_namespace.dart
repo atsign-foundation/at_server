@@ -34,7 +34,7 @@ final RegExp _wellFormedAtKey =
 /// written.
 final RegExp _scope = RegExp('^(?:cached:)?(?:public:)?');
 
-/// Every leading `cached:` and `public:`, however many.
+/// Every leading `cached:` and `public:`, however many, in any letter case.
 final RegExp _everyScope =
     RegExp('^(?:cached:|public:)*', caseSensitive: false);
 

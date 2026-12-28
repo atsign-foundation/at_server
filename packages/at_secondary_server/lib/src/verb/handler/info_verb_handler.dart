@@ -110,9 +110,6 @@ class InfoVerbHandler extends AbstractVerbHandler {
                 key.lastModifiedSync().toUtc().toIso8601String();
           }
           break;
-        default:
-          throw InvalidSyntaxException(
-              'Invalid command $paramFullCommandAsReceived');
       }
     }
     response.data = json.encode(infoMap);

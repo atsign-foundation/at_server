@@ -21,13 +21,8 @@ class NoOpVerbHandler extends AbstractVerbHandler {
       Response response,
       HashMap<String, String?> verbParams,
       InboundConnection atConnection) async {
-    String? delayMillisParam = verbParams[
-        'delayMillis']; // as per NoOp documentation, delayMillis may not be more than 5000
-    if (delayMillisParam == null) {
-      throw IllegalArgumentException(
-          "${noOpVerb.usage()} where the duration maximum is 5000 milliseconds");
-    }
-    var delayMillis = int.parse(delayMillisParam);
+    // as per NoOp documentation, delayMillis may not be more than 5000
+    var delayMillis = int.parse(verbParams['delayMillis']!);
     if (delayMillis > 5000) {
       throw IllegalArgumentException(
           "${noOpVerb.usage()} where the duration maximum is 5000 milliseconds");

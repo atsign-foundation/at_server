@@ -331,9 +331,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     }
     final String? reserved = reservedNamespaceOf(atKey);
     if (reserved != null) {
-      final sharedWith = verbParams[AtConstants.forAtSign]?.toAtsign();
-      throw UnAuthorizedException('Notification'
-          '${sharedWith == null ? '' : ' to $sharedWith'} may not use'
+      final sharedWith = verbParams[AtConstants.forAtSign]!.toAtsign();
+      throw UnAuthorizedException('Notification to $sharedWith may not use'
           ' reserved namespace ${sanitiseForLogging(reserved)}');
     }
     var keyToNotify = _getFullFormedAtKey(verbParams);
@@ -598,7 +597,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   /// Checks if the strategy is null or empty.
   /// If null or empty, returns default strategy - all
   ///
-  /// The valid strategies are 'ALL' or 'LATEST' which is validated at the regex level
+  /// The parser allows only the strategies `all` and `latest`.
   String _getStrategy(String? strategy) {
     if (strategy == null || strategy.isEmpty) {
       strategy = 'all';

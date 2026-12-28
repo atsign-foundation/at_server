@@ -50,13 +50,10 @@ class BatchVerbHandler extends AbstractVerbHandler {
       HashMap<String, String?> verbParams,
       InboundConnection atConnection) async {
     var batchCommand = verbParams['json']!;
-    final Object? batchJson;
+    final List<Object?> batchJson;
     try {
       batchJson = jsonDecode(batchCommand);
     } on FormatException {
-      throw InvalidSyntaxException('a batch is a list of entries');
-    }
-    if (batchJson is! List) {
       throw InvalidSyntaxException('a batch is a list of entries');
     }
     final List<_Entry> entries = [];

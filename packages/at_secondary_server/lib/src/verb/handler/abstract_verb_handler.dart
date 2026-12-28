@@ -202,8 +202,8 @@ abstract class AbstractVerbHandler implements VerbHandler {
   /// The [Verb] this handler serves.
   Verb getVerb();
 
-  /// Processes [verbParams], the groups parsed out of the command, on behalf
-  /// of [atConnection], and sets the result in [response].
+  /// Processes [verbParams], the fields the parser read in the command, on
+  /// behalf of [atConnection], and sets the result in [response].
   Future<void> processVerb(Response response,
       HashMap<String, String?> verbParams, InboundConnection atConnection);
 

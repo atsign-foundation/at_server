@@ -22,8 +22,6 @@ class ProxyLookupVerbHandler extends AbstractVerbHandler {
       super.keyStore, this.outboundClientManager, this.cacheManager,
       {required this.accessLog});
 
-  // Method to verify whether command is accepted or not
-  // Input: command
   @override
   CommandVerb get commandVerb => CommandVerb.plookup;
 

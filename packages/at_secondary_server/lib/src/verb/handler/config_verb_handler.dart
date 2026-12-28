@@ -91,9 +91,6 @@ class ConfigVerbHandler extends AbstractVerbHandler {
         case 'remove':
           result = await atConfigInstance.removeFromBlockList(_toSet(atsigns!));
           break;
-        default:
-          result = 'unknown operation';
-          break;
       }
     } else {
       //in case of config:set the config input received is in the form of 'config=value'. The below if condition splits that and separates config name and config value
@@ -132,9 +129,6 @@ class ConfigVerbHandler extends AbstractVerbHandler {
           break;
         case 'print':
           result = AtSecondaryConfig.getLatestConfigValue(setConfigName!);
-          break;
-        default:
-          result = 'invalid setOperation';
           break;
       }
     }

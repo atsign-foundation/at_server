@@ -103,8 +103,6 @@ class StatsVerbHandler extends AbstractVerbHandler {
 
   StatsVerbHandler(super.keyStore);
 
-  // Method to verify whether command is accepted or not
-  // Input: command
   @override
   CommandVerb get commandVerb => CommandVerb.stats;
 
@@ -207,8 +205,6 @@ class StatsVerbHandler extends AbstractVerbHandler {
   // Method to get stat ID set form input
   // create set using comma separated ID's. duplicates not allowed
   Set getStatsIDSet(String statID) {
-    var startIndex = statID.indexOf(':');
-    statID = statID.substring(startIndex + 1);
     var statIDList = statID.split(',');
     var statIDSet = statIDList.toSet();
     return statIDSet;

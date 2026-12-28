@@ -171,14 +171,14 @@ class EnrollVerbHandler extends AbstractVerbHandler {
         response.data = await _fetchEnrollmentsForNamespace(
           enMgr,
           atConnection,
-          verbParams['listNamespace'] ?? '',
+          verbParams['listNamespace']!,
         );
         return;
       case 'infons':
         response.data = await _fetchNamespaceInfo(
           enMgr,
           atConnection,
-          verbParams['listNamespace'] ?? '',
+          verbParams['listNamespace']!,
         );
         return;
       case 'fetch':
