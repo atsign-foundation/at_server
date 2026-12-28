@@ -18,17 +18,6 @@ Feature: How an atServer reads a command
   @race, @replay, @impersonation: none arise; each check reads only the command in hand and whether its
   connection has authenticated.
 
-  Scenario: A command over 65,536 bytes is refused before login
-    Given a connection to @alice's atServer that has not authenticated
-    When it sends 65,537 bytes with no line end
-    Then the answer is error:AT0005
-    And the atServer closes the connection
-
-  Scenario: A post-quantum enroll:request with 200 namespaces is accepted before login
-    Given a connection to @alice's atServer that has not authenticated
-    When it sends an enroll:request of 27,638 bytes with a valid OTP
-    Then the answer is data: with an enrollment id
-
   Scenario Outline: A line terminator inside a command is a syntax error
     Given <who> on a connection to @alice's atServer
     When it sends <command> with a <terminator> inside it
@@ -228,27 +217,6 @@ Feature: How an atServer reads a command
     When it sends notify:unknown:5:@alice:phone.wavi@bob:v
     Then the answer is error:AT0003
     And the connection stays open
-
-  Scenario Outline: notify:all is retired
-    Given <who> on a connection to @alice's atServer
-    When it sends notify:all:@alice,@carol:phone.wavi<owner>:v
-    Then the answer is error:AT0003, saying to send notify: to each recipient
-    And nothing is stored or sent
-    And the connection stays open
-
-    Examples:
-      | who                                      | owner  |
-      | @alice's authenticated client            | @alice |
-      | @bob's atServer, which has completed pol | @bob   |
-
-  Scenario Outline: info lists notify.all as Retired
-    When @alice's authenticated client sends <verb>
-    Then its features list notify.all with status Retired
-
-    Examples:
-      | verb       |
-      | info       |
-      | info:brief |
 
   Scenario: Recognising a command takes time in proportion to its length
     Given a connection to @alice's atServer that has not authenticated

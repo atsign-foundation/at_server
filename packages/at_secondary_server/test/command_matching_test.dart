@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:at_commons/at_commons.dart';
 import 'package:at_lookup/at_lookup.dart' as at_lookup;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/executor/default_verb_executor.dart';
 import 'package:at_secondary/src/verb/handler/otp_verb_handler.dart';
@@ -15,6 +17,46 @@ import 'test_utils.dart';
 /// Catalogue: features/connection/command_matching.feature
 void main() {
   setUpAll(() async => await verbTestsSetUpAll());
+
+  group('A line terminator inside a command is a syntax error:', () {
+    for (final String terminator in ['\n', '\r', '\u2028', '\u2029']) {
+      final String name = 'U+${terminator.codeUnitAt(0).toRadixString(16)}';
+      test(
+          '$name, wherever it is, but in the key of a notify:, which the '
+          'handler judges', () {
+        final Matcher refused = throwsA(isA<InvalidSyntaxException>());
+        const String notify = 'notify:@bob:phone.wavi@alice:hello';
+        final int key = notify.indexOf('phone');
+        final int owner = notify.indexOf('@alice');
+        for (final String command in [
+          notify,
+          'llookup:phone.wavi@alice',
+          'pkam:c2lnbmF0dXJl',
+          'update:phone.wavi@alice hello',
+          'update:json:{"atKey":"phone.wavi"}',
+          'batch:[{"id":1}]',
+          'enroll:request:{"appName":"wavi"}',
+          'from:@alice:clientConfig:{"version":"3.0.0"}',
+        ]) {
+          expect(() => getVerbParam(command), returnsNormally);
+          for (int at = 0; at <= command.length; at++) {
+            final String holding = '${command.substring(0, at)}$terminator'
+                '${command.substring(at)}';
+            if (command == notify && at >= key && at <= owner) {
+              expect(getVerbParam(holding)['atKey'], contains(terminator));
+            } else {
+              expect(() => getVerbParam(holding), refused,
+                  reason: '$command at $at');
+            }
+          }
+        }
+        expect(
+            () => getVerbParam('update:phone.wavi@alice '
+                '${'v' * 300000}${terminator}v'),
+            refused);
+      });
+    }
+  });
 
   for (final AtPersistenceBackendId backend in AtPersistenceBackendId.values) {
     group('${backend.name}:', () {
