@@ -14,7 +14,7 @@ import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_utils.dart';
@@ -40,6 +40,9 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   static const idTooLong =
       'notification id must have at most $maxIdLength characters';
 
+  static final RegExp _overlongId =
+      RegExp('^notify:id:[a-z0-9_-]{${maxIdLength + 1}}', caseSensitive: false);
+
   final NotificationManager notifMgr;
 
   NotifyVerbHandler(super.keyStore, this.notifMgr);
@@ -49,12 +52,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   Mutex processNotificationMutex = Mutex();
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.notify)}:') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:list') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:status') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:remove') &&
-      !command.startsWith('${getName(VerbEnum.notify)}:fetch');
+  CommandVerb get commandVerb => CommandVerb.notify;
 
   @override
   Verb getVerb() {
@@ -65,13 +63,16 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   static bool isNotifyAll(String command) =>
       command == 'notify:all' || command.startsWith('notify:all:');
 
-  /// Throws [InvalidSyntaxException] for a `notify:all`, however it is formed.
+  /// The fields of [command], or none for an id longer than [maxIdLength],
+  /// which [processVerb] refuses once it knows the connection has
+  /// authenticated. Throws [InvalidSyntaxException] for a `notify:all`,
+  /// however it is formed.
   @override
   HashMap<String, String?> parse(String command) {
     if (isNotifyAll(command)) {
       throw InvalidSyntaxException(allNotSupported);
     }
-    return super.parse(command);
+    return _overlongId.hasMatch(command) ? HashMap() : super.parse(command);
   }
 
   /// Throws an [SecondaryNotFoundException] if unable to establish connection to another secondary
@@ -102,7 +103,10 @@ class NotifyVerbHandler extends AbstractVerbHandler {
         throw UnAuthenticatedException(
             'Notify command cannot be executed without authentication');
       }
-      _refuseOverlongId(verbParams);
+      if (_overlongId
+          .hasMatch(verbParams[paramFullCommandAsReceived] ?? '')) {
+        throw InvalidSyntaxException(idTooLong);
+      }
       // When connection is authenticated, it indicates the sender side of the
       // the notification
       // If the currentAtSign and forAtSign are same, store the notification and return
@@ -132,8 +136,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     }
     if (_isText(verbParams)) {
       logger.warning('Dropped text notification ${verbParams[AtConstants.id]}'
-          ' from ${polConnectionMetadata.fromAtSign}'
-          ' for ${verbParams[AtConstants.forAtSign]}: $textNotSupported');
+          ' from ${polConnectionMetadata.fromAtSign}: $textNotSupported');
       response.data = 'data:success';
       return;
     }
@@ -427,14 +430,6 @@ class NotifyVerbHandler extends AbstractVerbHandler {
               operationType: operationType)
           .catchError((Object e) => logger
               .severe('$e while writing stats after a cached key changed')));
-    }
-  }
-
-  /// Refuses, with [InvalidSyntaxException], a notify whose id is longer
-  /// than [maxIdLength].
-  static void _refuseOverlongId(HashMap<String, String?> verbParams) {
-    if ((verbParams[AtConstants.id]?.length ?? 0) > maxIdLength) {
-      throw InvalidSyntaxException(idTooLong);
     }
   }
 

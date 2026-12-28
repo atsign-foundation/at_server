@@ -11,7 +11,7 @@ import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
 import 'package:at_secondary/src/verb/metrics/metrics_impl.dart';
 import 'package:at_secondary/src/verb/metrics/metrics_provider.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -106,7 +106,7 @@ class StatsVerbHandler extends AbstractVerbHandler {
   // Method to verify whether command is accepted or not
   // Input: command
   @override
-  bool accept(String command) => command.startsWith(getName(VerbEnum.stats));
+  CommandVerb get commandVerb => CommandVerb.stats;
 
   // Method to return Instance of verb belongs to this VerbHandler
   @override

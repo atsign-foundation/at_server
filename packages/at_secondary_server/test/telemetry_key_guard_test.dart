@@ -209,7 +209,9 @@ void telemetryKeyGuardTests() {
           await expectLater(
             KeysVerbHandler(keyValueStore, enMgr, alice).process(
                 'keys:$operation:keyName:$secretKey', inboundConnection),
-            throwsA(isA<UnAuthorizedException>()),
+            throwsA(operation == 'get'
+                ? isA<UnAuthorizedException>()
+                : isA<InvalidSyntaxException>()),
           );
           expect(inboundConnection.lastWrittenData ?? '',
               isNot(contains(storedSecret)));
@@ -233,7 +235,9 @@ void telemetryKeyGuardTests() {
         await expectLater(
           KeysVerbHandler(keyValueStore, enMgr, alice)
               .process('keys:$operation:keyName:$secretKey', inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(operation == 'get'
+              ? isA<UnAuthorizedException>()
+              : isA<InvalidSyntaxException>()),
           reason: 'keys: answers only the enrollment\'s own two encryption '
               'keys, whatever a stored value names',
         );
@@ -247,7 +251,7 @@ void telemetryKeyGuardTests() {
       await expectLater(
         KeysVerbHandler(keyValueStore, enMgr, alice)
             .process('keys:delete:keyName:$publicKey', inboundConnection),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<InvalidSyntaxException>()),
       );
       await expectUnchanged();
     });
@@ -388,7 +392,7 @@ void telemetryKeyGuardTests() {
 
         await expectLater(
           _enroll().processVerb(Response(),
-              getVerbParam(VerbSyntax.enroll, request), inboundConnection),
+              getVerbParam(request), inboundConnection),
           throwsA(isA<UnAuthorizedException>()),
         );
       });
@@ -403,7 +407,7 @@ void telemetryKeyGuardTests() {
 
       await expectLater(
         _enroll().processVerb(Response(),
-            getVerbParam(VerbSyntax.enroll, request), inboundConnection),
+            getVerbParam(request), inboundConnection),
         throwsA(isA<UnAuthorizedException>()),
       );
     });
@@ -431,7 +435,7 @@ void telemetryKeyGuardTests() {
 
       await expectLater(
         _enroll().processVerb(Response(),
-            getVerbParam(VerbSyntax.enroll, approve), inboundConnection),
+            getVerbParam(approve), inboundConnection),
         throwsA(isA<UnAuthorizedException>()),
       );
       expect(
@@ -449,7 +453,7 @@ void telemetryKeyGuardTests() {
           '"apkamPublicKey":"key-${Uuid().v4()}"}';
 
       await _enroll().processVerb(response,
-          getVerbParam(VerbSyntax.enroll, request), inboundConnection);
+          getVerbParam(request), inboundConnection);
 
       expect(jsonDecode(response.data!)['enrollmentId'], isNotEmpty);
     });
@@ -468,7 +472,7 @@ void telemetryKeyGuardTests() {
               'keys:put:public:namespace:$namespace:keyType:rsa2048:'
               'keyName:_at_telemetry_signing_publickey planted',
               inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<InvalidSyntaxException>()),
         );
         await expectUnchanged();
       });

@@ -7,7 +7,7 @@ import 'package:at_secondary/src/caching/cache_manager.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -25,8 +25,7 @@ class ProxyLookupVerbHandler extends AbstractVerbHandler {
   // Method to verify whether command is accepted or not
   // Input: command
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.plookup)}:');
+  CommandVerb get commandVerb => CommandVerb.plookup;
 
   // Method to return Instance of verb belongs to this VerbHandler
   @override

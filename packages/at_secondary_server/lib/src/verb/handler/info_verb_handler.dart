@@ -6,6 +6,7 @@ import 'package:at_commons/at_commons.dart' hide StringBuffer;
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -56,8 +57,7 @@ class InfoVerbHandler extends AbstractVerbHandler {
   }
 
   @override
-  bool accept(String command) =>
-      command == 'info' || command.startsWith('info:');
+  CommandVerb get commandVerb => CommandVerb.info;
 
   @override
   Verb getVerb() => infoVerb;

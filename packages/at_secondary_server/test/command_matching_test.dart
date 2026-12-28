@@ -1,0 +1,236 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:at_lookup/at_lookup.dart' as at_lookup;
+import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/utils/secondary_util.dart';
+import 'package:at_secondary/src/verb/executor/default_verb_executor.dart';
+import 'package:at_secondary/src/verb/handler/otp_verb_handler.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:test/test.dart';
+
+import 'atsign_bound_harness.dart';
+import 'test_utils.dart';
+
+/// Catalogue: features/connection/command_matching.feature
+void main() {
+  setUpAll(() async => await verbTestsSetUpAll());
+
+  for (final AtPersistenceBackendId backend in AtPersistenceBackendId.values) {
+    group('${backend.name}:', () {
+      late Connection client;
+
+      setUp(() async {
+        await setUpAtSignBound(backend: backend);
+        // NOTE delivery to @bob waits, so what is queued for it stays queued.
+        when(() => mockSecondaryAddressFinder.findSecondary(bob))
+            .thenAnswer((_) => Completer<at_lookup.SecondaryAddress>().future);
+        client = aliceClient();
+      });
+
+      tearDown(() async => await verbTestsTearDown());
+
+      /// What the atServer answers @alice's client's [command] with.
+      Future<String> answer(String command) async {
+        client.writes.clear();
+        await send(command, client);
+        return client.writes.single;
+      }
+
+      /// Expects [command] to be a syntax error that changes nothing.
+      Future<void> expectRefused(String command) async {
+        final List<Object?> before = await footprint();
+        expect(await answer(command), startsWith('error:AT0003-'));
+        expect(await footprint(), before);
+        expectNothingLookedUp();
+        expect(client.closeCount, 0);
+      }
+
+      group('Any other word of a command means the same in any letter case:',
+          () {
+        test('update:TTL:60000:phone.wavi@alice v', () async {
+          expect(await answer('update:TTL:60000:phone.wavi@alice v'),
+              startsWith('data:'));
+          expect((await keyValueStore.getMeta('phone.wavi@alice'))!.ttl, 60000);
+        });
+
+        test('scan:showHidden:TRUE', () async {
+          await keyValueStore.put(
+              'public:__hidden.wavi@alice', AtData()..data = 'v');
+          expect(await answer('scan'), isNot(contains('__hidden.wavi')),
+              reason: 'control: it is hidden');
+
+          expect(await answer('scan:showHidden:TRUE'),
+              contains('public:__hidden.wavi@alice'));
+        });
+
+        test('lookup:bypassCache:TRUE:phone.wavi@bob', () async {
+          await keyValueStore.put(
+              'cached:@alice:phone.wavi@bob',
+              AtData()
+                ..data = 'cached'
+                ..metaData = (AtMetaData()..ttr = -1));
+          when(() => atDirectory.findSecondary(bob)).thenAnswer(
+              (_) async => at_lookup.SecondaryAddress(bobHost, bobPort));
+          when(() => mockOutboundConnection.write('lookup:all:phone.wavi@bob\n'))
+              .thenAnswer((_) async {
+            final AtData record = AtData()
+              ..data = 'fresh'
+              ..metaData = bobOriginalPublicKeyAtData.metaData;
+            final String fresh = SecondaryUtil.prepareResponseData(
+                'all', record,
+                key: '@alice:phone.wavi@bob')!;
+            socketOnDataFn('data:$fresh\n@alice@'.codeUnits);
+          });
+          expect(await answer('lookup:phone.wavi@bob'), 'data:cached\n@alice@',
+              reason: 'control: it is answered from the cache');
+
+          expect(await answer('lookup:bypassCache:TRUE:phone.wavi@bob'),
+              'data:fresh\n@alice@');
+        });
+      });
+
+      group("A key's name may be one letter:", () {
+        setUp(() async {
+          await keyValueStore.put('@bob:x@alice', AtData()..data = 'held');
+        });
+
+        for (final String command in [
+          'update:@bob:x@alice v',
+          'update:meta:@bob:x@alice:ttl:60000',
+          'llookup:@bob:x@alice',
+          'notify:@bob:x@alice:v',
+          'delete:@bob:x@alice',
+        ]) {
+          test(command, () async {
+            expect(await answer(command), startsWith('data:'));
+          });
+        }
+      });
+
+      group('A key holds no blank:', () {
+        for (final String command in [
+          'llookup:my key.wavi@alice',
+          'lookup:my key.wavi@bob',
+          'delete:my key.wavi@alice',
+          'update:meta:my key.wavi@alice:ttl:60000',
+          'plookup:my key.wavi@bob',
+          'notify:@bob:my key.wavi@alice:v',
+          'notify:@bob:my\u2009key.wavi@alice:v',
+          'llookup:  @alice',
+          'notify:@bob:  @alice:v',
+        ]) {
+          test(command, () async {
+            await keyValueStore.put(
+                'mykey.wavi@alice', AtData()..data = 'held');
+            await expectRefused(command);
+          });
+        }
+      });
+
+      test('A number of 18 digits is read', () async {
+        expect(await answer('sync:from:999999999999999999'), 'data:[]\n@alice@');
+      });
+
+      group('Text that a command has no place for is a syntax error:', () {
+        for (final String command in [
+          'enroll:list:pending',
+          'enroll:list:',
+          'notify:list phone',
+          'notify:list:2026-foo',
+          'notify:remove:abc def',
+          'sync:from:5:limit:x',
+          'scan:bogus:scan',
+        ]) {
+          test(command, () async {
+            await notifStore.put(
+                'abc',
+                (AtNotificationBuilder()
+                      ..id = 'abc'
+                      ..type = NotificationType.received
+                      ..notification = '@alice:phone.wavi@bob')
+                    .build());
+            await expectRefused(command);
+          });
+        }
+      });
+
+      group("The colon before enroll's parameters may be left out:", () {
+        for (final String command in [
+          'enroll:list:{"enrollmentStatusFilter":["pending"]}',
+          'enroll:list{"enrollmentStatusFilter":["pending"]}',
+        ]) {
+          test(command, () async {
+            await OtpVerbHandler(keyValueStore)
+                .savePasscode('123ABC', ttl: 60000, isSpp: false);
+            inboundConnection.metadata.sessionID = 'requester';
+            await DefaultVerbExecutor().execute(
+                'enroll:request${jsonEncode({
+                      'appName': 'wavi',
+                      'deviceName': 'pixel',
+                      'namespaces': {'wavi': 'rw'},
+                      'otp': '123ABC',
+                      'apkamPublicKey': 'a public key',
+                      'encryptedAPKAMSymmetricKey': 'a key',
+                    })}',
+                inboundConnection,
+                verbs);
+            final Map requested =
+                decodeResponse(inboundConnection.lastWrittenData!);
+            final String id = requested['enrollmentId'];
+
+            final Map listed = decodeResponse(await answer(command));
+
+            expect(listed.keys.single, startsWith(id));
+          });
+        }
+      });
+
+      test('A notify:list filter is everything after the dates', () async {
+        for (final String name in ['phone', 'email']) {
+          await notifStore.put(
+              name,
+              (AtNotificationBuilder()
+                    ..id = name
+                    ..type = NotificationType.received
+                    ..fromAtSign = '@bob'
+                    ..toAtSign = '@alice'
+                    ..notification = '@alice:$name.wavi@bob')
+                  .build());
+        }
+
+        final String listed = await answer('notify:list:@alice:phone');
+
+        expect(
+            (jsonDecode(listed.substring('data:'.length, listed.indexOf('\n')))
+                    as List)
+                .map((n) => n['key']),
+            ['@alice:phone.wavi@bob']);
+      });
+
+      test('keys: answers only keys:get:keyName:', () async {
+        await expectRefused('keys:put:self:namespace:wavi:keyName:myKey v');
+      });
+
+      group("A notify: carries a value only after the key's owner:", () {
+        for (final String command in [
+          'notify:@bob:phone.wavi:hello',
+          'notify:@bob:phone.wavi::hello',
+          'notify:@bob:phone.wavi:me@example.com hi',
+        ]) {
+          test(command, () async => await expectRefused(command));
+        }
+      });
+
+      test('JSON that holds a line terminator is a syntax error', () async {
+        for (final String command in [
+          'update:json:{"atKey":"phone.wavi",\r"sharedBy":"@alice"}',
+          'batch:[{"id":1,\u2028"command":"update:phone.wavi@alice v"}]',
+          'enroll:list:{\r"enrollmentStatusFilter":["pending"]}',
+        ]) {
+          await expectRefused(command);
+        }
+      });
+    });
+  }
+}

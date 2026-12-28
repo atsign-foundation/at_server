@@ -1,6 +1,7 @@
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
+import 'package:at_secondary/src/verb/syntax/characters.dart';
 
 /// The namespaces this atServer keeps for itself that a segment uses when it
 /// begins with one of them.
@@ -24,7 +25,8 @@ const String _passcodeNamespace = '__otp';
 /// outside [_passcodeNamespace].
 const String _sppOutsidePasscodeNamespace = 'private:spp';
 
-/// The characters at_commons allows in a key it builds.
+/// The characters at_commons allows in a key it builds, among which are
+/// U+2028, U+2029 and some blanks.
 final RegExp _wellFormedAtKey =
     RegExp('^(?:${Regexes.charsInEntity}|${Regexes.allowedEmoji})+\$');
 
@@ -36,8 +38,9 @@ final RegExp _everyScope =
     RegExp('^(?:cached:|public:)*', caseSensitive: false);
 
 /// Whether [atKey], without any `cached:` or `public:` prefix, has only the
-/// characters at_commons allows in a key it builds.
+/// characters at_commons allows in a key it builds, and no white space.
 bool isWellFormedAtKey(String atKey) =>
+    atKey.codeUnits.every(isVisible) &&
     _wellFormedAtKey.hasMatch(atKey.replaceFirst(_scope, ''));
 
 /// The reserved namespace [atKey] uses, after every `cached:` and `public:`

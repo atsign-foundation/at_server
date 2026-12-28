@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:at_commons/at_commons.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'abstract_verb_handler.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
@@ -10,7 +11,7 @@ class NoOpVerbHandler extends AbstractVerbHandler {
   NoOpVerbHandler(super.keyStore);
 
   @override
-  bool accept(String command) => command.startsWith('noop:');
+  CommandVerb get commandVerb => CommandVerb.noop;
 
   @override
   Verb getVerb() => noOpVerb;

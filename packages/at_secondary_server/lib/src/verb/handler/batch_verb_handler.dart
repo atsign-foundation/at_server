@@ -11,7 +11,7 @@ import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/proxy_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_meta_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 
@@ -32,22 +32,13 @@ class BatchVerbHandler extends AbstractVerbHandler {
       'a batch may carry only lookup, llookup, plookup, notify, update and'
       ' delete; entry $position is not one';
 
-  // Method to verify whether command is accepted or not
-  // Input: command
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.batch)}:');
+  CommandVerb get commandVerb => CommandVerb.batch;
 
   // Method to return Instance of verb belongs to this VerbHandler
   @override
   Verb getVerb() {
     return batch;
-  }
-
-  @override
-  HashMap<String, String?> parse(String command) {
-    var verbParams = super.parse(command);
-    return verbParams;
   }
 
   // Method which will process update Verb

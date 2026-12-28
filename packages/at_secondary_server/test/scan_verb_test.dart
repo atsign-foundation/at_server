@@ -44,11 +44,9 @@ void main() {
     });
 
     test('test scan key- invalid keyword', () {
-      var verb = Scan();
       var command = 'scaan';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -63,12 +61,10 @@ void main() {
     });
 
     test('test scan verb - space in between', () {
-      var verb = Scan();
       var command = 'sc an';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -96,19 +92,15 @@ void main() {
     });
 
     test('test scan verb with forAtSign and regular expression', () {
-      var verb = Scan();
       var command = 'scan:@bob ^@kevin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.forAtSign], '@bob');
       expect(paramsMap[AtConstants.regex], '^@kevin');
     });
 
     test('test scan verb with emoji in forAtSign and regular expression', () {
-      var verb = Scan();
       var command = 'scan:@🐼 ^@kevin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.forAtSign], '@🐼');
       expect(paramsMap[AtConstants.regex], '^@kevin');
     });

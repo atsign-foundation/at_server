@@ -8,6 +8,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:meta/meta.dart';
@@ -26,7 +27,7 @@ class OtpVerbHandler extends AbstractVerbHandler {
   OtpVerbHandler(super.keyStore);
 
   @override
-  bool accept(String command) => command.startsWith('otp:');
+  CommandVerb get commandVerb => CommandVerb.otp;
 
   @override
   Verb getVerb() => otpVerb;
@@ -129,17 +130,16 @@ class OtpVerbHandler extends AbstractVerbHandler {
 
   /// The ttl, in milliseconds, for an OTP that `otp:get` issues: [requested]
   /// if given, otherwise [defaultOtpExpiry], cut to the maximum when that is
-  /// shorter. A [requested] ttl that is 0 (the keystore's "never expires"),
-  /// too large to parse, or above AtSecondaryConfig.otpMaxTtlInMinutes is
-  /// refused.
+  /// shorter. A [requested] ttl that is 0 (the keystore's "never expires"), or
+  /// above AtSecondaryConfig.otpMaxTtlInMinutes, is refused.
   int _otpTtl(String? requested) {
     final int maxTtl =
         Duration(minutes: AtSecondaryConfig.otpMaxTtlInMinutes).inMilliseconds;
     if (requested == null) {
       return min(defaultOtpExpiry.inMilliseconds, maxTtl);
     }
-    final int? ttl = int.tryParse(requested);
-    if (ttl == null || ttl <= 0 || ttl > maxTtl) {
+    final int ttl = int.parse(requested);
+    if (ttl == 0 || ttl > maxTtl) {
       throw IllegalArgumentException(
           'otp:get ttl must be between 1 and $maxTtl milliseconds');
     }

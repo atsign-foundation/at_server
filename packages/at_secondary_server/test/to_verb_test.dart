@@ -27,15 +27,15 @@ void main() {
 
   group('to verb regex tests', () {
     test('to: with @', () {
-      expect(getVerbParam(To().syntax(), 'to:@alice')['atSign'], '@alice');
+      expect(getVerbParam('to:@alice')['atSign'], '@alice');
     });
 
     test('to: without @', () {
-      expect(getVerbParam(To().syntax(), 'to:alice')['atSign'], 'alice');
+      expect(getVerbParam('to:alice')['atSign'], 'alice');
     });
 
     test('to: with emoji', () {
-      expect(getVerbParam(To().syntax(), 'to:@🦄')['atSign'], '@🦄');
+      expect(getVerbParam('to:@🦄')['atSign'], '@🦄');
     });
 
     test('to: is an unauthenticated verb named "to"', () {
@@ -86,7 +86,7 @@ void main() {
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       stubKeys(enc: 'ENC_PUBLIC_KEY', sign: 'SIGNING_PUBLIC_KEY');
 
-      var verbParams = getVerbParam(To().syntax(), 'to:@alice');
+      var verbParams = getVerbParam('to:@alice');
       var conn = InboundConnectionImpl(mockSocket, inBoundSessionId);
       var response = Response();
       await ToVerbHandler(mockKeyStore).processVerb(response, verbParams, conn);
@@ -116,7 +116,7 @@ void main() {
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
       stubKeys(enc: null, sign: 'SIGNING_PUBLIC_KEY');
 
-      var verbParams = getVerbParam(To().syntax(), 'to:@alice');
+      var verbParams = getVerbParam('to:@alice');
       var conn = InboundConnectionImpl(mockSocket, inBoundSessionId);
       var response = Response();
       await ToVerbHandler(mockKeyStore).processVerb(response, verbParams, conn);
@@ -128,7 +128,7 @@ void main() {
 
     test('a to: for another atSign is rejected (single-tenant)', () async {
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
-      var verbParams = getVerbParam(To().syntax(), 'to:@bob');
+      var verbParams = getVerbParam('to:@bob');
       var conn = InboundConnectionImpl(mockSocket, inBoundSessionId);
       var response = Response();
       await expectLater(

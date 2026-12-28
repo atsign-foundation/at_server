@@ -4,6 +4,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -18,7 +19,7 @@ class NotifyRemoveVerbHandler extends AbstractVerbHandler {
   NotificationManager notifMgr;
 
   @override
-  bool accept(String command) => command.startsWith('notify:remove:');
+  CommandVerb get commandVerb => CommandVerb.notifyRemove;
 
   @override
   Verb getVerb() {

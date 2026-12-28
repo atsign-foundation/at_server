@@ -28,8 +28,8 @@ void main() {
       final before = await footprint();
       await send('notify:update:public:phone.wavi@alice:v', connection);
       expect(connection.writes, [
-        'error:AT0003-Invalid syntax : invalid @sign: must include one @'
-            ' character and at least one character on the right\n@alice@'
+        'error:AT0003-Invalid syntax : Invalid syntax. '
+            'e.g notify:@colin:key@kevin\n@alice@'
       ]);
       expect(await footprint(), before);
       expect(connection.closeCount, 0);

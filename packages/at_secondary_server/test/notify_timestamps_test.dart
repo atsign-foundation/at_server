@@ -22,7 +22,6 @@ import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
@@ -93,7 +92,7 @@ void main() {
 
       // And the receiving grammar accepts it verbatim.
       final HashMap<String, String?> reParsed =
-          getVerbParam(Notify().syntax(), 'notify:$body');
+          getVerbParam('notify:$body');
       expect(reParsed[AtConstants.createdAt], cAtWire);
       expect(reParsed[AtConstants.updatedAt], uAtWire);
       expect(reParsed['expiresAt'], eAtWire);
@@ -146,7 +145,7 @@ void main() {
               ':@bob:phone.wavi$alice\$')));
 
       final HashMap<String, String?> reParsed =
-          getVerbParam(Notify().syntax(), 'notify:$body');
+          getVerbParam('notify:$body');
       expect(reParsed[AtConstants.updatedAt], uAtWire);
     });
 

@@ -56,7 +56,7 @@ class ETU {
     inboundConnection.metaData.isAuthenticated = true;
     final r = Response();
     await ovh.processVerb(
-        r, getVerbParam(VerbSyntax.otp, 'otp:get'), inboundConnection);
+        r, getVerbParam('otp:get'), inboundConnection);
     expect(r.isError, false);
     return r.data!;
   }
@@ -98,7 +98,7 @@ class ETU {
         DateTime.now().millisecondsSinceEpoch.toString();
     await evh.processVerb(
       r,
-      getVerbParam(VerbSyntax.enroll, enrollmentRequest),
+      getVerbParam(enrollmentRequest),
       inboundConnection,
     );
     expect(r.isError, false);
@@ -121,7 +121,7 @@ class ETU {
     final r = Response();
     await evh.processVerb(
       r,
-      getVerbParam(VerbSyntax.enroll, approveCommand),
+      getVerbParam(approveCommand),
       inboundConnection,
     );
     expect(r.isError, false);
@@ -138,7 +138,7 @@ class ETU {
     await evh.processVerb(
       revokeResponse,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:revoke:${jsonEncode(p.toJson())}'),
+          'enroll:revoke:${jsonEncode(p.toJson())}'),
       inboundConnection,
     );
     expect(revokeResponse.isError, false);
@@ -154,7 +154,7 @@ class ETU {
     final denyResponse = Response();
     await evh.processVerb(
       denyResponse,
-      getVerbParam(VerbSyntax.enroll, 'enroll:deny:${jsonEncode(p.toJson())}'),
+      getVerbParam('enroll:deny:${jsonEncode(p.toJson())}'),
       inboundConnection,
     );
     expect(denyResponse.isError, false);
@@ -172,7 +172,7 @@ class ETU {
     await evh.processVerb(
       revokeResponse,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:unrevoke:${jsonEncode(p.toJson())}'),
+          'enroll:unrevoke:${jsonEncode(p.toJson())}'),
       inboundConnection,
     );
     expect(revokeResponse.isError, false);
@@ -189,7 +189,7 @@ class ETU {
     await evh.processVerb(
       revokeResponse,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:delete:${jsonEncode(p.toJson())}'),
+          'enroll:delete:${jsonEncode(p.toJson())}'),
       inboundConnection,
     );
     expect(revokeResponse.isError, false);
@@ -220,7 +220,7 @@ class ETU {
         DateTime.now().millisecondsSinceEpoch.toString();
     await evh.processVerb(
       r,
-      getVerbParam(VerbSyntax.enroll, enrollmentRequest),
+      getVerbParam(enrollmentRequest),
       inboundConnection,
     );
     expect(r.isError, false);
@@ -316,7 +316,7 @@ class ETU {
       value = 'public_foo_$i data';
       await uvh.processVerb(
           Response(),
-          getVerbParam(VerbSyntax.update, 'update:$key $value'),
+          getVerbParam('update:$key $value'),
           inboundConnection);
       expect(r.isError, false);
       keys.add(key);
@@ -329,7 +329,7 @@ class ETU {
       value = 'self_foo_$i data';
       await uvh.processVerb(
           Response(),
-          getVerbParam(VerbSyntax.update, 'update:$key $value'),
+          getVerbParam('update:$key $value'),
           inboundConnection);
       expect(r.isError, false);
       keys.add(key);

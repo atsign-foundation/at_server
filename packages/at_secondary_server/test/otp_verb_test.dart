@@ -26,7 +26,7 @@ void main() {
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       expect(
           otpVerbHandler.processVerb(response,
-              getVerbParam(VerbSyntax.otp, 'otp:get'), inboundConnection),
+              getVerbParam('otp:get'), inboundConnection),
           throwsA(predicate((dynamic e) => e is UnAuthenticatedException)));
     });
     test('Verify that otp:get with ttl requires authentication', () async {
@@ -36,7 +36,7 @@ void main() {
       expect(
           otpVerbHandler.processVerb(
               response,
-              getVerbParam(VerbSyntax.otp, 'otp:get:ttl:1000'),
+              getVerbParam('otp:get:ttl:1000'),
               inboundConnection),
           throwsA(predicate((dynamic e) => e is UnAuthenticatedException)));
     });
@@ -47,7 +47,7 @@ void main() {
       expect(
           otpVerbHandler.processVerb(
               response,
-              getVerbParam(VerbSyntax.otp, 'otp:put:abcdef'),
+              getVerbParam('otp:put:abcdef'),
               inboundConnection),
           throwsA(predicate((dynamic e) => e is UnAuthenticatedException)));
     });
@@ -72,7 +72,7 @@ void main() {
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       expect(
           otpVerbHandler.processVerb(response,
-              getVerbParam(VerbSyntax.otp, 'otp:get'), inboundConnection),
+              getVerbParam('otp:get'), inboundConnection),
           throwsA(isA<UnAuthorizedException>()));
     });
     test('otp:get is allowed for an enrollment with __manage access', () async {
@@ -94,14 +94,14 @@ void main() {
             }));
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
-          response, getVerbParam(VerbSyntax.otp, 'otp:get'), inboundConnection);
+          response, getVerbParam('otp:get'), inboundConnection);
       expect(response.data, isNotNull);
       expect(response.data!.length, 6);
     });
     test('A test to verify OTP generated is 6-character length', () async {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
@@ -132,7 +132,7 @@ void main() {
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get:ttl:1000');
+          getVerbParam('otp:get:ttl:1000');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(response, verbParams, inboundConnection);
       String? otp = response.data;
@@ -145,7 +145,7 @@ void main() {
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get:ttl:1');
+          getVerbParam('otp:get:ttl:1');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(response, verbParams, inboundConnection);
       String? otp = response.data;
@@ -164,7 +164,7 @@ void main() {
         () {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       expect(
           () => otpVerbHandler.processVerb(
@@ -185,7 +185,7 @@ void main() {
         () async {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
@@ -197,7 +197,7 @@ void main() {
         () async {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get:ttl:1');
+          getVerbParam('otp:get:ttl:1');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
@@ -210,7 +210,7 @@ void main() {
     test('A test to verify default otp expiry not overwritten', () async {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get:ttl:1');
+          getVerbParam('otp:get:ttl:1');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
@@ -219,7 +219,7 @@ void main() {
           'private:${response.data}.${OtpVerbHandler.otpNamespace}$atSign');
       expect(atData?.metaData?.ttl, 1);
 
-      verbParams = getVerbParam(VerbSyntax.otp, 'otp:get');
+      verbParams = getVerbParam('otp:get');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       await otpVerbHandler.processVerb(response, verbParams, inboundConnection);
@@ -241,7 +241,7 @@ void main() {
         () async {
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
@@ -328,7 +328,7 @@ void main() {
       String passcode = 'abc123';
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:put:$passcode');
+          getVerbParam('otp:put:$passcode');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.enrollmentId = enrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
@@ -344,7 +344,7 @@ void main() {
       String passcode = 'SppWithTtl50';
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:put:$passcode:ttl:50');
+          getVerbParam('otp:put:$passcode:ttl:50');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.enrollmentId = enrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
@@ -362,7 +362,7 @@ void main() {
       String passcode = 'SppWithTtl50';
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:put:$passcode:ttl:50');
+          getVerbParam('otp:put:$passcode:ttl:50');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.enrollmentId = enrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
@@ -381,7 +381,7 @@ void main() {
       String passcode = 'SppWithoutTtl';
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:put:$passcode');
+          getVerbParam('otp:put:$passcode');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.enrollmentId = enrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
@@ -399,7 +399,7 @@ void main() {
       String passcode = 'abc123';
       Response response = Response();
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:put:$passcode');
+          getVerbParam('otp:put:$passcode');
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.enrollmentId = enrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
@@ -409,7 +409,7 @@ void main() {
       // Update the pass-code
       passcode = 'xyz987';
       response = Response();
-      verbParams = getVerbParam(VerbSyntax.otp, 'otp:put:$passcode');
+      verbParams = getVerbParam('otp:put:$passcode');
       otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(response, verbParams, inboundConnection);
       expect(await otpVerbHandler.isPasscodeValid(passcode), true);
@@ -444,7 +444,7 @@ void main() {
       await expectLater(
           otpVerbHandler.processVerb(
               Response(),
-              getVerbParam(VerbSyntax.otp, 'otp:put:abc123'),
+              getVerbParam('otp:put:abc123'),
               inboundConnection),
           throwsA(isA<UnAuthorizedException>()));
       expect(await otpVerbHandler.isPasscodeValid('abc123'), false);
@@ -463,7 +463,7 @@ void main() {
     Future<Response> run(String command) async {
       Response response = Response();
       await OtpVerbHandler(keyValueStore).processVerb(
-          response, getVerbParam(VerbSyntax.otp, command), inboundConnection);
+          response, getVerbParam(command), inboundConnection);
       return response;
     }
 
@@ -752,7 +752,7 @@ void main() {
     Future<String> issue(String command) async {
       Response response = Response();
       await OtpVerbHandler(keyValueStore).processVerb(
-          response, getVerbParam(VerbSyntax.otp, command), inboundConnection);
+          response, getVerbParam(command), inboundConnection);
       return response.data!;
     }
 
@@ -783,7 +783,7 @@ void main() {
       // the default would be accepted and this test would fail.
       AtSecondaryConfig.otpMaxTtlInMinutes = 10;
       await expectLater(issue('otp:get:ttl:99999999999999999999'),
-          throwsA(isA<IllegalArgumentException>()));
+          throwsA(isA<InvalidSyntaxException>()));
     });
 
     test('otp:get without a ttl is cut to a shorter maximum', () async {
@@ -835,7 +835,7 @@ void main() {
     Future<String> issue(String command) async {
       Response response = Response();
       await OtpVerbHandler(keyValueStore).processVerb(
-          response, getVerbParam(VerbSyntax.otp, command), inboundConnection);
+          response, getVerbParam(command), inboundConnection);
       return response.data!;
     }
 

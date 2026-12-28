@@ -119,10 +119,11 @@ void expectNothingLookedUp() {
   verifyNever(() => mockSecondaryAddressFinder.findSecondary(any()));
 }
 
-/// Opens a fresh store for @alice and serves her, with an atDirectory that
-/// holds no atSign, as [serve] does.
-Future<void> setUpAtSignBound() async {
-  await verbTestsSetUp();
+/// Opens a fresh store for @alice on [backend] and serves her, with an
+/// atDirectory that holds no atSign, as [serve] does.
+Future<void> setUpAtSignBound(
+    {AtPersistenceBackendId backend = AtPersistenceBackendId.hive}) async {
+  await verbTestsSetUp(backend: backend);
   atDirectory = MockSecondaryAddressFinder();
   when(() => atDirectory.findSecondary(any())).thenAnswer((invocation) async =>
       throw SecondaryNotFoundException(

@@ -71,8 +71,7 @@ void main() {
     try {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
-        getVerbParam(VerbSyntax.pkam,
-            'pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
+        getVerbParam('pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
         conn,
       );
     } on AtException catch (e) {
@@ -145,7 +144,6 @@ void main() {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
         getVerbParam(
-            VerbSyntax.pkam,
             'pkam:enrollmentId:primary:'
             '${base64Encode(signature)}'),
         inboundConnection,
@@ -287,7 +285,7 @@ void main() {
       await evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+              'enroll:request:${jsonEncode(ep.toJson())}'),
           inboundConnection);
 
       expect(r.isError, isFalse, reason: r.errorMessage);

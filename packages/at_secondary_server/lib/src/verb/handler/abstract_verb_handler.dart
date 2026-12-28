@@ -15,6 +15,7 @@ import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/otp_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
 import 'package:at_secondary/src/verb/manager/response_handler_manager.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_logger.dart';
@@ -38,10 +39,17 @@ abstract class AbstractVerbHandler implements VerbHandler {
 
   final rand = Random.secure();
 
-  /// Parses a given command against a corresponding verb syntax.
+  /// The verb whose commands this handler takes, as the parser names it.
+  CommandVerb get commandVerb;
+
+  @override
+  bool accept(String command) => CommandVerb.of(command) == commandVerb;
+
+  /// The fields of [command], throwing [InvalidSyntaxException] with the
+  /// verb's usage when it is not well formed.
   HashMap<String, String?> parse(String command) {
     try {
-      return handler_util.getVerbParam(getVerb().syntax(), command);
+      return handler_util.getVerbParam(command);
     } on InvalidSyntaxException {
       throw InvalidSyntaxException('Invalid syntax. ${getVerb().usage()}');
     }

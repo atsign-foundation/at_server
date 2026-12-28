@@ -15,6 +15,7 @@ import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry_key_guard.dart';
 import 'package:at_secondary/src/telemetry/enrollment_telemetry.dart';
 import 'package:at_secondary/src/utils/apkam_signature_verifier.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:collection/collection.dart';
@@ -56,7 +57,7 @@ class EnrollVerbHandler extends AbstractVerbHandler {
   EnrollVerbHandler(super.keyStore, this.enMgr, this.notifManager);
 
   @override
-  bool accept(String command) => command.startsWith('enroll:');
+  CommandVerb get commandVerb => CommandVerb.enroll;
 
   @override
   Verb getVerb() => enrollVerb;

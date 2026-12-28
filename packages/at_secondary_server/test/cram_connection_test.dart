@@ -63,7 +63,7 @@ void main() {
 
   Future<Response> run(AbstractVerbHandler h, String command) async {
     final r = Response();
-    final params = getVerbParam(h.getVerb().syntax(), command)
+    final params = getVerbParam(command)
       ..[paramFullCommandAsReceived] = command;
     try {
       await h.processVerb(r, params, inboundConnection);

@@ -62,7 +62,7 @@ void main() {
       final Response updateResponse = Response();
       await etu.uvh.processVerb(
           updateResponse,
-          getVerbParam(VerbSyntax.update, 'update:$alice:$key private value'),
+          getVerbParam('update:$alice:$key private value'),
           inboundConnection);
       expect(updateResponse.data, isNotNull);
       expect(updateResponse.isError, false);
@@ -70,7 +70,7 @@ void main() {
       final selfLookupResponse = Response();
       await etu.lvh.processVerb(
         selfLookupResponse,
-        getVerbParam(VerbSyntax.lookup, 'lookup:$key'),
+        getVerbParam('lookup:$key'),
         inboundConnection,
       );
       expect(selfLookupResponse.data, 'private value');
@@ -78,14 +78,14 @@ void main() {
       await expectLater(
           etu.lvh.processVerb(
             Response(),
-            getVerbParam(VerbSyntax.lookup, 'lookup:$key'),
+            getVerbParam('lookup:$key'),
             DummyInboundConnection(),
           ),
           throwsA(predicate((dynamic e) => e is KeyNotFoundException)));
       await expectLater(
           etu.lvh.processVerb(
             Response(),
-            getVerbParam(VerbSyntax.lookup, 'lookup:$alice:$key'),
+            getVerbParam('lookup:$alice:$key'),
             DummyInboundConnection(),
           ),
           throwsA(predicate((dynamic e) => e is KeyNotFoundException)));
@@ -108,7 +108,7 @@ void main() {
       await expectLater(
           etu.uvh.processVerb(
               Response(),
-              getVerbParam(VerbSyntax.update, 'update:$key some value'),
+              getVerbParam('update:$key some value'),
               inboundConnection),
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
@@ -130,7 +130,7 @@ void main() {
       await etu.uvh.processVerb(
           updateResponse,
           getVerbParam(
-              VerbSyntax.update, 'update:public:$key some public value'),
+              'update:public:$key some public value'),
           inboundConnection);
       expect(updateResponse.data, isNotNull);
       expect(updateResponse.isError, false);
@@ -138,7 +138,7 @@ void main() {
       final lookupResponse = Response();
       await etu.lvh.processVerb(
         lookupResponse,
-        getVerbParam(VerbSyntax.lookup, 'lookup:$key'),
+        getVerbParam('lookup:$key'),
         DummyInboundConnection(),
       );
       expect(lookupResponse.data, 'some public value');
@@ -601,7 +601,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -610,7 +610,7 @@ void main() {
           response, enrollmentRequestVerbParams, inboundConnection);
       String enrollmentId_1 = jsonDecode(response.data!)['enrollmentId'];
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -620,7 +620,7 @@ void main() {
           ',"apkamPublicKey":"lorem_apkam"'
           ',"encryptedAPKAMSymmetricKey":"ipsum_apkam"}';
       enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -637,7 +637,6 @@ void main() {
         () async {
       HashMap<String, String?> verbParamsFor(String apkamPublicKey) =>
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:request:{"appName":"firstApp","deviceName":"firstDevice"'
               ',"namespaces":{"*":"rw"}'
               ',"apkamPublicKey":"$apkamPublicKey"'
@@ -670,7 +669,7 @@ void main() {
           ',"apkamPublicKey":"lorem_apkam"'
           ',"encryptedAPKAMSymmetricKey":"ipsum_apkam"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -696,7 +695,7 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -708,7 +707,7 @@ void main() {
           ',"apkamPublicKey":"lorem_apkam"'
           ',"encryptedAPKAMSymmetricKey": "ipsum_apkam"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -737,7 +736,7 @@ void main() {
         'encryptedAPKAMSymmetricKey': sk,
       };
       String er = 'enroll:request:${jsonEncode(erPayload)}';
-      HashMap<String, String?> verbParams = getVerbParam(VerbSyntax.enroll, er);
+      HashMap<String, String?> verbParams = getVerbParam(er);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -749,7 +748,7 @@ void main() {
       String enrollmentId = jsonDecode(response.data!)['enrollmentId'];
 
       String enrollmentList = 'enroll:list';
-      verbParams = getVerbParam(VerbSyntax.enroll, enrollmentList);
+      verbParams = getVerbParam(enrollmentList);
       await enrollVerbHandler.processVerb(
           response, verbParams, inboundConnection);
       var responseMap = jsonDecode(response.data!);
@@ -767,7 +766,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -781,7 +780,7 @@ void main() {
       String enrollmentList = 'enroll:list';
       castMetadata(inboundConnection).enrollmentId = enrollmentId;
       castMetadata(inboundConnection).authType = AuthType.apkam;
-      verbParams = getVerbParam(VerbSyntax.enroll, enrollmentList);
+      verbParams = getVerbParam(enrollmentList);
       await enrollVerbHandler.processVerb(
           response, verbParams, inboundConnection);
       expect(response.data?.contains(enrollmentId), true);
@@ -795,7 +794,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -804,14 +803,14 @@ void main() {
           response, enrollmentRequestVerbParams, inboundConnection);
       String enrollmentIdOne = jsonDecode(response.data!)['enrollmentId'];
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       enrollmentRequest =
           'enroll:request:{"appName":"buzz","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey":"default_apkam_symmetric_key"}';
       enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -821,7 +820,7 @@ void main() {
       String approveEnrollment =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey": "dummy_encrypted_default_encryption_private_key","encryptedDefaultSelfEncryptionKey":"dummy_encrypted_default_self_encryption_key"}';
       HashMap<String, String?> approveEnrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollment);
+          getVerbParam(approveEnrollment);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       enrollVerbHandler =
@@ -832,7 +831,7 @@ void main() {
       castMetadata(inboundConnection).enrollmentId = enrollmentId;
       castMetadata(inboundConnection).authType = AuthType.apkam;
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentList);
+          getVerbParam(enrollmentList);
       await enrollVerbHandler.processVerb(
           response, verbParams, inboundConnection);
       Map<String, dynamic> enrollListResponse = jsonDecode(response.data!);
@@ -969,7 +968,7 @@ void main() {
       String command =
           'enroll:list:{"enrollmentStatusFilter":["$approvalStatus"]}';
       Map<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, command);
+          getVerbParam(command);
       var enrollParams = jsonDecode(verbParams['enrollParams']!);
       expect(enrollParams['enrollmentStatusFilter'], [approvalStatus]);
     });
@@ -987,7 +986,7 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -1006,7 +1005,7 @@ void main() {
             ',"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"'
             ',"encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
         HashMap<String, String?> enrollmentRequestVerbParams =
-            getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+            getVerbParam(enrollmentRequest);
         inboundConnection.metaData.isAuthenticated = false;
         EnrollVerbHandler enrollVerbHandler =
             EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -1017,7 +1016,7 @@ void main() {
         String approveEnrollment =
             'enroll:$operation:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
         HashMap<String, String?> approveEnrollmentVerbParams =
-            getVerbParam(VerbSyntax.enroll, approveEnrollment);
+            getVerbParam(approveEnrollment);
         inboundConnection.metaData.isAuthenticated = true;
         inboundConnection.metaData.authType = AuthType.cram;
         enrollVerbHandler =
@@ -1039,9 +1038,9 @@ void main() {
     test(
         'A test to verify enrollment cannot be approved on an unauthenticated connection',
         () async {
-      String enrollmentRequest = 'enroll:approve:enrollmentid:123';
+      String enrollmentRequest = 'enroll:approve:{"enrollmentId":"123"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session';
       Response response = Response();
@@ -1059,9 +1058,9 @@ void main() {
     test(
         'A test to verify enrollment cannot be denied on an unauthenticated connection',
         () async {
-      String enrollmentRequest = 'enroll:deny:enrollmentid:123';
+      String enrollmentRequest = 'enroll:deny:{"enrollmentId":"123"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session';
       Response response = Response();
@@ -1078,9 +1077,9 @@ void main() {
     test(
         'A test to verify enrollment cannot be revoked on an unauthenticated connection',
         () async {
-      String enrollmentRequest = 'enroll:revoke:enrollmentid:123';
+      String enrollmentRequest = 'enroll:revoke:{"enrollmentId":"123"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session';
       Response response = Response();
@@ -1099,7 +1098,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session';
       Response response = Response();
@@ -1126,7 +1125,7 @@ void main() {
       String enrollmentRequest =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -1158,7 +1157,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"myDevice","namespaces":{"wavi":"rw"},"encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -1182,7 +1181,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"myDevice","namespaces":{"wavi":"rw"},"encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -1205,14 +1204,14 @@ void main() {
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"myDevice","namespaces":{"buzz":"rw"},"encryptedAPKAMSymmetricKey":"dummy_apkam_symmetric_key","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","otp":"${response.data}"}';
       HashMap<String, String?> enrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session';
       EnrollVerbHandler enrollVerbHandler =
@@ -1224,7 +1223,7 @@ void main() {
       String enrollmentId = enrollmentResponse['enrollmentId'];
       String approveEnrollment =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encryption_key"}';
-      enrollmentVerbParams = getVerbParam(VerbSyntax.enroll, approveEnrollment);
+      enrollmentVerbParams = getVerbParam(approveEnrollment);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -1248,7 +1247,7 @@ void main() {
       await verbTestsSetUp();
       String totpCommand = 'otp:get';
       HashMap<String, String?> totpVerbParams =
-          getVerbParam(VerbSyntax.otp, totpCommand);
+          getVerbParam(totpCommand);
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
@@ -1265,7 +1264,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}", "encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       await enrollVerbHandler.processVerb(
@@ -1277,7 +1276,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1298,7 +1297,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session_id1';
       await enrollVerbHandler.processVerb(
@@ -1309,7 +1308,7 @@ void main() {
       await Future.delayed(Duration(milliseconds: 2));
       String denyEnrollmentCommand =
           'enroll:deny:{"enrollmentId":"$enrollmentId"}';
-      enrollVerbParams = getVerbParam(VerbSyntax.enroll, denyEnrollmentCommand);
+      enrollVerbParams = getVerbParam(denyEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1330,7 +1329,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       await enrollVerbHandler.processVerb(
@@ -1346,7 +1345,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1366,7 +1365,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1404,7 +1403,7 @@ void main() {
           AtData()..data = jsonEncode(enrollDataStoreValue.toJson()));
       String totpCommand = 'otp:get';
       HashMap<String, String?> totpVerbParams =
-          getVerbParam(VerbSyntax.otp, totpCommand);
+          getVerbParam(totpCommand);
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
@@ -1417,7 +1416,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi-${Uuid().v4().hashCode}","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       await enrollVerbHandler.processVerb(
@@ -1431,7 +1430,7 @@ void main() {
       Response response = Response();
       String denyEnrollmentCommand =
           'enroll:deny:{"enrollmentId":"$enrollmentId"}';
-      enrollVerbParams = getVerbParam(VerbSyntax.enroll, denyEnrollmentCommand);
+      enrollVerbParams = getVerbParam(denyEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1442,7 +1441,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1460,7 +1459,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1471,7 +1470,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1483,7 +1482,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1494,7 +1493,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:force:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1508,7 +1507,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       inboundConnection.metadata.enrollmentId = enrollmentIdWithManageNamespace;
@@ -1521,7 +1520,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentIdWithManageNamespace"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       expect(
           () async => await enrollVerbHandler.processVerb(
               response, enrollVerbParams, inboundConnection),
@@ -1537,7 +1536,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       inboundConnection.metadata.enrollmentId = enrollmentIdWithManageNamespace;
@@ -1550,7 +1549,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:force:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1562,7 +1561,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1573,7 +1572,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1593,7 +1592,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1605,8 +1604,7 @@ void main() {
       expect(
           () async => await enrollVerbHandler.processVerb(
               response,
-              getVerbParam(VerbSyntax.enroll,
-                  'enroll:deny:{"enrollmentId":"$enrollmentId"}'),
+              getVerbParam('enroll:deny:{"enrollmentId":"$enrollmentId"}'),
               inboundConnection),
           throwsA(predicate((dynamic e) =>
               e is IllegalStateException &&
@@ -1620,7 +1618,7 @@ void main() {
       Response response = Response();
       String denyEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
-      enrollVerbParams = getVerbParam(VerbSyntax.enroll, denyEnrollmentCommand);
+      enrollVerbParams = getVerbParam(denyEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1680,7 +1678,6 @@ void main() {
       await enrollVerbHandler.processVerb(
           Response(),
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:approve:{"enrollmentId":"$targetId",'
               '"encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key",'
               '"encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}'),
@@ -1788,7 +1785,7 @@ void main() {
           AtData()..data = jsonEncode(enrollDataStoreValue.toJson()));
       String totpCommand = 'otp:get';
       HashMap<String, String?> totpVerbParams =
-          getVerbParam(VerbSyntax.otp, totpCommand);
+          getVerbParam(totpCommand);
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
@@ -1801,7 +1798,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi-${Uuid().v4().hashCode}","deviceName":"mydevice","namespaces":{"wavi":"r"},"otp":"$otp","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
       await enrollVerbHandler.processVerb(
@@ -1818,7 +1815,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1829,7 +1826,7 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1837,7 +1834,7 @@ void main() {
       String unrevokeEnrollmentCommand =
           'enroll:unrevoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, unrevokeEnrollmentCommand);
+          getVerbParam(unrevokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
@@ -1851,7 +1848,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1862,7 +1859,7 @@ void main() {
       String unrevokeEnrollmentCommand =
           'enroll:unrevoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, unrevokeEnrollmentCommand);
+          getVerbParam(unrevokeEnrollmentCommand);
 
       await expectLater(
           () => enrollVerbHandler.processVerb(
@@ -1880,7 +1877,7 @@ void main() {
       String approveEnrollmentCommand =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollmentCommand);
+          getVerbParam(approveEnrollmentCommand);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session_id';
@@ -1891,14 +1888,14 @@ void main() {
       String revokeEnrollmentCommand =
           'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, revokeEnrollmentCommand);
+          getVerbParam(revokeEnrollmentCommand);
       await enrollVerbHandler.processVerb(
           response, enrollVerbParams, inboundConnection);
       expect(jsonDecode(response.data!)['enrollmentId'], enrollmentId);
       expect(jsonDecode(response.data!)['status'], 'revoked');
       String unrevokeEnrollmentCommand = 'enroll:unrevoke:{"enrollmentId":""}';
       enrollVerbParams =
-          getVerbParam(VerbSyntax.enroll, unrevokeEnrollmentCommand);
+          getVerbParam(unrevokeEnrollmentCommand);
       expect(
           () => enrollVerbHandler.processVerb(
               response, enrollVerbParams, inboundConnection),
@@ -1915,7 +1912,7 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -1927,7 +1924,7 @@ void main() {
           ',"encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key",'
           '"apkamKeysExpiryInMillis":1000}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -1945,7 +1942,7 @@ void main() {
       String approveEnrollment =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
       HashMap<String, String?> approveEnrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollment);
+          getVerbParam(approveEnrollment);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       enrollVerbHandler =
@@ -2014,32 +2011,32 @@ void main() {
       ];
       evh.maxDelayInMillis = EnrollVerbHandler.initialDelayInMilliseconds * 10;
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds);
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds * 2);
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds * 3);
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds * 5);
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds * 8);
 
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest('123'));
+      evp = getVerbParam(makeEnrollRequest('123'));
       await swallow(() => evh.processVerb(response, evp, inboundConnection));
       expect(evh.getEnrollmentResponseDelayInMilliseconds(),
           EnrollVerbHandler.initialDelayInMilliseconds * 10);
@@ -2048,10 +2045,10 @@ void main() {
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       await otpVerbHandler.processVerb(
-          response, getVerbParam(VerbSyntax.otp, 'otp:get'), inboundConnection);
+          response, getVerbParam('otp:get'), inboundConnection);
 
       inboundConnection.metaData.isAuthenticated = false;
-      evp = getVerbParam(VerbSyntax.enroll, makeEnrollRequest(response.data!));
+      evp = getVerbParam(makeEnrollRequest(response.data!));
       await evh.processVerb(response, evp, inboundConnection);
       Map<String, dynamic> enrollmentResponse = jsonDecode(response.data!);
       expect(enrollmentResponse['status'], 'pending');
@@ -2134,7 +2131,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"device-1","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2143,14 +2140,14 @@ void main() {
           response, enrollmentRequestVerbParams, inboundConnection);
       String enrollmentId_1 = jsonDecode(response.data!)['enrollmentId'];
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"device-2","namespaces":{"buzz":"r"},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -2173,7 +2170,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"device-1","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2182,14 +2179,14 @@ void main() {
           response, enrollmentRequestVerbParams, inboundConnection);
       String enrollmentId_1 = jsonDecode(response.data!)['enrollmentId'];
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       enrollmentRequest =
           'enroll:request:{"appName":"buzz","deviceName":"device-1","namespaces":{"buzz":"r"},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -2230,7 +2227,7 @@ void main() {
 
       String enrollmentRequest = 'enroll:fetch:{"enrollmentId":"123"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       await enrollVerbHandler.processVerb(
           response, enrollmentRequestVerbParams, inboundConnection);
       Map enrollmentResponse = jsonDecode(response.data!);
@@ -2269,7 +2266,7 @@ void main() {
       await handler.processVerb(
           response,
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:fetch:{"enrollmentId":"$targetId"}'),
+              'enroll:fetch:{"enrollmentId":"$targetId"}'),
           inboundConnection);
       return jsonDecode(response.data!);
     }
@@ -2283,8 +2280,7 @@ void main() {
       await expectLater(
           handler.processVerb(
               Response(),
-              getVerbParam(VerbSyntax.enroll,
-                  'enroll:fetch:{"enrollmentId":"$targetId"}'),
+              getVerbParam('enroll:fetch:{"enrollmentId":"$targetId"}'),
               inboundConnection),
           throwsA(isA<UnAuthorizedException>()));
     }
@@ -2335,8 +2331,7 @@ void main() {
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager)
               .processVerb(
                   Response(),
-                  getVerbParam(VerbSyntax.enroll,
-                      'enroll:fetch:{"enrollmentId":"root1"}'),
+                  getVerbParam('enroll:fetch:{"enrollmentId":"root1"}'),
                   inboundConnection),
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
@@ -2448,7 +2443,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"deviceName":"mydevice","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2469,7 +2464,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","namespaces":{"wavi":"r"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2490,7 +2485,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice", "namespaces":{"wavi":"r"}}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2511,14 +2506,14 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi1","deviceName":"mydevice1","namespaces":{"buzz":"r"},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -2538,14 +2533,14 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi1","deviceName":"mydevice1","namespaces":{"buzz":"r"},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","metadata":{"keyPackage":{"v":1,"keys":[]}}}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -2567,14 +2562,14 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi1","deviceName":"mydevice1","namespaces":{},"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -2595,7 +2590,7 @@ void main() {
       String enrollmentRequest =
           'enroll:approve:{"encryptedDefaultEncryptionPrivateKey": "dummy_encrypted_default_encryption_private_key","encryptedDefaultSelfEncryptionKey":"dummy_encrypted_default_self_encryption_key"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2617,7 +2612,7 @@ void main() {
       String enrollmentRequest =
           'enroll:approve:{"enrollmentId":"abc123", "encryptedDefaultSelfEncryptionKey":"dummy_encrypted_default_self_encryption_key"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -2640,7 +2635,7 @@ void main() {
       String enrollmentRequest =
           'enroll:approve:{"enrollmentId":"abc123","encryptedDefaultEncryptionPrivateKey": "dummy_encrypted_default_encryption_private_key"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       EnrollVerbHandler enrollVerbHandler =
@@ -3361,7 +3356,7 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -3373,7 +3368,7 @@ void main() {
           ',"apkamPublicKey":"lorem_apkam"'
           ',"encryptedAPKAMSymmetricKey": "ipsum_apkam"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -3398,7 +3393,7 @@ void main() {
       String approveEnrollment =
           'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey": "dummy_encrypted_default_encryption_private_key","encryptedDefaultSelfEncryptionKey":"dummy_encrypted_default_self_encryption_key"}';
       HashMap<String, String?> approveEnrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, approveEnrollment);
+          getVerbParam(approveEnrollment);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       enrollVerbHandler =
@@ -3412,7 +3407,7 @@ void main() {
 
       enrollmentRequest = 'enroll:revoke:{"enrollmentId":"$enrollmentId"}';
       HashMap<String, String?> revokeEnrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -3428,7 +3423,7 @@ void main() {
 
       enrollmentRequest = 'enroll:delete:{"enrollmentId":"$enrollmentId"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -3454,7 +3449,7 @@ void main() {
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
       HashMap<String, String?> otpVerbParams =
-          getVerbParam(VerbSyntax.otp, 'otp:get');
+          getVerbParam('otp:get');
       OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
       await otpVerbHandler.processVerb(
           response, otpVerbParams, inboundConnection);
@@ -3466,7 +3461,7 @@ void main() {
           ',"apkamPublicKey":"lorem_apkam"'
           ',"encryptedAPKAMSymmetricKey": "ipsum_apkam"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = false;
       EnrollVerbHandler enrollVerbHandler =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -3490,7 +3485,7 @@ void main() {
 
       enrollmentRequest = 'enroll:deny:{"enrollmentId":"$enrollmentId"}';
       HashMap<String, String?> denyEnrollmentVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -3506,7 +3501,7 @@ void main() {
 
       enrollmentRequest = 'enroll:delete:{"enrollmentId":"$enrollmentId"}';
       HashMap<String, String?> verbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.sessionID = 'dummy_session';
@@ -3659,7 +3654,7 @@ void main() {
       await etu.evh.processVerb(
           Response(),
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+              'enroll:request:${jsonEncode(ep.toJson())}'),
           inboundConnection);
     }
 
@@ -3787,7 +3782,7 @@ void main() {
       await etu.evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:approve:${jsonEncode(approve.toJson())}'),
+              'enroll:approve:${jsonEncode(approve.toJson())}'),
           inboundConnection);
       expect(r.isError, false);
 
@@ -3900,7 +3895,7 @@ void main() {
       await etu.evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:request:${jsonEncode(reqJson)}'),
+              'enroll:request:${jsonEncode(reqJson)}'),
           inboundConnection);
       expect(r.isError, false);
       final enId = jsonDecode(r.data!)['enrollmentId'];
@@ -3948,7 +3943,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
         r,
-        getVerbParam(VerbSyntax.enroll, 'enroll:update:${jsonEncode(p.toJson())}'),
+        getVerbParam('enroll:update:${jsonEncode(p.toJson())}'),
         inboundConnection,
       );
       return r;
@@ -4106,7 +4101,6 @@ void main() {
         etu.evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:update:${jsonEncode((EnrollParams()
                     ..enrollmentId = enId
                     ..metadata = {'anything': 'at all'})
@@ -4317,7 +4311,7 @@ void main() {
       await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection,
       );
 

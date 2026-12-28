@@ -56,7 +56,7 @@ void main() {
       inboundConnection.metadata.enrollmentId = callerId;
       final response = Response();
       await enrollVerbHandler.processVerb(response,
-          getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+          getVerbParam('enroll:list'), inboundConnection);
       expect(response.isError, isFalse, reason: '${response.errorMessage}');
       return jsonDecode(response.data!) as Map<String, dynamic>;
     }

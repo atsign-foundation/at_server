@@ -48,7 +48,7 @@ void main() {
       // Verify Notification is inserted into keystore
       var notifyListVerbHandler =
           NotifyListVerbHandler(keyValueStore, notificationManager);
-      var notifyListParams = getVerbParam(NotifyList().syntax(), 'notify:list');
+      var notifyListParams = getVerbParam('notify:list');
       await notifyListVerbHandler.processVerb(
           response, notifyListParams, atConnection);
 
@@ -60,7 +60,7 @@ void main() {
 
       await notifyDeleteHandler.processVerb(
           response,
-          getVerbParam(NotifyRemove().syntax(), 'notify:remove:122'),
+          getVerbParam('notify:remove:122'),
           atConnection);
       expect(response.data, 'success');
 

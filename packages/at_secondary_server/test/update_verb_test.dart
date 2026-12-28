@@ -73,10 +73,8 @@ void main() {
   });
   group('A group of update verb regex test', () {
     test('test update key-value', () {
-      var verb = Update();
       var command = 'update:location$alice california';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.atSign], 'alice');
       expect(paramsMap[AtConstants.forAtSign], isNull);
@@ -84,10 +82,8 @@ void main() {
     });
 
     test('test update local key-value with self atsign', () {
-      var verb = Update();
       var command = 'update:$alice:location$alice california';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'alice');
       expect(paramsMap[AtConstants.atSign], 'alice');
@@ -95,10 +91,8 @@ void main() {
     });
 
     test('test update key-value with another user atsign', () {
-      var verb = Update();
       var command = 'update:@bob:location$alice california';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'alice');
@@ -106,10 +100,8 @@ void main() {
     });
 
     test('test update local key-value with public', () {
-      var verb = Update();
       var command = 'update:public:location$alice new york';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], isNull);
       expect(paramsMap[AtConstants.atSign], 'alice');
@@ -117,31 +109,25 @@ void main() {
     });
 
     test('test update local key-value with private key', () {
-      var verb = Update();
       var command =
           'update:privatekey:at_pkam_publickey MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIB';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'privatekey:at_pkam_publickey');
       expect(paramsMap[AtConstants.atValue],
           'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIB');
     });
 
     test('test update verb with emoji', () {
-      var verb = Update();
       var command = 'update:public:phone@🦄 emoji';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'phone');
       expect(paramsMap[AtConstants.atSign], '🦄');
       expect(paramsMap[AtConstants.atValue], 'emoji');
     });
 
     test('test update verb with emoji', () {
-      var verb = Update();
       var command = 'update:@🦓:phone@🦄 emoji';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.forAtSign], '🦓');
       expect(paramsMap[AtConstants.atKey], 'phone');
       expect(paramsMap[AtConstants.atSign], '🦄');
@@ -149,29 +135,23 @@ void main() {
     });
 
     test('test update with multiple : in key - should fail', () {
-      var verb = Update();
       var command = 'update:ttl:1:public:location:city$alice Hyderabad:TG';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update key- no atsign', () {
-      var verb = Update();
       var command = 'update:location us';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
     });
 
     test('test update key- key with colon - should fail', () {
-      var verb = Update();
       var command = 'update:location:local us';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -217,11 +197,9 @@ void main() {
     });
 
     test('update verb with upper case', () {
-      var verb = Update();
       var command = 'UPDATE:@bob:location$alice US';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'alice');
@@ -229,11 +207,9 @@ void main() {
     });
 
     test('update verb and value with mixed case', () {
-      var verb = Update();
       var command = 'UpDaTe:@bob:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'alice');
@@ -243,81 +219,65 @@ void main() {
 
   group('A group of update verb regex - invalid syntax', () {
     test('test update with ttl with no value', () {
-      var verb = Update();
       var command = 'update:ttl::public:location:city$alice Hyderabad:TG';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update with ttb with no value', () {
-      var verb = Update();
       var command = 'update:ttb::public:location:city$alice Hyderabad:TG';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update with two colons beside - invalid syntax', () {
-      var verb = Update();
       var command = 'update::location:city$alice Hyderabad:TG';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update with @ suffixed in atsign - invalid syntax', () {
-      var verb = Update();
       var command = 'update:location:city$alice@ Hyderabad:TG';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update key- no value', () {
-      var verb = Update();
       var command = 'update:location$alice ';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update key- invalid keyword', () {
-      var verb = Update();
       var command = 'updatee:location$alice us';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update verb - no key', () {
-      var verb = Update();
       var command = 'update: us';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update verb - with public and private for atSign', () {
-      var verb = Update();
       var command = 'update:public:@kevin:location@bob us';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -340,11 +300,9 @@ void main() {
 
   group('group of positive unit test around ttl and ttb', () {
     test('test update with ttl and ttb with values', () {
-      var verb = Update();
       var command =
           'update:ttl:20000:ttb:20000:public:location.city$alice Hyderabad:TG';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location.city');
       expect(paramsMap[AtConstants.ttl], '20000');
       expect(paramsMap[AtConstants.ttb], '20000');
@@ -353,11 +311,9 @@ void main() {
     });
 
     test('adding ttl to the update verb', () {
-      var verb = Update();
       var command = 'UpDaTe:ttl:100:@bob:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttl], '100');
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
@@ -366,11 +322,9 @@ void main() {
     });
 
     test('adding ttb to the update verb', () {
-      var verb = Update();
       var command = 'UpDaTe:ttb:150:@bob:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttb], '150');
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
@@ -379,11 +333,9 @@ void main() {
     });
 
     test('adding ttl and ttb to the update verb', () {
-      var verb = Update();
       var command = 'UpDaTe:ttl:300:ttb:150:@bob:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttl], '300');
       expect(paramsMap[AtConstants.ttb], '150');
       expect(paramsMap[AtConstants.atKey], 'location');
@@ -393,11 +345,9 @@ void main() {
     });
 
     test('adding ttl and ttb to the update verb with public key', () {
-      var verb = Update();
       var command = 'UpDaTe:ttl:300:ttb:150:public:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttl], '300');
       expect(paramsMap[AtConstants.ttb], '150');
       expect(paramsMap[AtConstants.atKey], 'location');
@@ -406,11 +356,9 @@ void main() {
     });
 
     test('adding 0 ttl and ttb to the update verb with public key', () {
-      var verb = Update();
       var command = 'UpDaTe:ttl:0:ttb:0:public:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttl], '0');
       expect(paramsMap[AtConstants.ttb], '0');
       expect(paramsMap[AtConstants.atKey], 'location');
@@ -420,6 +368,8 @@ void main() {
   });
 
   group('group of negative tests around ttl and ttb', () {
+    final Matcher isRefused = throwsA(isA<InvalidSyntaxException>());
+
     test('ttl starting with -1', () {
       var command = 'UpDaTe:ttl:-1:@bob:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
@@ -430,8 +380,7 @@ void main() {
         notificationManager,
         alice,
       );
-      Map parsed = handler.parse(command);
-      expect(parsed['ttl'], '-1');
+      expect(() => handler.parse(command), isRefused);
     });
 
     test('ttb starting with -1', () {
@@ -444,8 +393,7 @@ void main() {
         notificationManager,
         alice,
       );
-      Map parsed = handler.parse(command);
-      expect(parsed['ttb'], '-1');
+      expect(() => handler.parse(command), isRefused);
     });
 
     test('ttl and ttb starting with negative value -1', () {
@@ -458,9 +406,7 @@ void main() {
         notificationManager,
         alice,
       );
-      Map parsed = handler.parse(command);
-      expect(parsed['ttl'], '-1');
-      expect(parsed['ttb'], '-1');
+      expect(() => handler.parse(command), isRefused);
     });
 
     test('ttl with no value - invalid syntax', () {
@@ -514,12 +460,10 @@ void main() {
 
   group('a group of positive tests around ttr and ccd', () {
     test('adding ttr and ccd true to the update verb with public key', () {
-      var verb = Update();
       var command =
           'UpDaTe:ttr:1000:ccd:true:public:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttr], '1000');
       expect(paramsMap[AtConstants.ccd], 'true');
       expect(paramsMap[AtConstants.atKey], 'location');
@@ -528,12 +472,10 @@ void main() {
     });
 
     test('adding ttr and ccd false to the update verb with public key', () {
-      var verb = Update();
       var command =
           'UpDaTe:ttr:1000:ccd:false:public:location$alice Hyderabad,TG';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.ttr], '1000');
       expect(paramsMap[AtConstants.ccd], 'false');
       expect(paramsMap[AtConstants.atKey], 'location');
@@ -553,15 +495,8 @@ void main() {
         notificationManager,
         alice,
       );
-      var response = Response();
-      var verbParams = handler.parse(command);
-      var atConnection = InboundConnectionImpl(mockSocket, null);
-      await expectLater(
-          handler.processVerb(response, verbParams, atConnection),
-          throwsA(predicate((dynamic e) =>
-              e is InvalidSyntaxException &&
-              e.message ==
-                  'Valid values for TTR are -1 and greater than or equal to 0')));
+      expect(() => handler.parse(command),
+          throwsA(isA<InvalidSyntaxException>()));
     });
 
     test('ccd with invalid value', () {
@@ -1457,7 +1392,7 @@ void main() {
         () async {
       String updateCommand = 'update:$alice:dummykey.wavi$alice dummyValue';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1483,7 +1418,7 @@ void main() {
       inboundConnection.metadata.authType = AuthType.apkam;
       String updateCommand = 'update:$alice:dummykey.wavi$alice dummyValue';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1533,7 +1468,7 @@ void main() {
 
         String updateCommand = 'update:$alice:dummykey.wavi$alice dummyValue';
         HashMap<String, String?> updateVerbParams =
-            getVerbParam(VerbSyntax.update, updateCommand);
+            getVerbParam(updateCommand);
         UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
           keyValueStore,
           statsNotificationService,
@@ -1561,7 +1496,7 @@ void main() {
       inboundConnection.metadata.authType = AuthType.cram;
       String updateCommand = 'update:$bob:shared_key$alice shared key value';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1595,7 +1530,7 @@ void main() {
       // Update a key with wavi namespace
       String updateCommand = 'update:$alice:phone.wavi$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1607,7 +1542,7 @@ void main() {
       expect(response.data, isNotNull);
       // Update a key with buzz namespace
       updateCommand = 'update:$alice:phone.buzz$alice 123';
-      updateVerbParams = getVerbParam(VerbSyntax.update, updateCommand);
+      updateVerbParams = getVerbParam(updateCommand);
       updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1641,7 +1576,7 @@ void main() {
       // Update a key with buzz namespace
       String updateCommand = 'update:$alice:phone.buzz$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1677,7 +1612,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:$bob:shared_key$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1710,7 +1645,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:$alice:secret_data$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1743,7 +1678,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:$alice:secret_data$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1781,7 +1716,7 @@ void main() {
       String updateCommand =
           'update:at_connections.bob.alice.at_contact.buzz$alice bob';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1816,7 +1751,7 @@ void main() {
       String updateCommand =
           'update:at_connections.bob.alice.at_contact.buzz$alice bob';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -1850,7 +1785,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:at_connections.bob.alice.buzz$alice bob';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,

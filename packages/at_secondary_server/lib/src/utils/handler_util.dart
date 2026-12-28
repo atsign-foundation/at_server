@@ -1,17 +1,17 @@
 import 'dart:collection';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
-import 'package:at_secondary/src/utils/regex_util.dart' as at_regex;
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_utils/at_utils.dart';
 
-HashMap<String, String?> getVerbParam(String regex, String command) {
-  var regExp = RegExp(regex, caseSensitive: false);
-  var regexMatches = at_regex.getMatches(regExp, command);
-  if (regexMatches.isEmpty) {
+/// The fields of [command], throwing [InvalidSyntaxException] when it is not
+/// one the grammar allows.
+HashMap<String, String?> getVerbParam(String command) {
+  final ParsedCommand parsed = parseCommand(command);
+  if (parsed is! CommandFields) {
     throw InvalidSyntaxException('Syntax Exception');
   }
-  var verbParams = at_regex.processMatches(regexMatches);
-  return verbParams;
+  return parsed.fields;
 }
 
 int validateTTR(int ttrMs) {
