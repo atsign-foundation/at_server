@@ -23,8 +23,8 @@ void main() {
     AtSecondaryServerImpl.getInstance().serverContext = serverContext;
   });
 
-  /// A client wired to [socket] with its listener attached, as `connect()`
-  /// would leave it.
+  /// A client wired to [socket] with its listener attached and awaiting an
+  /// answer.
   OutboundClient clientOn(InjectableSocket socket) {
     var client = OutboundClient(
       InboundConnectionImpl(FakeSocket(), 'alice'),
@@ -35,6 +35,7 @@ void main() {
     )..outboundConnection = OutboundConnectionImpl(socket, 'alice');
     client.messageListener = OutboundMessageListener(client);
     client.messageListener.listen();
+    client.messageListener.beginExchange();
     return client;
   }
 
@@ -157,9 +158,8 @@ void main() {
       await Future.delayed(Duration(milliseconds: 300));
 
       expect(client.outboundConnection!.metaData.isClosed, true,
-          reason: 'messageHandler throws BufferOverFlowException from inside an'
-              ' async onData; runZonedGuarded must route it to the error'
-              ' handler rather than let it become an unhandled rejection');
+          reason: 'an answer longer than the buffer holds must close the'
+              ' connection rather than throw out of the socket callback');
       await expectLater(
           () => client.messageListener.read(maxWaitMilliSeconds: 300),
           throwsA(predicate((dynamic e) => e is AtConnectException)));
@@ -226,7 +226,7 @@ void main() {
 
       expect(await client.messageListener.read(maxWaitMilliSeconds: 300),
           'data:IN_FLIGHT',
-          reason: 'the queue is checked before the connection state, because a'
+          reason: 'the answer is checked before the connection state, because a'
               ' peer that answered and then died has still answered');
     });
   });
@@ -234,11 +234,12 @@ void main() {
   group('a connection that was replaced', () {
     /// Swaps in a new connection and listener exactly as
     /// OutboundClient._createConnectionAndListener does, leaving the previous
-    /// listener still subscribed to the previous socket.
+    /// listener still subscribed to the previous socket, and awaits an answer.
     OutboundClient reconnect(OutboundClient client, InjectableSocket next) {
       client.outboundConnection = OutboundConnectionImpl(next, 'alice');
       client.messageListener = OutboundMessageListener(client);
       client.messageListener.listen();
+      client.messageListener.beginExchange();
       return client;
     }
 
@@ -294,8 +295,8 @@ void main() {
 
       expect(await client.messageListener.read(maxWaitMilliSeconds: 300),
           'data:FROM_THE_NEW_SOCKET',
-          reason: 'the old socket has its own listener and its own queue; its'
-              ' traffic must not surface on the current one');
+          reason: 'the old socket has its own listener; its traffic must not'
+              ' surface on the current one');
     });
   });
 
@@ -315,35 +316,35 @@ void main() {
           reason: 'framing must not depend on how the socket chunks the bytes');
     });
 
-    test('several responses in one socket event are separate answers',
-        () async {
+    test('several responses in one socket event are one answer', () async {
       var socket = InjectableSocket();
       var client = clientOn(socket);
 
       socket.emit('data:A\n@alice@data:B\n@alice@data:C\n@alice@');
       await Future.delayed(Duration(milliseconds: 30));
 
-      expect(await client.messageListener.read(maxWaitMilliSeconds: 500), 'data:A');
-      expect(await client.messageListener.read(maxWaitMilliSeconds: 500), 'data:B');
-      expect(await client.messageListener.read(maxWaitMilliSeconds: 500), 'data:C');
+      expect(
+          await client.messageListener.read(maxWaitMilliSeconds: 500), 'data:A');
+      await expectLater(client.messageListener.read(maxWaitMilliSeconds: 200),
+          throwsA(isA<AtTimeoutException>()),
+          reason: 'one request takes one answer');
     });
 
-    test('events arriving faster than the read poll are all kept', () async {
+    test('of events arriving faster than they are read, the first is the answer',
+        () async {
       var socket = InjectableSocket();
       var client = clientOn(socket);
 
-      // Twenty responses with no yield between them: far more than the 10ms
-      // poll can take one at a time.
       for (var i = 0; i < 20; i++) {
         socket.emit('data:R$i\n@alice@');
       }
       await Future.delayed(Duration(milliseconds: 50));
 
-      for (var i = 0; i < 20; i++) {
-        expect(await client.messageListener.read(maxWaitMilliSeconds: 500),
-            'data:R$i',
-            reason: 'the queue must preserve every message and their order');
-      }
+      expect(await client.messageListener.read(maxWaitMilliSeconds: 500),
+          'data:R0');
+      await expectLater(client.messageListener.read(maxWaitMilliSeconds: 200),
+          throwsA(isA<AtTimeoutException>()),
+          reason: 'one request takes one answer');
     });
 
     test('a zero-length socket event is survivable', () async {

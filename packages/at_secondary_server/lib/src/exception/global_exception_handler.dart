@@ -171,6 +171,8 @@ class GlobalExceptionHandler {
     }
   }
 
+  static final RegExp _lineEnds = RegExp(r'[\r\n]+');
+
   String _getPrompt(AtConnection atConnection) {
     var isAuthenticated = atConnection.metaData.isAuthenticated;
     var atSign = AtSecondaryServerImpl.getInstance().currentAtSign;
@@ -191,11 +193,15 @@ class GlobalExceptionHandler {
     return error_description[errorCode];
   }
 
+  /// Writes the error as one line. The JSON form escapes line ends; in the
+  /// plain form each run of line ends in [errorDescription] is written as a
+  /// space.
   Future<void> _writeToSocket(AtConnection atConnection, String prompt,
       String? errorCode, String errorDescription) async {
     if (atConnection.metaData.clientVersion ==
         AtConnectionMetaData.clientVersionNotAvailable) {
-      await atConnection.write('error:$errorCode-$errorDescription\n$prompt');
+      await atConnection.write('error:$errorCode-'
+        "${errorDescription.replaceAll(_lineEnds, ' ')}\n$prompt");
       return;
     }
     // The JSON encoding of error message is supported by the client versions greater than 3.0.37
@@ -208,6 +214,7 @@ class GlobalExceptionHandler {
       return;
     }
     // Defaults to return the error message in string format if all the conditions fails
-    await atConnection.write('error:$errorCode-$errorDescription\n$prompt');
+    await atConnection.write('error:$errorCode-'
+        "${errorDescription.replaceAll(_lineEnds, ' ')}\n$prompt");
   }
 }
