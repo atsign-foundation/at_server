@@ -15,7 +15,10 @@ class RedisConnectionManager {
 
   RedisConnectionManager._internal();
 
-  Future<bool?> init(String host, int port, String auth) async {
+  /// Opens the pool of connections to the Redis server at [host] and [port],
+  /// which holds at most [maxPoolSize] of them.
+  Future<bool?> init(String host, int port, String auth,
+      {int maxPoolSize = RedisConnectionPool.defaultMaxPoolSize}) async {
     logger.info('initializing redis connection manager');
     _atRedisConfig = AtRedisConfig();
     _atRedisConfig!.host = host;
@@ -24,7 +27,7 @@ class RedisConnectionManager {
     bool? result;
     if (pool == null) {
       //ensures init pool is not called multiple times
-      pool = RedisConnectionPool();
+      pool = RedisConnectionPool(maxPoolSize: maxPoolSize);
       result = await pool!.init(_atRedisConfig);
       logger.info('connection pool init result $result');
     }

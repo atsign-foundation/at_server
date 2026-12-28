@@ -71,9 +71,51 @@ void main() {
       expect(mockConnPool.getUsedSize(), 6);
     });
   });
+
+  group('Given a pool with no size set', () {
+    test('when 15 connections are in use, then a 16th is refused', () async {
+      var pool = MockRedisConnectionPool();
+      await pool.init(AtRedisConfig());
+      for (var i = 0; i < 15; i++) {
+        await pool.getConnection();
+      }
+      expect(pool.getUsedSize(), 15);
+      await expectLater(pool.getConnection(), throwsException);
+    });
+  });
+
+  group('Given a pool of at most 30 connections', () {
+    test('when 30 are in use, then each has its own and a 31st is refused',
+        () async {
+      var pool = MockRedisConnectionPool(maxPoolSize: 30);
+      await pool.init(AtRedisConfig());
+      var connections = <AtRedisConnection>{};
+      for (var i = 0; i < 30; i++) {
+        connections.add(await pool.getConnection());
+      }
+      expect(connections, hasLength(30));
+      await expectLater(pool.getConnection(), throwsException);
+    });
+  });
+
+  test('Given a most of 0, when a pool is made, then it is refused', () {
+    expect(() => MockRedisConnectionPool(maxPoolSize: 0), throwsArgumentError);
+  });
+
+  group('Given a pool of at most 2 connections', () {
+    test('when it starts, then it holds 2', () async {
+      var pool = MockRedisConnectionPool(maxPoolSize: 2);
+      await pool.init(AtRedisConfig());
+      expect(pool.getSize(), 2);
+    });
+  });
 }
 
 class MockRedisConnectionPool extends RedisConnectionPool {
+  MockRedisConnectionPool(
+      {int maxPoolSize = RedisConnectionPool.defaultMaxPoolSize})
+      : super(maxPoolSize: maxPoolSize);
+
   @override
   Future<AtRedisConnection> create(AtRedisConfig atRedisConfig) async {
     return AtRedisConnection();
