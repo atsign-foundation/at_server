@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:at_persistence_root_server/src/redis_connection.dart';
 import 'package:redis/redis.dart';
@@ -8,15 +9,22 @@ import 'package:at_utils/at_logger.dart';
 class RedisConnectionPool {
   final List<AtRedisConnection> _usedConnections = [];
   final List<AtRedisConnection> _pooledConnections = [];
+  /// The most connections a pool holds when no size is given.
+  static const int defaultMaxPoolSize = 15;
+
   final int _initialPoolSize = 5;
-  final int _maxPoolSize = 15;
+  final int _maxPoolSize;
   AtRedisConfig? _atRedisConfig;
   final logger = AtSignLogger('RedisConnectionPool');
+
+  /// A pool that holds at most [maxPoolSize] connections.
+  RedisConnectionPool({int maxPoolSize = defaultMaxPoolSize})
+      : _maxPoolSize = maxPoolSize;
 
   Future<bool> init(AtRedisConfig? atRedisConfig) async {
     _atRedisConfig = atRedisConfig;
     logger.info('initializing redis connection pool');
-    for (var i = 0; i < _initialPoolSize; i++) {
+    for (var i = 0; i < min(_initialPoolSize, _maxPoolSize); i++) {
       var conn = await create(atRedisConfig!);
       _pooledConnections.add(conn);
     }
