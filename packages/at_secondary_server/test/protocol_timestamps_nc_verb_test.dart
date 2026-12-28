@@ -110,7 +110,7 @@ void main() {
               'it becomes available, so ttl spans availableAt→expiresAt');
     });
 
-    test('asserted cAt on an EXISTING key overwrites stored createdAt',
+    test('asserted cAt on an EXISTING key leaves stored createdAt unchanged',
         () async {
       await updateHandler.process(
           'update:@bob:phone.wavi$alice hello', inboundConnection);
@@ -121,8 +121,8 @@ void main() {
           'update:cAt:$cAtWire:@bob:phone.wavi$alice hello2',
           inboundConnection);
       final meta = await llookupAllAtMetaData('@bob:phone.wavi$alice');
-      expect(meta.createdAt, cAtStored,
-          reason: 'an explicit cAt assertion wins on update as on create');
+      expect(meta.createdAt, original.createdAt,
+          reason: 'a cAt is taken only by the write that creates the record');
     });
 
     test('without assertions, behaviour is unchanged: createdAt preserved, '
