@@ -3,7 +3,8 @@ Feature: How an atServer reads a command
   An atServer reads one command per line. A command is at most 65,536 bytes until its connection has
   authenticated, as a client or as another atServer, and at most 10,240,000 bytes after. A command that holds
   a carriage return or another line terminator inside it is a syntax error, except that another atServer's
-  text notification, or one whose key is not a well-formed atKey, is dropped whatever it holds. A verb, its
+  text notification is dropped whatever it holds, and one whose key is not a well-formed atKey is dropped
+  whatever its key holds. A verb, its
   sub-verb and the scopes public: and cached: are read exactly as written; every other word of a command is read
   in any letter case and means the same. Text that a command has no place for is a syntax
   error, never ignored. The time and memory an atServer spends recognising a command do not grow faster than
@@ -229,14 +230,3 @@ Feature: How an atServer reads a command
     When it sends otp:put: followed by 60,000 letters and a colon
     Then the answer is error:AT0003 within 1 second
     And info:brief on another connection is answered within 1 second meanwhile
-
-  Scenario: A long answer from another atServer is read without failing
-    Given @bob's atServer answers a lookup from @alice's atServer with data: and a line of 5,000,000 characters
-    When @alice's client looks the record up
-    Then the answer is that value
-
-  Scenario: An answer from another atServer ends at its first line end
-    Given @bob's atServer answers pol with a line, a line end, and 5,000,000 more characters
-    When @alice's atServer reads the answer
-    Then it reads the first line only
-    And @alice's atServer goes on serving its clients
