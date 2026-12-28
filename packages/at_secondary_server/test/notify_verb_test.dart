@@ -15,14 +15,12 @@ import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/info_verb_handler.dart';
-import 'package:at_secondary/src/verb/handler/notify_all_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_fetch_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_list_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_remove_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_status_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
-import 'package:crypton/crypton.dart';
 import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
@@ -680,17 +678,12 @@ void main() {
   });
 
   group(
-      'A group of test to verify authorization check for notify and notify all verbs',
+      'A group of test to verify authorization check for the notify verb',
       () {
     late NotifyVerbHandler notifyVerbHandler;
-    late NotifyAllVerbHandler notifyAllVerbHandler;
     setUp(() async {
       await verbTestsSetUp();
       notifyVerbHandler = NotifyVerbHandler(
-        keyValueStore,
-        notificationManager,
-      );
-      notifyAllVerbHandler = NotifyAllVerbHandler(
         keyValueStore,
         notificationManager,
       );
@@ -848,46 +841,12 @@ void main() {
                   'Connection with enrollment ID $enrollmentId is not authorized to notify key: @bob:somekey$alice')));
     });
     test(
-        'A test to verify notify all is allowed on a key with apkam enrollment with write access',
+        'A test to verify notify is denied on a key with apkam enrollment with read access',
         () async {
       Response response = Response();
-      String notifyAllCommand = 'notify:all:[@bob,@colin]:phone.wavi$alice';
-      HashMap<String, String?> notifyAllVerbParams =
-          getVerbParam(VerbSyntax.notifyAll, notifyAllCommand);
-      inboundConnection.metadata.isAuthenticated = true;
-      inboundConnection.metadata.authType = AuthType.cram;
-      final enrollJson = {
-        'sessionId': '123',
-        'appName': 'wavi',
-        'deviceName': 'pixel',
-        'namespaces': {'wavi': 'rw'},
-        'apkamPublicKey': 'testPublicKeyValue',
-        'requestType': 'newEnrollment',
-        'approval': {'state': 'approved'}
-      };
-      var enrollmentId = Uuid().v4();
-      inboundConnection.metadata.enrollmentId = enrollmentId;
-      inboundConnection.metadata.authType = AuthType.apkam;
-      var keyName = '$enrollmentId.new.enrollments.__manage$alice';
-      await keyValueStore.put(
-        keyName,
-        AtData()..data = jsonEncode(enrollJson),
-      );
-      var keyPair = RSAKeypair.fromRandom();
-      AtSecondaryServerImpl.getInstance().signingKey =
-          keyPair.privateKey.toString();
-      await notifyAllVerbHandler.processVerb(
-          response, notifyAllVerbParams, inboundConnection);
-      expect(response.isError, false);
-      expect(response.data, isNotNull);
-    });
-    test(
-        'A test to verify notify all is denied on a key with apkam enrollment with read access',
-        () async {
-      Response response = Response();
-      String notifyAllCommand = 'notify:all:[@bob,@colin]:phone.wavi$alice';
-      HashMap<String, String?> notifyAllVerbParams =
-          getVerbParam(VerbSyntax.notifyAll, notifyAllCommand);
+      String notifyCommand = 'notify:$bob:phone.wavi$alice';
+      HashMap<String, String?> notifyVerbParams =
+          getVerbParam(VerbSyntax.notify, notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       final enrollJson = {
@@ -907,53 +866,65 @@ void main() {
         keyName,
         AtData()..data = jsonEncode(enrollJson),
       );
-      var keyPair = RSAKeypair.fromRandom();
-      AtSecondaryServerImpl.getInstance().signingKey =
-          keyPair.privateKey.toString();
       expect(
-          () async => await notifyAllVerbHandler.processVerb(
-              response, notifyAllVerbParams, inboundConnection),
+          () async => await notifyVerbHandler.processVerb(
+              response, notifyVerbParams, inboundConnection),
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
                   'Connection with enrollment ID $enrollmentId is not authorized to notify key: @bob:phone.wavi$alice')));
     });
-    test(
-        'A test to verify notify all is denied on a key with apkam enrollment with no namespace access',
-        () async {
-      Response response = Response();
-      String notifyAllCommand = 'notify:all:[@bob,@colin]:phone.wavi$alice';
-      HashMap<String, String?> notifyAllVerbParams =
-          getVerbParam(VerbSyntax.notifyAll, notifyAllCommand);
-      inboundConnection.metadata.isAuthenticated = true;
-      inboundConnection.metadata.authType = AuthType.cram;
-      final enrollJson = {
-        'sessionId': '123',
-        'appName': 'wavi',
-        'deviceName': 'pixel',
-        'namespaces': {'buzz': 'rw'},
-        'apkamPublicKey': 'testPublicKeyValue',
-        'requestType': 'newEnrollment',
-        'approval': {'state': 'approved'}
+
+    group('notify: judges the key it is asked to send', () {
+      const enrollments = <String, Map<String, String>?>{
+        'cram': null,
+        'chat.myapp:r': {'chat.myapp': 'r'},
+        'chat.myapp:rw': {'chat.myapp': 'rw'},
+        '*:rw': {'*': 'rw'},
       };
-      var enrollmentId = Uuid().v4();
-      inboundConnection.metadata.enrollmentId = enrollmentId;
-      inboundConnection.metadata.authType = AuthType.apkam;
-      var keyName = '$enrollmentId.new.enrollments.__manage$alice';
-      await keyValueStore.put(
-        keyName,
-        AtData()..data = jsonEncode(enrollJson),
-      );
-      var keyPair = RSAKeypair.fromRandom();
-      AtSecondaryServerImpl.getInstance().signingKey =
-          keyPair.privateKey.toString();
-      expect(
-          () async => await notifyAllVerbHandler.processVerb(
-              response, notifyAllVerbParams, inboundConnection),
-          throwsA(predicate((dynamic e) =>
-              e is UnAuthorizedException &&
-              e.message ==
-                  'Connection with enrollment ID $enrollmentId is not authorized to notify key: @bob:phone.wavi$alice')));
+      // FROZEN: whether each of the enrollments above, in that order, may
+      // notify the key.
+      const mayNotify = <String, List<bool>>{
+        '@bob:msg.chat.myapp': [true, false, true, true],
+        '@bob:x.other': [true, false, false, true],
+        '@bob:shared_key': [true, false, true, true],
+        '@bob:shared_key.bob': [true, false, false, true],
+        '@alice:signing_privatekey': [true, false, false, false],
+      };
+
+      for (final (
+            int column,
+            MapEntry(key: name, value: namespaces)
+          ) in enrollments.entries.indexed) {
+        test('for $name', () async {
+          inboundConnection.metadata
+            ..isAuthenticated = true
+            ..authType = AuthType.cram;
+          if (namespaces != null) {
+            inboundConnection.metadata
+              ..authType = AuthType.apkam
+              ..enrollmentId = await createAndPersistAnEnrollment(
+                  'myapp', 'pixel', namespaces);
+          }
+
+          for (final MapEntry(key: key, value: allowed) in mayNotify.entries) {
+            final int before = (await notifStore.iterate().toList()).length;
+            Future<void> notify() => notifyVerbHandler.processInternal(
+                'notify:$key$alice:v', inboundConnection);
+
+            if (allowed[column]) {
+              await notify();
+            } else {
+              await expectLater(notify(), throwsA(isA<UnAuthorizedException>()),
+                  reason: '$key for $name');
+            }
+
+            expect((await notifStore.iterate().toList()).length,
+                before + (allowed[column] ? 1 : 0),
+                reason: '$key for $name');
+          }
+        });
+      }
     });
   });
   group(
@@ -1668,31 +1639,21 @@ void main() {
     });
     tearDown(() async => await verbTestsTearDown());
 
-    final rows = [
-      (
-        'notify:messageType:text:@bob:hello',
-        'notify:messageType:key:@bob:phone.wavi$alice',
-        () => NotifyVerbHandler(keyValueStore, notificationManager),
-      ),
-      (
-        'notify:all:messageType:text:@bob,@carol:hello',
-        'notify:all:messageType:key:@bob,@carol:phone.wavi$alice',
-        () => NotifyAllVerbHandler(keyValueStore, notificationManager),
-      ),
-    ];
-    for (final (command, keyCommand, handler) in rows) {
-      test(command, () async {
-        await expectLater(
-            handler().processInternal(command, inboundConnection),
-            throwsA(isA<InvalidSyntaxException>().having((e) => e.message,
-                'message', 'messageType:text is no longer supported')));
-        expect(await notifStore.iterate().toList(), isEmpty);
+    test('notify:messageType:text:@bob:hello', () async {
+      NotifyVerbHandler handler() =>
+          NotifyVerbHandler(keyValueStore, notificationManager);
+      await expectLater(
+          handler().processInternal(
+              'notify:messageType:text:@bob:hello', inboundConnection),
+          throwsA(isA<InvalidSyntaxException>().having((e) => e.message,
+              'message', 'messageType:text is no longer supported')));
+      expect(await notifStore.iterate().toList(), isEmpty);
 
-        await handler().processInternal(keyCommand, inboundConnection);
-        expect(await notifStore.iterate().toList(), isNotEmpty,
-            reason: 'control: the same command with a key is stored');
-      });
-    }
+      await handler().processInternal(
+          'notify:messageType:key:@bob:phone.wavi$alice', inboundConnection);
+      expect(await notifStore.iterate().toList(), isNotEmpty,
+          reason: 'control: the same command with a key is stored');
+    });
   });
 
   group('info lists notify.text as Retired', () {

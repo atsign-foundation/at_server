@@ -1,4 +1,6 @@
 ## 6.0.0
+- ⚠️ BREAKING: `NotifyAll` and `Subcommand.all` are removed: an atServer no
+  longer serves `notify:all`.
 - ⚠️ BREAKING: the stream verb is removed, with `StreamVerb` and
   `AtConnectionMetaData.isStream` and `streamId`; `acceptRequests` no longer
   takes a stream callback.
@@ -9,10 +11,9 @@
 - docs: every form of `info`, `info:brief` included, lists `features`. The
   `Info` dartdoc points at at_commons' `InfoFeature`, `InfoFeatureStatus` and
   `InfoFeatures` for their names, statuses and how to read them. The `Notify`
-  dartdoc describes `eAtn` and `eph`, and the `NotifyAll` dartdoc says
-  `notify:all` is deprecated: send a `notify` to each recipient instead.
-- docs: the `Notify` and `NotifyAll` dartdocs say `messageType:text` is
-  refused, and that `info` lists `notify.text` as Retired.
+  dartdoc describes `eAtn` and `eph`.
+- docs: the `Notify` dartdoc says `messageType:text` is refused, and that
+  `info` lists `notify.text` as Retired.
 - build: `at_commons` to `^5.24.0`, which lists `enroll:infons`, `otp:list`
   and `otp:delete`, and defines `eAtn`, `eph` and the `info` features. The
   `Enroll` verb takes its syntax from at_commons unchanged again; the local

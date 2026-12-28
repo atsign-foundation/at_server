@@ -1,12 +1,12 @@
 Feature: Text notifications are retired
 
   messageType:text notifications are no longer accepted. A client's notify
-  or notify:all with messageType:text is refused with AT0003 and nothing is
-  stored. A text notification that another atServer, proved by pol,
-  delivers is dropped: nothing is stored, this atServer logs a warning, and
-  the sending atServer is answered data:success, so it neither retries nor
-  holds back later notifications. info and info:brief list notify.text as
-  Retired. Text notifications already stored still list and fetch.
+  with messageType:text is refused with AT0003 and nothing is stored. A
+  text notification that another atServer, proved by pol, delivers is
+  dropped: nothing is stored, this atServer logs a warning, and the sending
+  atServer is answered data:success, so it neither retries nor holds back
+  later notifications. info and info:brief list notify.text as Retired. Text
+  notifications already stored still list and fetch.
 
   Races: the check reads only the request.
   Replay: nothing is stored for a refused or dropped text notification.
@@ -22,9 +22,8 @@ Feature: Text notifications are retired
     And nothing is stored
 
     Examples:
-      | command                                       |
-      | notify:messageType:text:@bob:hello            |
-      | notify:all:messageType:text:@bob,@carol:hello |
+      | command                            |
+      | notify:messageType:text:@bob:hello |
 
   Scenario Outline: Another atServer's text notification is dropped
     Given a peer that has proved itself as @bob by pol

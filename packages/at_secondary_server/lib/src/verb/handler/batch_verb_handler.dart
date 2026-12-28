@@ -125,7 +125,8 @@ class BatchVerbHandler extends AbstractVerbHandler {
     final bool carried = handler is LookupVerbHandler ||
         handler is LocalLookupVerbHandler ||
         handler is ProxyLookupVerbHandler ||
-        handler is NotifyVerbHandler ||
+        handler is NotifyVerbHandler &&
+            !NotifyVerbHandler.isNotifyAll(command) ||
         handler is UpdateVerbHandler ||
         handler is UpdateMetaVerbHandler ||
         handler is DeleteVerbHandler;
