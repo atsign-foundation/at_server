@@ -76,7 +76,6 @@ void main() {
       () {
     for (final command in [
       'notify:update:messageType:key:$over:phone.wavi@alice:v',
-      'notify:all:@bob,$over:phone.wavi@alice:v',
       'update:$over:phone.wavi@alice v',
       'update:$over:shared_key.bob@alice v',
       'update:phone.wavi$over v',
@@ -123,12 +122,6 @@ void main() {
     test('notify:update:messageType:key:@max:phone.wavi@alice:v', () async {
       await send(
           'notify:update:messageType:key:$max:phone.wavi@alice:v', connection);
-      expect(await sentTo(max), [NotificationStatus.queued]);
-    });
-
-    test('notify:all:@bob,@max:phone.wavi@alice:v', () async {
-      await send('notify:all:@bob,$max:phone.wavi@alice:v', connection);
-      expect(await sentTo('@bob'), [NotificationStatus.queued]);
       expect(await sentTo(max), [NotificationStatus.queued]);
     });
 

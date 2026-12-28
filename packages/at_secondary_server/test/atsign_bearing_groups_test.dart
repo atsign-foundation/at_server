@@ -31,8 +31,6 @@ final Map<String, String> commands = {
       'notify:update:messageType:key:$over:phone.wavi@alice:v',
   'NotifyVerbHandler.atSign':
       'notify:update:messageType:key:@bob:phone.wavi$over:v',
-  'NotifyAllVerbHandler.forAtSign': 'notify:all:@bob,$over:phone.wavi@alice:v',
-  'NotifyAllVerbHandler.atSign': 'notify:all:@bob:phone.wavi$over:v',
 };
 
 /// An update:json document naming @over as its [field].

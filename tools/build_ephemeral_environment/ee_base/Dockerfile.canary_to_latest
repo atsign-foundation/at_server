@@ -4,7 +4,7 @@ FROM atsigncompany/ephemeral:canary-c${VERSION} AS canary
 
 # latest reports the canary's version without the +c<tag> suffix the canary
 # build adds
-FROM --platform=$BUILDPLATFORM debian:stable-20261123-slim@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab AS version
+FROM --platform=$BUILDPLATFORM debian:stable-20261218-slim@sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db AS version
 ARG VERSION
 COPY --from=canary /atsign/secondary/pubspec.yaml /pubspec.yaml
 RUN \

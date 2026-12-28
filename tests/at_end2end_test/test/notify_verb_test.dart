@@ -292,21 +292,23 @@ void main() {
     expect(response, contains(keyRequired));
   });
 
-  test('notify all for notifying a single atsign ', () async {
-    /// atSign1: notify atSign2 about something
+  test('notify:all is retired', () async {
+    await sh1.writeCommand('info');
+    final info = jsonDecode((await sh1.read()).replaceFirst('data:', ''));
+    final List listed = info['features'] ?? [];
+    if (!listed.any(
+        (f) => f['name'] == 'notify.all' && f['status'] == 'Retired')) {
+      markTestSkipped('needs the atServer of $atSign_1 to list notify.all as'
+          ' Retired in its info');
+      return;
+    }
+
     await sh1
         .writeCommand('notify:all:$atSign_2:whatsapp$atSign_1:+91-901291029');
     String response = await sh1.read();
     logger.info('notify verb response : $response');
-    assert(
-        (!response.contains('Invalid syntax')) && (!response.contains('null')));
-
-    /// atSign2: notify:list verb with regex
-    String shouldContain = '"key":"$atSign_2:whatsapp$atSign_1"';
-    response = await retryCommandUntilMatchOrTimeout(
-        sh2, 'notify:list:whatsapp', shouldContain, 15000);
-    logger.info('notify list verb response : $response');
-    expect(response, contains(shouldContain));
+    expect(response, contains('AT0003'));
+    expect(response, contains('send notify: to each recipient'));
   });
 
   test('notify verb with notification expiry for messageType key', () async {

@@ -292,16 +292,20 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   /// plus, when the request says nothing about an expiry axis, the [existing]
   /// record's absolute for that axis.
   ///
+  /// A stated createdAt is kept only when [existing] has none, so only the
+  /// write that creates a record takes it.
+  ///
   /// Returns null when there is nothing to assert.
   AtAssertedTimestamps? effectiveAssertedTimestamps(
       Metadata metadata, AtMetaData? existing) {
+    final createdAt = existing?.createdAt == null ? metadata.createdAt : null;
     final expiryCarry = (metadata.expiresAt == null && metadata.ttl == null)
         ? existing?.expiresAt
         : null;
     final birthCarry = (metadata.availableAt == null && metadata.ttb == null)
         ? existing?.availableAt
         : null;
-    if (metadata.createdAt == null &&
+    if (createdAt == null &&
         metadata.updatedAt == null &&
         metadata.expiresAt == null &&
         metadata.availableAt == null &&
@@ -310,7 +314,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
       return null;
     }
     return AtAssertedTimestamps(
-        createdAt: metadata.createdAt,
+        createdAt: createdAt,
         updatedAt: metadata.updatedAt,
         expiresAt: metadata.expiresAt ?? expiryCarry,
         availableAt: metadata.availableAt ?? birthCarry,

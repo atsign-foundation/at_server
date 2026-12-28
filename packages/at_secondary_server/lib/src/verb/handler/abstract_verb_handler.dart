@@ -517,7 +517,6 @@ abstract class AbstractVerbHandler implements VerbHandler {
             verb is Delete ||
             verb is Config ||
             verb is Notify ||
-            verb is NotifyAll ||
             verb is NotifyRemove ||
             verb is Monitor ||
             verb is SyncFrom) &&
@@ -585,7 +584,6 @@ abstract class AbstractVerbHandler implements VerbHandler {
         verb is UpdateMeta ||
         verb is Delete ||
         verb is Notify ||
-        verb is NotifyAll ||
         verb is NotifyRemove;
   }
 
