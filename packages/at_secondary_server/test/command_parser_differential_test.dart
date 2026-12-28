@@ -168,6 +168,12 @@ String withoutPrefixes(CommandVerb verb, String key) {
 bool beginsJson(String? text, [String opening = '{']) =>
     (text ?? '').trimLeft().startsWith(opening);
 
+/// Whether [text] begins JSON only once white space other than spaces and tabs
+/// is stripped.
+bool beginsJsonAfterOtherSpace(String? text, String opening) =>
+    beginsJson(text, opening) &&
+    !text!.replaceFirst(RegExp(r'^[ \t]*'), '').startsWith(opening);
+
 bool isNegative(String? number) => (number ?? '').startsWith('-');
 
 bool isNamespaceListing(Fields? fields) =>
@@ -327,6 +333,15 @@ final List<Expected> expected = [
           (it.pattern!['listNamespace'] != null ||
               !beginsJson(it.pattern!['enrollParams']))),
   Expected(
+      'white space other than a space or a tab before a JSON is refused',
+      'batch:\u000b[1]',
+      const {CommandVerb.update, CommandVerb.batch, CommandVerb.enroll},
+      (it) =>
+          it.refused &&
+          beginsJsonAfterOtherSpace(
+              it.pattern!['json'] ?? it.pattern!['enrollParams'],
+              it.verb == CommandVerb.batch ? '[' : '{')),
+  Expected(
       'otp:put with no passcode is refused',
       'otp:put',
       const {CommandVerb.otp},
@@ -353,6 +368,11 @@ final List<Expected> expected = [
                   r'set:[A-Za-z]+=([tT][rR][uU][eE]|[fF][aA][lL][sS][eE]|\d+)$|'
                   r'(reset|print):[A-Za-z]+$)')
               .hasMatch(it.command)),
+  Expected(
+      'a ":" in an atSign of a config:block: is refused',
+      'config:block:add:@bob @co:lin',
+      const {CommandVerb.config},
+      (it) => it.refused && (it.pattern!['atSign'] ?? '').contains(':')),
   Expected(
       'an empty stat id, or one that begins 0, is refused',
       'stats:1,0',
@@ -931,6 +951,14 @@ Iterable<String> builtFromElements() sync* {
       'config:set:inboundMaxLimit=$number',
     ];
   }
+  for (final String space in ['\u000b', '\u0085', '\u00a0', '\ufeff']) {
+    yield* [
+      'update:json:$space{"a":1}',
+      'batch:$space[1]',
+      'enroll:request$space{"a":1}',
+    ];
+  }
+  yield* ['config:block:add:@bob @co:lin', 'config:block:remove:@bob @colin:'];
 }
 
 /// What a damaged command has put into it.
