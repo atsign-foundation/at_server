@@ -26,8 +26,8 @@ void main() {
           .listen(written.add);
       return Completer<void>().future;
     });
-    final connection =
-        InboundWebSocketConnection(ws, MockSocket(), '123', null);
+    final connection = InboundWebSocketConnection(
+        ws, FilteredSocket(MockSocket()), '123', null);
     final Level prior = connection.logger.logger.level;
     connection.logger.level = 'info';
     final records = <LogRecord>[];
@@ -64,8 +64,8 @@ void main() {
     });
 
     test('when it is written to, then its last access time moves on', () async {
-      final connection =
-          InboundWebSocketConnection(ws, MockSocket(), '123', null);
+      final connection = InboundWebSocketConnection(
+          ws, FilteredSocket(MockSocket()), '123', null);
       final DateTime before =
           DateTime.timestamp().subtract(const Duration(seconds: 1));
       connection.metaData.lastAccessed = before;
@@ -77,8 +77,8 @@ void main() {
 
     test('when it is written to after it closed, then the write is refused',
         () async {
-      final connection =
-          InboundWebSocketConnection(ws, MockSocket(), '123', null);
+      final connection = InboundWebSocketConnection(
+          ws, FilteredSocket(MockSocket()), '123', null);
       await connection.write('data:first\n@');
       await connection.close();
 
@@ -90,8 +90,8 @@ void main() {
     test(
         'when its WebSocket stops taking writes, then later writes are refused',
         () async {
-      final connection =
-          InboundWebSocketConnection(ws, MockSocket(), '123', null);
+      final connection = InboundWebSocketConnection(
+          ws, FilteredSocket(MockSocket()), '123', null);
       await connection.write('data:first\n@');
 
       transport.completeError(const SocketException('connection reset'));
@@ -123,7 +123,8 @@ void main() {
         return Completer<void>().future;
       });
       final MockSocket socket = MockSocket();
-      final connection = InboundWebSocketConnection(ws, socket, '123', null);
+      final connection = InboundWebSocketConnection(
+          ws, FilteredSocket(socket), '123', null);
       final Level priorLevel = connection.logger.logger.level;
       connection.logger.level = 'warning';
       final warnings = <String>[];
@@ -165,8 +166,8 @@ void main() {
             .listen((_) {}, onDone: () => writesEnded = true);
         return transport.future;
       });
-      final connection =
-          InboundWebSocketConnection(ws, MockSocket(), '123', null);
+      final connection = InboundWebSocketConnection(
+          ws, FilteredSocket(MockSocket()), '123', null);
       await connection.write('data:first\n@');
 
       await connection.close();
@@ -187,7 +188,7 @@ void main() {
       final HttpServer http =
           await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => http.close(force: true));
-      final Future<(WebSocket, Socket)> upgraded =
+      final Future<(WebSocket, FilteredSocket)> upgraded =
           http.first.then((HttpRequest r) => upgradeToWebSocket(r));
       final Socket client =
           await Socket.connect(InternetAddress.loopbackIPv4, http.port);
@@ -199,9 +200,10 @@ void main() {
           'Connection: Upgrade\r\n'
           'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n'
           'Sec-WebSocket-Version: 13\r\n\r\n');
-      final (WebSocket ws, Socket socket) = await upgraded;
+      final (WebSocket ws, FilteredSocket socket) = await upgraded;
       final connection =
           InboundWebSocketConnection(ws, socket, 'closing', null);
+      socket.admits = (_) => true;
       ws.listen((_) {}, onError: (_) {});
       await connection.write('@');
       await Future<void>.delayed(const Duration(milliseconds: 100));

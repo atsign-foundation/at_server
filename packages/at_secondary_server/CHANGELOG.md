@@ -35,6 +35,15 @@
   certificate it presents to other atServers, or that it presents none.
 - fix: an atServer continues its handshake with another atServer only when the
   answer to `from:` carries a session name of the issued form.
+- fix: a command is at most 65,536 bytes until its connection authenticates; a
+  longer one is refused with AT0005 and the connection is closed. A client
+  still sending at that point may see only the close. A client sending a
+  longer command waits for the answer to its login first.
+- fix: over a WebSocket, a message is refused as its bytes arrive once it
+  passes the connection's limit, before login and after. The count includes
+  its frames, and any pings and pongs sent since the last message ended.
+- fix: the AT0005 answer to a command over its limit names the limit, and the
+  atServer logs the refusal at INFO, naming the connection, not at SHOUT.
 - fix: an atServer reads one line as another atServer's answer to a request,
   and drops anything else that atServer sends. An error answer of several
   lines is therefore reported by its first line, and a first line that is

@@ -22,6 +22,45 @@ Future<void> callback(String value, InboundConnection connection) async {
   sc.add(value);
 }
 
+/// A connection that says when it is closed.
+class _ClosableConnection extends FakeInboundConnection {
+  _ClosableConnection(InboundConnectionMetadata metadata)
+      : super(FakeSocket(), metadata);
+
+  final Completer<void> _closed = Completer<void>();
+
+  /// Completes once the server-side code has closed this connection.
+  Future<void> get closed => _closed.future.timeout(const Duration(seconds: 5));
+
+  @override
+  Future<void> close() async {
+    await super.close();
+    if (!_closed.isCompleted) {
+      _closed.complete();
+    }
+  }
+}
+
+/// A connection that cannot be written to.
+class _UnwritableConnection extends _ClosableConnection {
+  _UnwritableConnection() : super(InboundConnectionMetadata());
+
+  @override
+  Future<void> write(String data) async =>
+      throw ConnectionInvalidException('not taking writes');
+}
+
+/// A connection whose writes never finish.
+class _BlockedConnection extends _ClosableConnection {
+  _BlockedConnection() : super(InboundConnectionMetadata());
+
+  @override
+  Future<void> write(String data) {
+    writes.add(data);
+    return Completer<void>().future;
+  }
+}
+
 /// Counts the whole-buffer copies [StreamableByteBuffer.getData] makes.
 class _CopyCountingBuffer extends StreamableByteBuffer {
   int copies = 0;
@@ -883,6 +922,131 @@ void main() async {
       expect(records.single.message, contains(r'k\r\x1b[2J\nyy'));
       expect(records.single.message,
           isNot(matches(RegExp(r'[\x00-\x1f\x7f-\x9f]'))));
+    });
+
+    for (final (String who, bool isAuthenticated) in [
+      ('has not authenticated', false),
+      ('has authenticated', true),
+    ]) {
+      test(
+          'logs a command over its limit at INFO, naming the connection, when the connection $who',
+          () async {
+        final InboundConnectionMetadata metadata = InboundConnectionMetadata()
+          ..sessionID = '_session'
+          ..isAuthenticated = isAuthenticated;
+        final Level prior = logger.logger.level;
+        logger.level = 'finest';
+        final List<LogRecord> records = <LogRecord>[];
+        final StreamSubscription<LogRecord> sub =
+            logger.logger.onRecord.listen(records.add);
+        try {
+          await GlobalExceptionHandler.getInstance().handle(
+              BufferOverFlowException('over the limit'),
+              atConnection: FakeInboundConnection(FakeSocket(), metadata));
+        } finally {
+          await sub.cancel();
+          logger.logger.level = prior;
+        }
+
+        expect(records.single.level, Level.INFO);
+        expect(records.single.message,
+            '${'_session'.hashCode}|Exception: over the limit');
+      });
+    }
+  });
+
+  group('The most bytes a command may take', () {
+    test('after login, more than 10240000 is answered AT0005, then closed',
+        () async {
+      AtSecondaryServerImpl.getInstance().currentAtSign = alice;
+      final client = _ClosableConnection(
+          InboundConnectionMetadata()..isAuthenticated = true);
+      InboundMessageListener(client).listen(callback);
+
+      client.socket.addData('a' * 10240001);
+      await client.closed;
+
+      expect(
+          client.writes.single,
+          'error:AT0005-Buffer limit exceeded :'
+          ' A command is at most 10240000 bytes\n@alice@');
+      expect(client.closeCount, 1);
+    });
+  });
+
+  group('Given a connection that has not authenticated', () {
+    test(
+        'when a login and a command over the limit arrive in one read, then neither is taken and it is refused',
+        () async {
+      final client = _ClosableConnection(InboundConnectionMetadata());
+      final List<String> taken = <String>[];
+      InboundMessageListener(client)
+          .listen((String command, InboundConnection _) async {
+        taken.add(command);
+      });
+
+      client.socket
+          .addData('pkam:signature\nupdate:phone.wavi@alice ${'v' * 65537}\n');
+      await client.closed;
+      await pumpEventQueue();
+
+      expect(taken, isEmpty);
+      expect(client.writes.single, startsWith('error:AT0005'));
+      expect(client.closeCount, 1);
+    });
+
+    test(
+        'when a command arrives while the refusal of a longer one is being written, then it is not taken',
+        () async {
+      final client = _BlockedConnection();
+      final List<String> taken = <String>[];
+      InboundMessageListener(client)
+          .listen((String command, InboundConnection _) async {
+        taken.add(command);
+      });
+      client.socket.addData('pkam:${'a' * 65532}');
+      await pumpEventQueue();
+      expect(client.writes.single, startsWith('error:AT0005'),
+          reason: 'precondition: refused');
+      expect(client.closeCount, 0,
+          reason: 'precondition: the refusal is still being written');
+
+      client.socket.addData('info:brief\n');
+      await pumpEventQueue();
+
+      expect(taken, isEmpty);
+      expect(client.writes, hasLength(1));
+    });
+  });
+
+  group('Given a WebSocket message over the limit that has not ended', () {
+    test('when more of it arrives, then it is refused once and none is admitted',
+        () async {
+      final client =
+          FakeInboundConnection(FakeSocket(), InboundConnectionMetadata());
+      final listener = InboundMessageListener(client);
+
+      expect(listener.admits(65536), isTrue);
+      expect(listener.admits(1), isFalse);
+      expect(listener.admits(1), isFalse);
+      await pumpEventQueue();
+
+      expect(client.writes.single, startsWith('error:AT0005'));
+      expect(client.closeCount, 1);
+    });
+
+    test(
+        'when the refusal cannot be written, then the connection is closed and no error is left unhandled',
+        () async {
+      final List<Object> unhandled = <Object>[];
+      final client = _UnwritableConnection();
+
+      runZonedGuarded(() => InboundMessageListener(client).admits(65537),
+          (Object e, _) => unhandled.add(e));
+      await client.closed;
+      await pumpEventQueue();
+
+      expect(unhandled, isEmpty);
     });
   });
 
