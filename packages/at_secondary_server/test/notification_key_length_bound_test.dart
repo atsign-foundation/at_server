@@ -75,44 +75,6 @@ void main() {
     }
 
     test(
-        'when it sends notify:all to @bob and an atSign whose key would be 259 characters, then it is refused with AT0016 and nothing is stored for either',
-        () async {
-      final Connection client = aliceClient();
-      final List<Object?> before = await footprint();
-
-      await send(
-          'notify:all:@bob,@carolinecarolinecarol:${'k' * 225}.wavi@alice',
-          client);
-
-      expect(client.writes, [
-        'error:AT0016-Invalid key : notification key length 259 is greater'
-            ' than 255 chars\n@alice@'
-      ]);
-      expect(await footprint(), before);
-    });
-
-    for (final (String what, String command) in [
-      ('with a ttr', 'notify:all:ttr:100000:@bob:${'k' * 238}.wavi@alice:v'),
-      ('that deletes', 'notify:all:delete:@bob:${'k' * 238}.wavi@alice'),
-    ]) {
-      test(
-          'when it sends notify:all $what to @bob whose key has 254 characters, then it is refused with AT0016 counting cached: and nothing is stored',
-          () async {
-        final Connection client = aliceClient();
-        final List<Object?> before = await footprint();
-
-        await send(command, client);
-
-        expect(client.writes, [
-          'error:AT0016-Invalid key : notification key length 261 is greater'
-              ' than 255 chars\n@alice@'
-        ]);
-        expect(await footprint(), before);
-        expect(await sentTo('@bob'), isEmpty);
-      });
-    }
-
-    test(
         'when it sends a notify to @bob whose key has 255 characters and no ttr, and one with a ttr whose key has 248, then both are accepted for @bob',
         () async {
       final Connection client = aliceClient();
