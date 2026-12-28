@@ -74,6 +74,7 @@ void main() {
       sender = NotificationManager(
           alice, MockAtNotificationKeystore(), MockNotifyConnectionsPool(),
           telemetry: NotificationTelemetry(telemetry));
+      when(() => sender.notifStore.exists(any())).thenAnswer((_) async => true);
       when(() => sender.notifStore.put(any(), any(),
           skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async => null);
     });
@@ -620,6 +621,7 @@ void main() {
         alice, MockAtNotificationKeystore(), MockNotifyConnectionsPool(),
         telemetry: NotificationTelemetry(serverTelemetry));
     addTearDown(sender.close);
+    when(() => sender.notifStore.exists(any())).thenAnswer((_) async => true);
     when(() => sender.notifStore.put(any(), any(),
         skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async => null);
     final OutboundClient client = MockOutboundClient();
