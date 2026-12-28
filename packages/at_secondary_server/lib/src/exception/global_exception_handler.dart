@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/connection/inbound/connection_util.dart';
 import 'package:at_secondary/src/exception/http_request_without_alpn_exception.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
@@ -40,8 +41,12 @@ class GlobalExceptionHandler {
       StackTrace? stackTrace}) async {
     // NOTE an exception's message can include request text.
     final String loggable = sanitiseForLogging(exception.toString());
-    if (exception is BufferOverFlowException ||
-        exception is ConnectionInvalidException) {
+    if (exception is BufferOverFlowException) {
+      logger.info(
+          logger.getAtConnectionLogMessage(atConnection!.metaData, loggable));
+      await _sendResponseForException(exception, atConnection);
+      _closeConnection(atConnection);
+    } else if (exception is ConnectionInvalidException) {
       logger.shout(loggable);
       await _sendResponseForException(exception, atConnection);
       _closeConnection(atConnection);
@@ -66,7 +71,7 @@ class GlobalExceptionHandler {
       // Atsign Protocol.
       logger.info(loggable);
       await _sendResponseForException(exception, atConnection);
-      if (atConnection != null && !_isAuthenticated(atConnection)) {
+      if (atConnection != null && !hasLoggedIn(atConnection.metaData)) {
         _closeConnection(atConnection);
       }
     } else if (exception is InvalidAtKeyException ||
@@ -128,12 +133,6 @@ class GlobalExceptionHandler {
   void _closeConnection(AtConnection? atConnection) async {
     await atConnection?.close();
   }
-
-  /// Whether [atConnection] has authenticated, as the atSign's own client or
-  /// by pol as another atServer.
-  bool _isAuthenticated(AtConnection atConnection) =>
-      atConnection.metaData.isAuthenticated ||
-      atConnection.metaData.isPolAuthenticated;
 
   Future<void> _handleInternalException(
       AtException exception, AtConnection? atConnection) async {

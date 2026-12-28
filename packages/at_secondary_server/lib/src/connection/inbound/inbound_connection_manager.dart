@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:at_secondary/src/connection/connection_factory.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_web_socket_connection.dart';
+import 'package:at_secondary/src/connection/inbound/web_socket_upgrade.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_commons/at_commons.dart';
@@ -49,7 +50,8 @@ class InboundConnectionManager implements AtConnectionFactory {
   /// @param sessionId - current sessionId
   /// Throws a [InboundConnectionLimitException] if pool doesn't have capacity
   @override
-  InboundConnection createWebSocketConnection(WebSocket ws, Socket socket,
+  InboundConnection createWebSocketConnection(
+      WebSocket ws, FilteredSocket socket,
       {String? sessionId}) {
     if (closed) {
       throw StateError('InboundConnectionManager is closed');

@@ -17,7 +17,8 @@ import 'package:logging/logging.dart' show Level;
 class InboundMessageListener {
   InboundConnection connection;
   var logger = AtSignLogger('InboundListener');
-  final _buffer = StreamableByteBuffer(capacity: 10240000);
+  final _buffer = StreamableByteBuffer(
+      capacity: InboundCommandValidator.maxAuthenticatedCommandBytes);
 
   /// True while [_drain] is dispatching. Append signals arriving during a
   /// dispatch are dropped: the running loop re-reads the buffer after every
@@ -26,6 +27,13 @@ class InboundMessageListener {
   /// buffer while the first is still awaiting a handler, dispatching them
   /// out of order.
   bool _draining = false;
+
+  /// The bytes a WebSocket has read since its last complete message, those of
+  /// its frames included.
+  int _unfinishedMessageBytes = 0;
+
+  /// Whether a command has been refused as one over its limit.
+  bool _refused = false;
 
   InboundMessageListener(this.connection);
 
@@ -109,9 +117,47 @@ class InboundMessageListener {
     }
   }
 
+  /// Whether a WebSocket may read [length] more bytes towards its next
+  /// message; the first time it may not, the command is refused as one over
+  /// its limit.
+  bool admits(int length) {
+    if (_refused) {
+      return false;
+    }
+    _unfinishedMessageBytes += length;
+    if (_buffer.length() + _unfinishedMessageBytes <=
+        InboundCommandValidator.maxCommandBytes(connection)) {
+      return true;
+    }
+    // NOTE called outside the zone [listen] guards, so a failure to answer is
+    // handled here.
+    unawaited(_refuseOverLimit().onError(_errorHandler));
+    return false;
+  }
+
+  /// Answers AT0005, naming the limit, and closes the connection, unless it
+  /// has already closed.
+  Future<void> _refuseOverLimit() async {
+    _refused = true;
+    _buffer.clear();
+    if (connection.metaData.isClosed) {
+      return;
+    }
+    final int limit = InboundCommandValidator.maxCommandBytes(connection);
+    final String when =
+        hasLoggedIn(connection.metaData) ? '' : ' before login';
+    await GlobalExceptionHandler.getInstance().handle(
+        BufferOverFlowException('A command is at most $limit bytes$when'),
+        atConnection: connection);
+  }
+
   /// Handles messages on the inbound client's connection and adds them to _buffer's stream.
   /// Closes the inbound connection in case of any error.
   Future<void> _messageHandler(streamData) async {
+    if (_refused) {
+      return;
+    }
+    _unfinishedMessageBytes = 0;
     connection.metaData.lastAccessed = DateTime.timestamp();
     if (logger.isLoggable('finest')) {
       logger.finest('_messageHandler received ${streamData.runtimeType}'
@@ -133,17 +179,11 @@ class InboundMessageListener {
       _buffer.clear();
       return;
     }
-    // If buffer has capacity add data to buffer,
-    // Else raise bufferOverFlowException and close the connection.
-    if (!_buffer.isOverFlow(data)) {
+    if (_buffer.length() + data.length <=
+        InboundCommandValidator.maxCommandBytes(connection)) {
       _buffer.append(data);
     } else {
-      _buffer.clear();
-      await GlobalExceptionHandler.getInstance().handle(
-          BufferOverFlowException('InboundBuffer overflow: server received'
-              ' request which exceeded the buffer size limit.'
-              ' Terminating the connection.'),
-          atConnection: connection);
+      await _refuseOverLimit();
     }
   }
 
