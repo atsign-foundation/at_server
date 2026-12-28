@@ -597,7 +597,7 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
 
   /// Serves the atProtocol on [ws], which runs over [socket]. An unexpected
   /// error closes only [ws].
-  Future<void> webSocketListener(WebSocket ws, Socket socket) async {
+  Future<void> webSocketListener(WebSocket ws, FilteredSocket socket) async {
     InboundConnection? connection;
     try {
       try {
@@ -627,7 +627,7 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
       httpReqHandler.handle(req);
       return;
     }
-    upgradeToWebSocket(req).then(((WebSocket, Socket) upgraded) {
+    upgradeToWebSocket(req).then(((WebSocket, FilteredSocket) upgraded) {
       logger.info('Upgraded to WebSocket connection');
       return webSocketListener(upgraded.$1, upgraded.$2);
     }, onError: (Object e) => logger.info('Refused WebSocket upgrade: $e'));
