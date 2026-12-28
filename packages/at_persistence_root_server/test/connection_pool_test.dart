@@ -98,6 +98,10 @@ void main() {
     });
   });
 
+  test('Given a most of 0, when a pool is made, then it is refused', () {
+    expect(() => MockRedisConnectionPool(maxPoolSize: 0), throwsArgumentError);
+  });
+
   group('Given a pool of at most 2 connections', () {
     test('when it starts, then it holds 2', () async {
       var pool = MockRedisConnectionPool(maxPoolSize: 2);

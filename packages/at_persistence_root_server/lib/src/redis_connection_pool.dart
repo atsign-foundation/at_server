@@ -17,9 +17,13 @@ class RedisConnectionPool {
   AtRedisConfig? _atRedisConfig;
   final logger = AtSignLogger('RedisConnectionPool');
 
-  /// A pool that holds at most [maxPoolSize] connections.
+  /// A pool that holds at most [maxPoolSize] connections, which is at least 1.
   RedisConnectionPool({int maxPoolSize = defaultMaxPoolSize})
-      : _maxPoolSize = maxPoolSize;
+      : _maxPoolSize = maxPoolSize {
+    if (maxPoolSize < 1) {
+      throw ArgumentError.value(maxPoolSize, 'maxPoolSize', 'must be at least 1');
+    }
+  }
 
   Future<bool> init(AtRedisConfig? atRedisConfig) async {
     _atRedisConfig = atRedisConfig;
