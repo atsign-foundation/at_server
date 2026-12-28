@@ -55,6 +55,10 @@
   error, as an error with no code does.
 - fix: an error answer in the plain form is one line: line ends in its text
   are written as a space. The JSON form is unchanged.
+- fix: an atServer records the outcome of delivering a notification only
+  while it still holds that notification, so an ephemeral notification that
+  has expired, or one removed with `notify:remove`, is not written to its
+  notification store.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
