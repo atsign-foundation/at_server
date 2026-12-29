@@ -80,7 +80,7 @@ jobs:
           docker run -d --name at_virtual_env_dual_cont \
             -e testingMode="true" -e httpsEnabled="true" -e persistenceBackend="dual" \
             --add-host vip.ve.atsign.zone:127.0.0.1 \
-            -p 6379:6379 -p 25000-25099:25000-25099 -p 64:64 -p 443:443 \
+            -p 6379:6379 -p 25000-25099:25000-25099 -p 64:64 -p 127.0.0.1:443:443 \
             at_virtual_env:dual
 
       - name: Check docker readiness to load PKAM keys
