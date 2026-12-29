@@ -31,6 +31,7 @@ void main() async {
       MockAtNotificationKeystore(),
       MockNotifyConnectionsPool(),
     );
+    when(() => nm.notifStore.exists(any())).thenAnswer((_) async => true);
     when(() => nm.notifStore.put(any(), any(),
         skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async {
       return;
