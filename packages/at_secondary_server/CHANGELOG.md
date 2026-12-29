@@ -1,3 +1,16 @@
+# 3.24.0
+- fix: the atServer reads every command with one parser, written from
+  `docs/command-grammar.abnf`. Reading a command takes time in proportion to
+  its length.
+- fix: a command with text it has no place for now answers AT0003. So does an
+  `update:` that names no owner, a scope word (`public:`, `cached:`) not in
+  lower case, and a number of more than 18 digits; each of these was read
+  before.
+- fix: JSON in `from:` or `enroll:` that does not decode, or is not of the
+  shape the verb takes, now answers AT0003.
+- fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
+  character.
+
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
