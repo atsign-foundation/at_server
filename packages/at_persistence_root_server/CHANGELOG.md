@@ -1,3 +1,6 @@
+## 2.1.0
+- feat: `RedisConnectionManager.init` and `RedisConnectionPool` take
+  `maxPoolSize`, the most Redis connections the pool holds (15 when not given).
 ## 2.0.7
 - build[deps]: Upgraded the following package:
   - at_commons to v5.0.1

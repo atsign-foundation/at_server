@@ -44,6 +44,21 @@
   its frames, and any pings and pongs sent since the last message ended.
 - fix: the AT0005 answer to a command over its limit names the limit, and the
   atServer logs the refusal at INFO, naming the connection, not at SHOUT.
+- fix: an atServer reads one line as another atServer's answer to a request,
+  and drops anything else that atServer sends. An error answer of several
+  lines is therefore reported by its first line, and a first line that is
+  blank fails the request.
+- fix: a handshake with another atServer fails at once, and the connection is
+  closed, when the answer to `pol` is not the prompt naming this atServer.
+- fix: an `error:` answer from another atServer whose JSON does not hold a
+  text `errorCode` and `errorDescription` fails the request with a connection
+  error, as an error with no code does.
+- fix: an error answer in the plain form is one line: line ends in its text
+  are written as a space. The JSON form is unchanged.
+- fix: an atServer records the outcome of delivering a notification only
+  while it still holds that notification, so an ephemeral notification that
+  has expired, or one removed with `notify:remove`, is not written to its
+  notification store.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of
