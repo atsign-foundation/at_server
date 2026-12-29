@@ -351,6 +351,16 @@ class NotificationManager {
     return _notifStore.put(key, value);
   }
 
+  /// Records [n]'s status if the atServer still holds it, in memory or in the
+  /// store, and otherwise does nothing.
+  Future<void> updateStatus(AtNotification n) async {
+    // NOTE an ephemeral one is found and written with no await between, so
+    // no removal can come in between and send the write to the store.
+    if (_ephemeral.containsKey(n.id) || await _notifStore.exists(n.id!)) {
+      await put(n.id, n);
+    }
+  }
+
   Future<void> remove(String notificationId) {
     _ephemeral.remove(notificationId);
     _explicitExpiry.remove(notificationId);
@@ -650,7 +660,7 @@ class PerAtSignNotifSender {
       n.notificationStatus = NotificationStatus.errored;
       notifMgr.telemetry.settled(n);
       try {
-        await notifMgr.put(n.id, n);
+        await notifMgr.updateStatus(n);
       } catch (e) {
         logger.warning('Exception $e while setting status errored on ${n.id}');
       }
@@ -678,7 +688,7 @@ class PerAtSignNotifSender {
           n.notificationStatus = NotificationStatus.expired;
           notifMgr.telemetry.settled(n);
           try {
-            await notifMgr.put(n.id, n);
+            await notifMgr.updateStatus(n);
           } catch (e) {
             logger.warning(
                 'Exception $e while setting status expired on ${n.id}');
@@ -708,7 +718,7 @@ class PerAtSignNotifSender {
             logger.info('Delivered ${n.id} (${n.notification})');
           }
           try {
-            await notifMgr.put(n.id, n);
+            await notifMgr.updateStatus(n);
           } catch (e) {
             logger.warning(
                 'Exception $e while setting status delivered on ${n.id}');
@@ -725,7 +735,7 @@ class PerAtSignNotifSender {
           logger.warning('no such atSign $atSign - giving up on ${n.id}');
           n.notificationStatus = NotificationStatus.errored;
           notifMgr.telemetry.settled(n);
-          await notifMgr.put(n.id, n);
+          await notifMgr.updateStatus(n);
           return;
         }
         logger.info('Error while sending ${n.id}: ${e.runtimeType} : $e\n');
