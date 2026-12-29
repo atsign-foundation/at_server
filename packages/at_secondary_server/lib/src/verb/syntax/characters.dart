@@ -51,11 +51,3 @@ bool isNotifierChar(int unit) => unit != 0x3a && isVisible(unit);
 /// What `list-namespace` holds.
 bool isListNamespaceChar(int unit) =>
     unit != 0x3a && unit != 0x7b && isAny(unit);
-
-/// Whether [text] holds a line terminator.
-bool holdsLineTerminator(String text) {
-  for (int i = 0; i < text.length; i++) {
-    if (isLineTerminator(text.codeUnitAt(i))) return true;
-  }
-  return false;
-}

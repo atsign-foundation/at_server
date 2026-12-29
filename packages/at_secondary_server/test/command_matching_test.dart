@@ -180,7 +180,7 @@ void main() {
           expect(
               await answer(
                   'batch:[{"id":1,"command":"update:phone.wavi@alice $filler"}]'),
-              isNot(contains('AT0003')));
+              startsWith('data:[{"id":1,"response":{"data":"'));
           expect(
               await answer('from:@alice:clientConfig:{"filler":"$filler"}'),
               tooLong);
@@ -190,7 +190,7 @@ void main() {
       test('a key too long to store is refused at once', () async {
         final Stopwatch clock = Stopwatch()..start();
 
-        expect(await answer('update:${'k' * 60000}@alice v'),
+        expect(await answer('update:${'k' * 60000}!@alice v'),
             startsWith('error:AT0016-'));
 
         expect(clock.elapsedMilliseconds, lessThan(1000));

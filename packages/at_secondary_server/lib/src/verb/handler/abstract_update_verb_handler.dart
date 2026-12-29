@@ -113,8 +113,8 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
           'A per-enrollment record may not be for another atSign');
     }
 
-    // NOTE ahead of getKeyType, so that its patterns are never run on a key
-    // longer than a key can be.
+    // NOTE ahead of getKeyType, whose patterns are slow on a long key that is
+    // not well formed.
     _checkMaxLength(atKey);
     var keyType = AtKey.getKeyType(atKey, enforceNameSpace: false);
     switch (keyType) {
@@ -463,7 +463,9 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
           'invalid update:json document: atKey holds white space');
     }
     final dynamic value = updateParams.value;
-    if (value is! String || value.isEmpty || holdsLineTerminator(value)) {
+    if (value is! String ||
+        value.isEmpty ||
+        value.codeUnits.any(isLineTerminator)) {
       throw InvalidSyntaxException(
           'invalid value: update:json requires a non-empty, single-line'
           ' string, as the update grammar does');

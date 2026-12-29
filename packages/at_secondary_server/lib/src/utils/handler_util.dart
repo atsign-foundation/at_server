@@ -9,22 +9,25 @@ import 'package:at_utils/at_utils.dart';
 const int maxLengthBeforeValue = 262144;
 
 /// Why a command longer than [maxLengthBeforeValue] allows is refused.
-const String tooLongBeforeValue =
+const String _tooLongBeforeValue =
     'a command has at most $maxLengthBeforeValue characters before its value';
 
 /// The fields of [command], throwing [InvalidSyntaxException] when it is not
-/// one the grammar allows, or when it is longer than [maxLengthBeforeValue]
-/// allows.
+/// one the grammar allows.
 HashMap<String, String?> getVerbParam(String command) {
   final ParsedCommand parsed = parseCommand(command);
   if (parsed is! CommandFields) {
     throw InvalidSyntaxException('Syntax Exception');
   }
-  if (command.length - _valueLength(command, parsed.fields) >
-      maxLengthBeforeValue) {
-    throw InvalidSyntaxException(tooLongBeforeValue);
-  }
   return parsed.fields;
+}
+
+/// Throws [InvalidSyntaxException] when [command], read as [fields], is longer
+/// than [maxLengthBeforeValue] allows.
+void checkLengthBeforeValue(String command, HashMap<String, String?> fields) {
+  if (command.length - _valueLength(command, fields) > maxLengthBeforeValue) {
+    throw InvalidSyntaxException(_tooLongBeforeValue);
+  }
 }
 
 /// How much of [command], read as [fields], is its value: what an `update:` or

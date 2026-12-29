@@ -10,6 +10,10 @@
   shape the verb takes, now answers AT0003.
 - fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
   character.
+- fix: a command now has at most 262,144 characters before its value, or in
+  all when it carries none; a longer one answers AT0003.
+- fix: `update:` refuses a value of more than 10,230,000 bytes with AT0005.
+- fix: `update:json:` reads a value of millions of characters.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
@@ -28,10 +32,6 @@
 - fix: a command sent on a connection whose own enrollment has been revoked
   or has expired is answered with the error a `pkam:` naming it would get
   (AT0027, AT0028), then the connection is closed.
-- fix: a command is at most 262,144 characters before its value, or in all
-  when it carries none; a longer one answers AT0003.
-- fix: `update:` refuses a value of more than 10,230,000 bytes with AT0005.
-- fix: `update:json:` reads a value of millions of characters.
 - build: requires at_chops 3.10.0 or later, so pqcrypto is 0.5.0 or later,
   which includes the fixes for GHSA-j349-8cv6-8r5w and GHSA-r683-c652-7385.
   Neither affects signature verification, which is all the atServer uses
