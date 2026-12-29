@@ -36,6 +36,7 @@ void main() {
         await send(command, client);
 
         expect(client.writes.single, startsWith('error:AT0005-'));
+        expect(client.closeCount, 1);
         expect(await keyValueStore.exists(key), isFalse);
         expect(await sentTo('@bob'), isEmpty);
       }
