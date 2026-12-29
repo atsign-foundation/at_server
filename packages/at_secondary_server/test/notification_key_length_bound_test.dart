@@ -107,6 +107,7 @@ void main() {
       nm = NotificationManager(
           alice, MockAtNotificationKeystore(), MockNotifyConnectionsPool(),
           telemetry: NotificationTelemetry(telemetry));
+      when(() => nm.notifStore.exists(any())).thenAnswer((_) async => true);
       when(() => nm.notifStore.put(any(), any(),
           skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async => null);
       final MockSecondaryAddressFinder finder = MockSecondaryAddressFinder();

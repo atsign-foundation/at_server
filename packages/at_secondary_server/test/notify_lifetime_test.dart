@@ -333,6 +333,7 @@ void main() {
       registerFallbackValue(bob);
       nm = NotificationManager(
           alice, MockAtNotificationKeystore(), MockNotifyConnectionsPool());
+      when(() => nm.notifStore.exists(any())).thenAnswer((_) async => true);
       when(() => nm.notifStore.put(any(), any(),
           skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async => null);
       client = MockOutboundClient();
@@ -397,6 +398,7 @@ void main() {
     test('is forgotten once delivery ends', () async {
       final nm = NotificationManager(
           alice, MockAtNotificationKeystore(), MockNotifyConnectionsPool());
+      when(() => nm.notifStore.exists(any())).thenAnswer((_) async => true);
       when(() => nm.notifStore.put(any(), any(),
           skipCommit: any(named: 'skipCommit'))).thenAnswer((_) async => null);
       final client = MockOutboundClient();
