@@ -47,12 +47,10 @@ void main() async {
   });
 
   test('test pol verb - upper case with spaces', () {
-    var verb = Pol();
     var command = 'PO L';
     command = SecondaryUtil.convertCommand(command);
-    var regex = verb.syntax();
     expect(
-        () => getVerbParam(regex, command),
+        () => getVerbParam(command),
         throwsA(predicate((dynamic e) =>
             e is InvalidSyntaxException && e.message == 'Syntax Exception')));
   });

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
+import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/monitor_verb_handler.dart';
@@ -243,10 +244,7 @@ void main() {
     });
 
     test('Self notification for PKChangedEvent', () async {
-      var mvp = VerbUtil.getVerbParam(
-        VerbSyntax.monitor,
-        'monitor:selfNotifications',
-      )!;
+      var mvp = getVerbParam('monitor:selfNotifications');
 
       // Make an inboundConnection without enrollmentId (i.e. legacy PKAM)
       //    and issue monitor command with selfNotifications flag set

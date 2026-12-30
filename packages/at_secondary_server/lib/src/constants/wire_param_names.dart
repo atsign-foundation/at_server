@@ -1,7 +1,6 @@
-/// Named-group names from at_commons `VerbSyntax` that have no
-/// `AtConstants` entry. Each string must match its regex group name
-/// exactly — the name is the only link between the grammar and the
-/// handler that reads the parsed param.
+/// Names of fields the parser reads that have no `AtConstants` entry. Each
+/// string must match the field's name in `CommandVerb` exactly: the name is
+/// the only link between the parser and the handler that reads the field.
 class WireParams {
   // Don't instantiate.
   WireParams._();

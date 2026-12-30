@@ -93,7 +93,7 @@ void main() {
     await etu.evh.processVerb(
         response,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(params.toJson())}'),
+            'enroll:request:${jsonEncode(params.toJson())}'),
         inboundConnection);
     final Map<String, Object?> body =
         jsonDecode(response.data!) as Map<String, Object?>;

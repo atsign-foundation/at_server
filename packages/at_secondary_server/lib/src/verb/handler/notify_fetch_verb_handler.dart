@@ -7,7 +7,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -19,8 +19,7 @@ class NotifyFetchVerbHandler extends AbstractVerbHandler {
   NotificationManager notifMgr;
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.notify)}:fetch');
+  CommandVerb get commandVerb => CommandVerb.notifyFetch;
 
   @override
   Verb getVerb() {

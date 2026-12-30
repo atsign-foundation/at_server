@@ -25,16 +25,20 @@ void main() {
   tearDown(() async => await firstAtSignConnection.close());
 
   group('the otp:get ttl limit', () {
-    test('a refused ttl answers AT0022 and leaves the connection open',
+    test('a refused ttl answers an error and leaves the connection open',
         () async {
       // NOTE the VE runs with the default maximum, 60 minutes.
-      for (final String ttl in ['0', '3600001', '99999999999999999999']) {
+      for (final (String ttl, String code) in [
+        ('0', 'AT0022'),
+        ('3600001', 'AT0022'),
+        ('99999999999999999999', 'AT0003'),
+      ]) {
         final String response =
             await firstAtSignConnection.sendRequestToServer('otp:get:ttl:$ttl');
         // NOTE an authenticated connection answers errors as JSON.
         expect(response, startsWith('error:'));
         expect(jsonDecode(response.replaceFirst('error:', ''))['errorCode'],
-            'AT0022');
+            code);
       }
       // NOTE exactly the maximum, which NoPorts issue_keys asks for, so it
       // must not be refused for its ttl. Earlier test files may have filled

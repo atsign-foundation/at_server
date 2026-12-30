@@ -69,7 +69,7 @@ void main() {
     inboundConnection.metadata.enrollmentId = etu.primaryEnId;
     final r = Response();
     await etu.evh.processVerb(
-        r, getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+        r, getVerbParam('enroll:list'), inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return jsonDecode(r.data!) as Map<String, dynamic>;
   }

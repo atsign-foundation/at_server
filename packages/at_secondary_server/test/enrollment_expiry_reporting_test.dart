@@ -39,7 +39,7 @@ void main() {
     inboundConnection.metaData.authType = authType;
     final r = Response();
     await etu.evh.processVerb(
-        r, getVerbParam(VerbSyntax.enroll, command), inboundConnection);
+        r, getVerbParam(command), inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return jsonDecode(r.data!) as Map<String, dynamic>;
   }

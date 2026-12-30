@@ -35,10 +35,8 @@ void main() {
 
   group('A group of cram verb regex test', () {
     test('test from correct syntax with digest', () {
-      var verb = Cram();
       var command = 'cram:abc123';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['digest'], 'abc123');
     });
 
@@ -53,11 +51,9 @@ void main() {
       expect(handler.accept(command), false);
     });
     test('test cram  without digest', () {
-      var verb = Cram();
       var command = 'cram:';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });

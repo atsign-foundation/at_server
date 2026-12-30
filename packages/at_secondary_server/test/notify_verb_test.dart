@@ -20,7 +20,6 @@ import 'package:at_secondary/src/verb/handler/notify_list_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_remove_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_status_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
@@ -43,20 +42,16 @@ void main() {
 
   group('A group of notify verb regex test', () {
     test('test notify for self atsign', () {
-      var verb = Notify();
       var command = 'notify:notifier:persona:@colin:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
       expect(paramsMap[AtConstants.forAtSign], 'colin');
     });
 
     test('test notify for different atsign', () {
-      var verb = Notify();
       var command = 'notify:notifier:persona:@bob:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'colin');
@@ -69,7 +64,7 @@ void main() {
               .accept(command),
           isTrue,
           reason: 'no other notify verb takes it');
-      expect(() => getVerbParam(Notify().syntax(), command),
+      expect(() => getVerbParam(command),
           throwsA(isA<InvalidSyntaxException>()),
           reason: 'there is no notify:multi verb, so its commands are a '
               'syntax error rather than notifications');
@@ -137,50 +132,40 @@ void main() {
 
   group('A group of notify verb regex - invalid syntax', () {
     test('test notify without whom to notify', () {
-      var verb = Notify();
       var command = 'notify:location$alice ';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test notify key- no from atsign', () {
-      var verb = Notify();
       var command = 'notify:@colin:location';
-      var regex = verb.syntax();
-      var params = getVerbParam(regex, command);
+      var params = getVerbParam(command);
       expect(params['forAtSign'], 'colin');
       expect(params['atKey'], 'location');
     });
 
     test('test notify with only key', () {
-      var verb = Notify();
       var command = 'notify:location';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test notify key- invalid keyword', () {
-      var verb = Notify();
       var command = 'notification:@colin:location$alice';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test notify verb - no key', () {
-      var verb = Notify();
       var command = 'notify:@colin:$alice';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -262,19 +247,17 @@ void main() {
     test(
         'A test to verify unauthenticated exception is thrown when connection is unauthenticated',
         () async {
-      var verb = Notify();
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
 
       var inBoundSessionId = '_6665436c-29ff-481b-8dc6-129e89199718';
       var atConnection = InboundConnectionImpl(mockSocket, inBoundSessionId);
 
       var command = 'notify:update:messagetype:key:@bob:phone.wavi@alice';
-      var regex = verb.syntax();
 
       var notifyVerbHandler =
           NotifyVerbHandler(mockKeyStore, mockNotificationManager);
       var notifyResponse = Response();
-      var notifyVerbParams = getVerbParam(regex, command);
+      var notifyVerbParams = getVerbParam(command);
       expect(
           () async => await notifyVerbHandler.processVerb(
               notifyResponse, notifyVerbParams, atConnection),
@@ -287,34 +270,28 @@ void main() {
 
   group('A group of notify verb handler test', () {
     test('notify verb with upper case', () {
-      var verb = Notify();
       var command = 'NOTIFY:notifier:persona:@bob:location$alice';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'alice');
     });
 
     test('notify verb and value with mixed case', () {
-      var verb = Notify();
       var command = 'NoTiFy:notifier:persona:@bob:location$alice';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'alice');
     });
 
     test('notify verb with cascade delete is true', () {
-      var verb = Notify();
       var command =
           'notify:update:notifier:persona:ttr:10000:ccd:true:@bob:location$alice';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.operation], 'update');
       expect(paramsMap[AtConstants.ttr], '10000');
       expect(paramsMap[AtConstants.ccd], 'true');
@@ -324,12 +301,10 @@ void main() {
     });
 
     test('notify verb with cascade delete is false', () {
-      var verb = Notify();
       var command =
           'notify:update:notifier:persona:ttr:10000:ccd:false:@bob:location$alice';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.operation], 'update');
       expect(paramsMap[AtConstants.ttr], '10000');
       expect(paramsMap[AtConstants.ccd], 'false');
@@ -699,7 +674,7 @@ void main() {
       Response response = Response();
       String notifyCommand = 'notify:$bob:shared_key$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       await notifyVerbHandler.processVerb(
@@ -713,7 +688,7 @@ void main() {
       Response response = Response();
       String notifyCommand = 'notify:$bob:shared_key$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       final enrollJson = {
@@ -765,7 +740,7 @@ void main() {
       // notify a key on buzz namespace
       String notifyCommand = 'notify:$bob:phone.buzz$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       expect(
           () async => await notifyVerbHandler.processVerb(
               response, notifyVerbParams, inboundConnection),
@@ -800,7 +775,7 @@ void main() {
       );
       String notifyCommand = 'notify:$bob:somekey$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.isError, false);
@@ -831,7 +806,7 @@ void main() {
       );
       String notifyCommand = 'notify:$bob:somekey$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       expect(
           () async => await notifyVerbHandler.processVerb(
               response, notifyVerbParams, inboundConnection),
@@ -846,7 +821,7 @@ void main() {
       Response response = Response();
       String notifyCommand = 'notify:$bob:phone.wavi$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       final enrollJson = {
@@ -958,7 +933,7 @@ void main() {
       Response response = Response();
       String notifyCommand = 'notify:$bob:shared_key$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       await notifyVerbHandler.processVerb(
@@ -969,7 +944,7 @@ void main() {
 
       String notifyFetchCommand = 'notify:fetch:$notificationId';
       HashMap<String, String?> notifyFetchVerbParams =
-          getVerbParam(VerbSyntax.notifyFetch, notifyFetchCommand);
+          getVerbParam(notifyFetchCommand);
       var notifyFetchResponse = Response();
       await notifyFetchVerbHandler.processVerb(
           notifyFetchResponse, notifyFetchVerbParams, inboundConnection);
@@ -979,7 +954,7 @@ void main() {
 
       String notifyStatusCommand = 'notify:status:$notificationId';
       HashMap<String, String?> notifyStatusVerbParams =
-          getVerbParam(VerbSyntax.notifyStatus, notifyStatusCommand);
+          getVerbParam(notifyStatusCommand);
       var notifyStatusResponse = Response();
       await notifyStatusVerbHandler.processVerb(
           notifyStatusResponse, notifyStatusVerbParams, inboundConnection);
@@ -991,7 +966,7 @@ void main() {
       Response response = Response();
       String notifyCommand = 'notify:$bob:shared_key$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       inboundConnection.metadata.isAuthenticated = true;
       inboundConnection.metadata.authType = AuthType.cram;
       final enrollJson = {
@@ -1020,7 +995,7 @@ void main() {
 
       String notifyFetchCommand = 'notify:fetch:$notificationId';
       HashMap<String, String?> notifyFetchVerbParams =
-          getVerbParam(VerbSyntax.notifyFetch, notifyFetchCommand);
+          getVerbParam(notifyFetchCommand);
       var notifyFetchResponse = Response();
       await notifyFetchVerbHandler.processVerb(
           notifyFetchResponse, notifyFetchVerbParams, inboundConnection);
@@ -1030,7 +1005,7 @@ void main() {
 
       String notifyStatusCommand = 'notify:status:$notificationId';
       HashMap<String, String?> notifyStatusVerbParams =
-          getVerbParam(VerbSyntax.notifyStatus, notifyStatusCommand);
+          getVerbParam(notifyStatusCommand);
       var notifyStatusResponse = Response();
       await notifyStatusVerbHandler.processVerb(
           notifyStatusResponse, notifyStatusVerbParams, inboundConnection);
@@ -1064,7 +1039,7 @@ void main() {
       //1. notify wavi key
       String notifyCommand = 'notify:$bob:phone.wavi$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1072,7 +1047,7 @@ void main() {
 
       //2. Notify buzz key
       notifyCommand = 'notify:$bob:email.buzz$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1080,7 +1055,7 @@ void main() {
 
       //3. Notify key without namespace
       notifyCommand = 'notify:$bob:location$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1111,7 +1086,7 @@ void main() {
       //1. fetching wavi key notification should pass
       String notifyFetchCommand = 'notify:fetch:$notificationIdWaviKey';
       HashMap<String, String?> notifyFetchVerbParams =
-          getVerbParam(VerbSyntax.notifyFetch, notifyFetchCommand);
+          getVerbParam(notifyFetchCommand);
       var notifyFetchResponse = Response();
       await notifyFetchVerbHandler.processVerb(
           notifyFetchResponse, notifyFetchVerbParams, newInboundConnection);
@@ -1122,7 +1097,7 @@ void main() {
       //2. fetching buzz key notification should throw exception
       notifyFetchCommand = 'notify:fetch:$notificationIdBuzzKey';
       notifyFetchVerbParams =
-          getVerbParam(VerbSyntax.notifyFetch, notifyFetchCommand);
+          getVerbParam(notifyFetchCommand);
       notifyFetchResponse = Response();
       expect(
           () async => await notifyFetchVerbHandler.processVerb(
@@ -1135,7 +1110,7 @@ void main() {
       //3. fetching  notification key with no namespace should throw exception
       notifyFetchCommand = 'notify:fetch:$notificationIdKeyNoNamespace';
       notifyFetchVerbParams =
-          getVerbParam(VerbSyntax.notifyFetch, notifyFetchCommand);
+          getVerbParam(notifyFetchCommand);
       notifyFetchResponse = Response();
       expect(
           () async => await notifyFetchVerbHandler.processVerb(
@@ -1148,7 +1123,7 @@ void main() {
       //1. notify status on wavi notification key should pass
       String notifyStatusCommand = 'notify:status:$notificationIdWaviKey';
       HashMap<String, String?> notifyStatusVerbParams =
-          getVerbParam(VerbSyntax.notifyStatus, notifyStatusCommand);
+          getVerbParam(notifyStatusCommand);
       var notifyStatusResponse = Response();
       await notifyStatusVerbHandler.processVerb(
           notifyStatusResponse, notifyStatusVerbParams, newInboundConnection);
@@ -1158,7 +1133,7 @@ void main() {
       //2. notify status on buzz notification key should throw exception
       notifyStatusCommand = 'notify:status:$notificationIdBuzzKey';
       notifyStatusVerbParams =
-          getVerbParam(VerbSyntax.notifyStatus, notifyStatusCommand);
+          getVerbParam(notifyStatusCommand);
       notifyStatusResponse = Response();
       expect(
           () async => await notifyStatusVerbHandler.processVerb(
@@ -1173,7 +1148,7 @@ void main() {
       //2. notify status on notification key with no namespace should throw exception
       notifyStatusCommand = 'notify:status:$notificationIdKeyNoNamespace';
       notifyStatusVerbParams =
-          getVerbParam(VerbSyntax.notifyStatus, notifyStatusCommand);
+          getVerbParam(notifyStatusCommand);
       notifyStatusResponse = Response();
       expect(
           () async => await notifyStatusVerbHandler.processVerb(
@@ -1211,7 +1186,7 @@ void main() {
       //1. notify wavi key
       String notifyCommand = 'notify:$bob:phone.wavi$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1219,7 +1194,7 @@ void main() {
 
       //2. Notify buzz key
       notifyCommand = 'notify:$bob:email.buzz$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1227,7 +1202,7 @@ void main() {
 
       //3. Notify key without namespace
       notifyCommand = 'notify:$bob:location$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1258,7 +1233,7 @@ void main() {
       //1. removing wavi key notification should pass
       String notifyRemoveCommand = 'notify:remove:$notificationIdWaviKey';
       HashMap<String, String?> notifyRemoveVerbParams =
-          getVerbParam(VerbSyntax.notifyRemove, notifyRemoveCommand);
+          getVerbParam(notifyRemoveCommand);
       var notifyRemoveResponse = Response();
       await notifyRemoveVerbHandler.processVerb(
           notifyRemoveResponse, notifyRemoveVerbParams, newInboundConnection);
@@ -1268,7 +1243,7 @@ void main() {
       //2. removing buzz key notification should throw exception
       notifyRemoveCommand = 'notify:remove:$notificationIdBuzzKey';
       notifyRemoveVerbParams =
-          getVerbParam(VerbSyntax.notifyRemove, notifyRemoveCommand);
+          getVerbParam(notifyRemoveCommand);
       notifyRemoveResponse = Response();
       expect(
           () async => await notifyRemoveVerbHandler.processVerb(
@@ -1283,7 +1258,7 @@ void main() {
       //3. removing  notification key with no namespace should throw exception
       notifyRemoveCommand = 'notify:remove:$notificationIdKeyNoNamespace';
       notifyRemoveVerbParams =
-          getVerbParam(VerbSyntax.notifyRemove, notifyRemoveCommand);
+          getVerbParam(notifyRemoveCommand);
       notifyRemoveResponse = Response();
       expect(
           () async => await notifyRemoveVerbHandler.processVerb(
@@ -1298,7 +1273,7 @@ void main() {
       //4. removing  notification key with no namespace with enrollment with * namespace access should pass
       notifyRemoveCommand = 'notify:remove:$notificationIdKeyNoNamespace';
       notifyRemoveVerbParams =
-          getVerbParam(VerbSyntax.notifyRemove, notifyRemoveCommand);
+          getVerbParam(notifyRemoveCommand);
       notifyRemoveResponse = Response();
       await notifyRemoveVerbHandler.processVerb(
           notifyRemoveResponse, notifyRemoveVerbParams, inboundConnection);
@@ -1351,7 +1326,7 @@ void main() {
       //1. notify wavi key
       String notifyCommand = 'notify:$alice:phone.wavi$alice';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1359,21 +1334,21 @@ void main() {
 
       //2. Notify buzz key
       notifyCommand = 'notify:$alice:email.buzz$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
 
       //3. Notify key without namespace
       notifyCommand = 'notify:$alice:location$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
 
       //4. Notify reserved key
       notifyCommand = 'notify:$alice:shared_key$alice';
-      notifyVerbParams = getVerbParam(VerbSyntax.notify, notifyCommand);
+      notifyVerbParams = getVerbParam(notifyCommand);
       await notifyVerbHandler.processVerb(
           response, notifyVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -1403,7 +1378,7 @@ void main() {
 
       var notifyListCommand = 'notify:list';
       var notifyListVerbParams =
-          getVerbParam(VerbSyntax.notifyList, notifyListCommand);
+          getVerbParam(notifyListCommand);
       var notifyListResponse = Response();
       await notifyListVerbHandler.processVerb(
           notifyListResponse, notifyListVerbParams, newInboundConnection);
@@ -1478,7 +1453,7 @@ void main() {
       String notifyCommand =
           'notify:update:isEncrypted:false:@bob:metadata.notify.test$alice:hello';
       HashMap<String, String?> notifyVerbParams =
-          getVerbParam(VerbSyntax.notify, notifyCommand);
+          getVerbParam(notifyCommand);
 
       // execute the notify verb
       inboundConnection.metadata.isAuthenticated = true;
@@ -1591,7 +1566,7 @@ void main() {
       await expectLater(
           deliver('notify:id:spoof-5:update:messageType:key:ttr:100000'
               ':public:phone.wavi$bob:v'),
-          refused('is for no atSign'));
+          throwsA(isA<InvalidSyntaxException>()));
       expect(await notificationManager.get('spoof-5'), isNull);
     });
 
@@ -1614,7 +1589,7 @@ void main() {
           expect(await notificationManager.get('text-1'), isNull);
           expect(await notifStore.iterate().toList(), isEmpty);
           expect(warnings, [
-            'Dropped text notification text-1 from $bob for $recipient: '
+            'Dropped text notification text-1 from $bob: '
                 'messageType:text is no longer supported'
           ]);
         });

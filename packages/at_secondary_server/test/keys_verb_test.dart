@@ -6,7 +6,6 @@ import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/verb/handler/keys_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
@@ -121,6 +120,11 @@ void main() {
       'keys:get with a value': (e, f) =>
           'keys:get:keyName:${privateKeyOf(e)} planted',
     };
+    // The requests of the one form that is read, which name another key.
+    const Set<String> readForms = {
+      "keys:get of enrollment F's key",
+      'keys:get of the CRAM secret',
+    };
     for (final MapEntry(key: String label, value: build) in requests.entries) {
       test(label, () async {
         final f = await approvedAndConnected('f');
@@ -131,7 +135,9 @@ void main() {
 
         await expectLater(
             keysVerbHandler.process(build(e, f), inboundConnection),
-            throwsA(isA<UnAuthorizedException>()));
+            throwsA(readForms.contains(label)
+                ? isA<UnAuthorizedException>()
+                : isA<InvalidSyntaxException>()));
 
         expect(await storedKeys(), before,
             reason: 'nothing is stored or deleted');
@@ -230,15 +236,12 @@ void main() {
       ..authType = AuthType.apkam;
     inboundConnection.metadata.enrollmentId = e;
 
-    // NOTE processVerb, not process: process refuses an enrollment that is
-    // not approved before any handler runs.
-    await expectLater(
-        keysVerbHandler.processVerb(
-            Response(),
-            keysVerbHandler.parse('keys:put:public:namespace:__global:'
-                'keyType:rsa2048:keyName:encryption_$e planted'),
-            inboundConnection),
-        throwsA(isA<UnAuthorizedException>()));
+    // NOTE parse, not process: process refuses an enrollment that is not
+    // approved before the command is read.
+    expect(
+        () => keysVerbHandler.parse('keys:put:public:namespace:__global:'
+            'keyType:rsa2048:keyName:encryption_$e planted'),
+        throwsA(isA<InvalidSyntaxException>()));
   });
 
   test('an enrollment that is not approved is refused its own key', () async {
@@ -286,14 +289,13 @@ void main() {
   });
 
   test('keys verb invalid syntax - invalid operation', () {
-    expect(() => getVerbParam(Keys().syntax(), 'keys:update:hello'),
+    expect(() => getVerbParam('keys:update:hello'),
         throwsA(isA<InvalidSyntaxException>()));
   });
 
   test('keys verb without an operation is invalid syntax', () {
     expect(
         () => getVerbParam(
-            Keys().syntax(),
             'keys:public:namespace:__global:keyType:rsa2048:'
             'keyName:encryption_1278383933 testPublicKeyValue'),
         throwsA(isA<InvalidSyntaxException>()));

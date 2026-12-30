@@ -41,7 +41,8 @@ bool isVisible(int unit) => !isBlank(unit) && !isLineTerminator(unit);
 /// `part-char`.
 bool isPartChar(int unit) => unit != 0x3a && unit != 0x40 && isVisible(unit);
 
-/// What `notify-key` holds after its first character.
+/// What `notify-key` holds after its first character. The handler of `notify:`
+/// judges whether the text is a key.
 bool isNotifyKeyChar(int unit) => unit != 0x40;
 
 /// What `notifier` holds.

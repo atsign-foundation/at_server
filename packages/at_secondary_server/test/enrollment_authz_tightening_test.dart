@@ -285,9 +285,9 @@ void main() {
       await expectLater(
           updateVerbHandler.process(
               'update:$foreignKey forged', inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
-          reason: 'the public: exemption is read-only, and it must be decided '
-              'on the folded key, not on the caller\'s capitalisation');
+          throwsA(isA<InvalidSyntaxException>()),
+          reason: 'public: is a scope only as written');
+      expect(await keyValueStore.exists(foreignKey), isFalse);
     });
 
     // ⚠️ RAW-LITERAL PIN of the reserved-namespace match: the id may start

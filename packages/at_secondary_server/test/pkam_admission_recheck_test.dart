@@ -67,7 +67,7 @@ void main() {
     try {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
-        getVerbParam(VerbSyntax.pkam, command),
+        getVerbParam(command),
         inboundConnection,
       );
     } on AtException catch (e) {

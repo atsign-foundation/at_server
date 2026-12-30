@@ -76,7 +76,7 @@ void main() {
     final r = Response();
     await etu.evh.processVerb(
       r,
-      getVerbParam(VerbSyntax.enroll, command),
+      getVerbParam(command),
       inboundConnection,
     );
     return r;
@@ -145,7 +145,7 @@ void main() {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
         getVerbParam(
-            VerbSyntax.pkam, 'pkam:enrollmentId:$idOnTheWire:$signature'),
+            'pkam:enrollmentId:$idOnTheWire:$signature'),
         inboundConnection,
       );
       return r;
@@ -169,7 +169,7 @@ void main() {
       await etu.evh.processVerb(
         req,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection,
       );
       expect(req.isError, isFalse, reason: '${req.errorMessage}');
@@ -188,12 +188,15 @@ void main() {
           reason: 'precondition: this keypair authenticates as this '
               'enrollment');
 
-      for (final spelling in [
-        ' $id',
-        id.toUpperCase(),
-        '$wsWrite$id',
-        '$wsRead$id',
-      ]) {
+      for (final spelling in [' $id', '$wsWrite$id', '$wsRead$id']) {
+        await expectLater(
+            pkam(spelling, 'session-${spelling.hashCode}', inputFor, chops),
+            throwsA(isA<InvalidSyntaxException>()),
+            reason: 'an enrollment id holds no white space');
+        expect(inboundConnection.metaData.isAuthenticated, isFalse);
+      }
+
+      for (final spelling in [id.toUpperCase()]) {
         final r = await pkam(spelling, 'session-${spelling.hashCode}',
             inputFor, chops);
         expect(r.data, 'success',
