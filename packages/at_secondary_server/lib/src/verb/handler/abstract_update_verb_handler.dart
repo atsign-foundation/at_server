@@ -121,7 +121,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
 
     // NOTE expiry only, deliberately not SecondaryUtil.isActiveKey: a
     // not-yet-born record still exists and must still refuse a second create.
-    if (existingAtMetaData != null && _hasExpired(existingAtMetaData)) {
+    if (SecondaryUtil.hasExpired(existingAtMetaData)) {
       await keyStore.remove(atKey, skipCommit: true);
       existingAtMetaData = null;
     }
@@ -602,15 +602,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     newAtMetadata.appMetadata ??= existing?.appMetadata;
 
     return newAtMetadata;
-  }
-
-  /// Whether [metaData]'s record has passed its ttl. Unlike
-  /// [SecondaryUtil.isActiveKey], ttb plays no part.
-  static bool _hasExpired(AtMetaData metaData) {
-    final expiresAt = metaData.expiresAt;
-    if (expiresAt == null) return false;
-    return expiresAt.toUtc().millisecondsSinceEpoch <
-        DateTime.now().millisecondsSinceEpoch;
   }
 
   static String? _mergeStringField(String? newValue, String? existingValue) {
