@@ -12,7 +12,7 @@ import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:basic_utils/basic_utils.dart';
@@ -58,8 +58,7 @@ class FromVerbHandler extends AbstractVerbHandler {
   }
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.from)}:');
+  CommandVerb get commandVerb => CommandVerb.from;
 
   @override
   Verb getVerb() {
@@ -138,8 +137,12 @@ class FromVerbHandler extends AbstractVerbHandler {
 
     if (verbParams[AtConstants.clientConfig] != null &&
         verbParams[AtConstants.clientConfig]!.isNotEmpty) {
-      var decodedClientConfig =
-          jsonDecode(verbParams[AtConstants.clientConfig]!);
+      final Map decodedClientConfig;
+      try {
+        decodedClientConfig = jsonDecode(verbParams[AtConstants.clientConfig]!);
+      } on FormatException {
+        throw InvalidSyntaxException('clientConfig is not a JSON object');
+      }
       final clientVersion = decodedClientConfig[AtConstants.version];
       if (clientVersion is String && _isVersion(clientVersion)) {
         atConnectionMetadata.clientVersion = clientVersion;

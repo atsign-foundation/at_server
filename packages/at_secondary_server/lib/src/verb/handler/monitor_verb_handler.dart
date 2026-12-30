@@ -11,7 +11,7 @@ import 'package:at_secondary/src/notification/monitor_sink.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -26,7 +26,7 @@ class MonitorVerbHandler extends AbstractVerbHandler {
   NotificationManager notifMgr;
 
   @override
-  bool accept(String command) => command.startsWith(getName(VerbEnum.monitor));
+  CommandVerb get commandVerb => CommandVerb.monitor;
 
   @override
   Verb getVerb() {

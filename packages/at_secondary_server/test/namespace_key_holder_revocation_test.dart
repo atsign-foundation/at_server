@@ -97,7 +97,7 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:update:${jsonEncode(ep.toJson())}'),
+            'enroll:update:${jsonEncode(ep.toJson())}'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
   }
@@ -107,7 +107,7 @@ void main() {
     final r = Response();
     await etu.uvh.processVerb(
         r,
-        getVerbParam(VerbSyntax.update, 'update:$advertisement $value'),
+        getVerbParam('update:$advertisement $value'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
   }
@@ -122,7 +122,7 @@ void main() {
     final r = Response();
     await etu.uvh.processVerb(
         r,
-        getVerbParam(VerbSyntax.update, 'update:json:$json'),
+        getVerbParam('update:json:$json'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
   }
@@ -166,7 +166,7 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return (jsonDecode(r.data!)['enrollmentId'] as String, mlDsa);
@@ -188,7 +188,6 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
         pr,
         getVerbParam(
-            VerbSyntax.pkam,
             'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
             '${base64Encode(signature)}'),
         inboundConnection);
@@ -509,8 +508,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
           r,
-          getVerbParam(VerbSyntax.enroll,
-              'enroll:revoke:{"enrollmentId":"$e3","keyHolder":false}'),
+          getVerbParam('enroll:revoke:{"enrollmentId":"$e3","keyHolder":false}'),
           inboundConnection);
       expect(jsonDecode(r.data!)['status'], EnrollmentStatus.revoked.name,
           reason: '${r.errorMessage}');

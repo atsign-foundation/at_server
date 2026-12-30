@@ -22,7 +22,6 @@ import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
@@ -78,10 +77,10 @@ void main() {
           .build();
 
       final body = notificationManager.prepareNotifyCommandBody(n);
-      // Wire-shape pin: this is the contract every deployed receiver's
-      // regex must accept — the fragment order is frozen by
-      // VerbSyntax.metadataFragment (timestamps sit between ccd and
-      // isEncrypted). Only ttln's value is clock-dependent.
+      // Wire-shape pin: this is the contract every deployed receiver must
+      // accept — the element order is the grammar's `metadata` (timestamps
+      // sit between ccd and isEncrypted). Only ttln's value is
+      // clock-dependent.
       expect(
           body,
           matches(RegExp(r'^id:ts-pin-1:update:messageType:key'
@@ -93,7 +92,7 @@ void main() {
 
       // And the receiving grammar accepts it verbatim.
       final HashMap<String, String?> reParsed =
-          getVerbParam(Notify().syntax(), 'notify:$body');
+          getVerbParam('notify:$body');
       expect(reParsed[AtConstants.createdAt], cAtWire);
       expect(reParsed[AtConstants.updatedAt], uAtWire);
       expect(reParsed['expiresAt'], eAtWire);
@@ -146,7 +145,7 @@ void main() {
               ':@bob:phone.wavi$alice\$')));
 
       final HashMap<String, String?> reParsed =
-          getVerbParam(Notify().syntax(), 'notify:$body');
+          getVerbParam('notify:$body');
       expect(reParsed[AtConstants.updatedAt], uAtWire);
     });
 

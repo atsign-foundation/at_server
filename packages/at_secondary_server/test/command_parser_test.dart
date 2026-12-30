@@ -637,7 +637,12 @@ final Map<CommandVerb, List<String>> refused = {
     'notify:fetch:',
     'notify:fetch:a b'
   ],
-  CommandVerb.notifyRemove: ['notify:remove:', 'notify:remove:abc def'],
+  CommandVerb.notifyRemove: [
+    'notify:remove',
+    'notify:remove:',
+    'notify:removeX',
+    'notify:remove:abc def',
+  ],
   CommandVerb.monitor: [
     'monitor:',
     'monitor:x',

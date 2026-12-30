@@ -5,7 +5,6 @@ import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/verb/handler/local_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_meta_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:test/test.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 
@@ -26,10 +25,8 @@ void main() {
 
   group('A group of update meta verb regex test', () {
     test('test update meta regex', () {
-      var verb = UpdateMeta();
       var command = 'update:meta:@bob:location@kevin:ttl:123:ttb:124:ttr:125';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.atSign], 'kevin');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
@@ -39,21 +36,17 @@ void main() {
     });
 
     test('test update with ttl with no value', () {
-      var verb = UpdateMeta();
       var command = 'update:meta:@bob:location@kevin:ttl:';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test update with no key', () {
-      var verb = UpdateMeta();
       var command = 'update:meta:ttl:123';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });

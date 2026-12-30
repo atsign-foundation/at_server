@@ -8,7 +8,7 @@ import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/apkam_signature_verifier.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:meta/meta.dart';
@@ -19,8 +19,7 @@ class PkamVerbHandler extends AbstractVerbHandler {
   PkamVerbHandler(super.keyStore);
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.pkam)}:');
+  CommandVerb get commandVerb => CommandVerb.pkam;
 
   @override
   Verb getVerb() {

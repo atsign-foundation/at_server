@@ -425,7 +425,7 @@ void main() {
         'keys:get:public'
       ]) {
         expect(await socketConnection2.sendRequestToServer(listing),
-            contains('AT0009'),
+            contains('AT0003'),
             reason: listing);
       }
 

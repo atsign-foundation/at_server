@@ -72,7 +72,7 @@ void main() {
       await etu.evh.processVerb(
         Response(),
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:revoke:${jsonEncode(p.toJson())}'),
+            'enroll:revoke:${jsonEncode(p.toJson())}'),
         connectionFor(revokerId),
       );
       return null;
@@ -99,7 +99,7 @@ void main() {
     await etu.evh.processVerb(
       r,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+          'enroll:request:${jsonEncode(ep.toJson())}'),
       connectionFor(predecessorId),
     );
     expect(r.isError, false, reason: '${r.errorMessage}');
@@ -437,7 +437,7 @@ void main() {
       await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:update:${jsonEncode(p.toJson())}'),
+            'enroll:update:${jsonEncode(p.toJson())}'),
         connectionFor(enId),
       );
       expect(r.isError, false, reason: '${r.errorMessage}');
@@ -502,7 +502,7 @@ void main() {
       await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:delete:${jsonEncode(p.toJson())}'),
+            'enroll:delete:${jsonEncode(p.toJson())}'),
         connectionFor(callerId),
       );
       expect(r.isError, false, reason: '${r.errorMessage}');

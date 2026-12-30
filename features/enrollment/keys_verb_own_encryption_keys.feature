@@ -7,11 +7,12 @@ Feature: keys: answers only an enrollment's own two encryption keys
   authenticated as E, keys:get:keyName: with either name answers the stored
   value. Key names are compared folded.
 
-  Every other keys: request is refused with AT0009 before the handler reads
-  or writes the store: keys:put and keys:delete in every form, the
-  keys:get:private, keys:get:self and keys:get:public listings, a keys:get
-  naming any other key, another enrollment's included, and a keys:get that
-  carries anything beside keyName, such as a visibility or a namespace. A
+  Every other keys: request is refused before the handler reads or writes
+  the store. A keys:get:keyName: naming any other key, another enrollment's
+  included, is refused with AT0009. Any other form is a syntax error,
+  AT0003: keys:put and keys:delete in every form, the keys:get:private,
+  keys:get:self and keys:get:public listings, and a keys:get that carries
+  anything beside keyName, such as a visibility or a namespace. A
   connection carrying no enrollment id is refused with
   "Keys verb cannot be accessed without an enrollmentId". A connection
   whose enrollment has no record is refused with AT0009 before the key is
@@ -54,24 +55,24 @@ Feature: keys: answers only an enrollment's own two encryption keys
     Given enrollment E was approved, and enroll:approve stored its two keys
     And a connection is authenticated as E
     When it sends <request>
-    Then it is refused with AT0009
+    Then it is refused with <code>
     And nothing is stored, deleted or listed
 
     Examples:
-      | request                                                                                                                   |
-      | keys:put:public:namespace:__global:keyType:rsa2048:keyName:encryption_<E> <value>                                         |
-      | keys:put:self:namespace:__global:appName:wavi:deviceName:pixel:keyType:aes256:encryptionKeyName:encryption_<E>:keyName:myAESkey <value> |
-      | keys:put:private:namespace:__global:appName:wavi:deviceName:pixel:keyType:aes:encryptionKeyName:myAESkey:keyName:myPrivateKey <value> |
-      | keys:put:public:namespace:app:keyName:__nskey <value>                                                                     |
-      | keys:delete:keyName:<E>.default_enc_private_key.__manage@alice                                                            |
-      | keys:get:private                                                                                                          |
-      | keys:get:self                                                                                                             |
-      | keys:get:public                                                                                                           |
-      | keys:get:keyName:<F>.default_enc_private_key.__manage@alice, enrollment F's                                               |
-      | keys:get:keyName:privatekey:at_secret                                                                                     |
-      | keys:get:self:keyName:<E>.default_self_enc_key.__manage@alice                                                             |
-      | keys:get:namespace:__global:keyName:<E>.default_self_enc_key.__manage@alice                                               |
-      | keys:get:keyName:<E>.default_enc_private_key.__manage@alice <value>                                                       |
+      | request                                                                                                                                 | code   |
+      | keys:put:public:namespace:__global:keyType:rsa2048:keyName:encryption_<E> <value>                                                       | AT0003 |
+      | keys:put:self:namespace:__global:appName:wavi:deviceName:pixel:keyType:aes256:encryptionKeyName:encryption_<E>:keyName:myAESkey <value> | AT0003 |
+      | keys:put:private:namespace:__global:appName:wavi:deviceName:pixel:keyType:aes:encryptionKeyName:myAESkey:keyName:myPrivateKey <value>   | AT0003 |
+      | keys:put:public:namespace:app:keyName:__nskey <value>                                                                                   | AT0003 |
+      | keys:delete:keyName:<E>.default_enc_private_key.__manage@alice                                                                          | AT0003 |
+      | keys:get:private                                                                                                                        | AT0003 |
+      | keys:get:self                                                                                                                           | AT0003 |
+      | keys:get:public                                                                                                                         | AT0003 |
+      | keys:get:keyName:<F>.default_enc_private_key.__manage@alice, enrollment F's                                                             | AT0009 |
+      | keys:get:keyName:privatekey:at_secret                                                                                                   | AT0009 |
+      | keys:get:self:keyName:<E>.default_self_enc_key.__manage@alice                                                                           | AT0003 |
+      | keys:get:namespace:__global:keyName:<E>.default_self_enc_key.__manage@alice                                                             | AT0003 |
+      | keys:get:keyName:<E>.default_enc_private_key.__manage@alice <value>                                                                     | AT0003 |
 
   Scenario: A connection carrying no enrollment id is refused
     Given a CRAM connection that has not sent enroll:request
@@ -101,4 +102,4 @@ Feature: keys: answers only an enrollment's own two encryption keys
   Scenario: A refused request from an enrollment that is not approved is refused for its form
     Given enrollment E is pending
     When the keys: handler is given keys:put:public:namespace:__global:keyType:rsa2048:keyName:encryption_<E> <value> for E
-    Then it is refused with AT0009, before E's record is read
+    Then it is refused with AT0003, before E's record is read

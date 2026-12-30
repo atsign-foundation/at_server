@@ -89,7 +89,7 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:$operation:${jsonEncode(p.toJson())}'),
+            'enroll:$operation:${jsonEncode(p.toJson())}'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return r;
@@ -124,7 +124,7 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return jsonDecode(r.data!)['enrollmentId'];
@@ -162,12 +162,11 @@ void main() {
     inboundConnection.metadata.enrollmentId = a;
     final list = Response();
     await etu.evh.processVerb(
-        list, getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+        list, getVerbParam('enroll:list'), inboundConnection);
     final fetch = Response();
     await etu.evh.processVerb(
         fetch,
-        getVerbParam(VerbSyntax.enroll,
-            'enroll:fetch:${jsonEncode({'enrollmentId': b})}'),
+        getVerbParam('enroll:fetch:${jsonEncode({'enrollmentId': b})}'),
         inboundConnection);
     return [
       (
@@ -292,7 +291,7 @@ void main() {
     await etu.evh.processVerb(
         sr,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection);
     expect(sr.isError, false, reason: '${sr.errorMessage}');
     final String a = jsonDecode(sr.data!)['enrollmentId'];
@@ -350,7 +349,7 @@ void main() {
 
     final list = Response();
     await etu.evh.processVerb(list,
-        getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+        getVerbParam('enroll:list'), inboundConnection);
     expect(
         jsonDecode(list.data!)[enMgr.buildEnrollmentKey(root)]
             ['apkamKeysExpiryInMillis'],
@@ -359,8 +358,7 @@ void main() {
     final fetch = Response();
     await etu.evh.processVerb(
         fetch,
-        getVerbParam(VerbSyntax.enroll,
-            'enroll:fetch:${jsonEncode({'enrollmentId': root})}'),
+        getVerbParam('enroll:fetch:${jsonEncode({'enrollmentId': root})}'),
         inboundConnection);
     expect(jsonDecode(fetch.data!)['apkamKeysExpiryInMillis'], 0,
         reason: 'enroll:fetch');
@@ -390,7 +388,6 @@ void main() {
       await PkamVerbHandler(keyValueStore).processVerb(
           r,
           getVerbParam(
-              VerbSyntax.pkam,
               'pkam:signingAlgo:mldsa65:enrollmentId:$b:'
               '${base64Encode(signature)}'),
           inboundConnection);
@@ -452,7 +449,7 @@ void main() {
       inboundConnection.metadata.enrollmentId = a;
       final r = Response();
       await etu.evh.processVerb(
-          r, getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+          r, getVerbParam('enroll:list'), inboundConnection);
       expect(r.isError, false, reason: '${r.errorMessage}');
       return jsonDecode(r.data!)[enMgr.buildEnrollmentKey(b)]
           ['apkamKeysExpiryInMillis'];
@@ -466,8 +463,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
           r,
-          getVerbParam(VerbSyntax.enroll,
-              'enroll:fetch:${jsonEncode({'enrollmentId': b})}'),
+          getVerbParam('enroll:fetch:${jsonEncode({'enrollmentId': b})}'),
           inboundConnection);
       expect(r.isError, false, reason: '${r.errorMessage}');
       return jsonDecode(r.data!)['apkamKeysExpiryInMillis'];

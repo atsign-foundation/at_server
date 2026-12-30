@@ -25,7 +25,6 @@ import 'package:at_secondary/src/verb/handler/local_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_meta_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:test/test.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 
@@ -636,7 +635,7 @@ void main() {
       AbstractUpdateVerbHandler.setAutoNotify(true);
       try {
         final command = 'update:$bob:ghost.wavi$alice v1';
-        final verbParams = getVerbParam(Update().syntax(), command);
+        final verbParams = getVerbParam(command);
         final updateParams = updateHandler.getUpdateParams(verbParams);
         // The record does NOT exist (never written): the read-back
         // returns null exactly as it would after a concurrent delete.

@@ -32,7 +32,7 @@ void main() {
     String plainVerdict(String command) {
       try {
         handler.getUpdateParams(
-            HashMap<String, String?>.from(getVerbParam(VerbSyntax.update, command)));
+            HashMap<String, String?>.from(getVerbParam(command)));
         return 'ACCEPTED';
       } on AtException {
         return 'REFUSED';
@@ -43,7 +43,7 @@ void main() {
     String jsonVerdict(Map<String, dynamic> document) {
       try {
         handler.getUpdateParams(HashMap<String, String?>.from(getVerbParam(
-            VerbSyntax.update, 'update:json:${jsonEncode(document)}')));
+            'update:json:${jsonEncode(document)}')));
         return 'ACCEPTED';
       } on AtException {
         return 'REFUSED';
@@ -212,7 +212,6 @@ void main() {
         () {
       final params = handler.getUpdateParams(HashMap<String, String?>.from(
           getVerbParam(
-              VerbSyntax.update,
               'update:json:${jsonEncode({
                     'atKey': 'k',
                     'value': 'v',

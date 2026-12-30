@@ -290,7 +290,7 @@ void main() {
           sent,
           'id:<id>:update:messageType:key:notifier:SYSTEM:eAtn:$expiry'
           ':eph:ttl:0:ttb:0:isEncrypted:true:@bob:phone.wavi@alice:v');
-      final HashMap<String, String?> parsed = getVerbParam(VerbSyntax.notify,
+      final HashMap<String, String?> parsed = getVerbParam(
           'notify:${sent.replaceFirst('id:<id>:', 'id:${n.id}:')}');
       expect(parsed[AtConstants.notificationExpiresAt], expiry);
       expect(parsed[AtConstants.ephemeral], 'eph');

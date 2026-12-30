@@ -94,7 +94,7 @@ void main() {
       await expectLater(
           keysVerbHandler.process(
               'keys:delete:keyName:$victimKey', inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<InvalidSyntaxException>()),
           reason: 'must not delete a key outside the granted namespace');
       expect(await keyValueStore.exists(victimKey), isTrue);
     });
@@ -159,7 +159,7 @@ void main() {
       await expectLater(
           keysVerbHandler.process(
               'keys:delete:keyName:$foreignKey', inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<InvalidSyntaxException>()),
           reason:
               'must not delete a keys-verb key owned by another enrollment');
       expect(await keyValueStore.exists(foreignKey), isTrue);

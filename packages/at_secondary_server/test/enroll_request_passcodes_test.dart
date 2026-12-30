@@ -30,7 +30,7 @@ void main() {
   Future<String> otp(String command) async {
     final Response response = Response();
     await OtpVerbHandler(keyValueStore)
-        .processVerb(response, getVerbParam(VerbSyntax.otp, command), cram());
+        .processVerb(response, getVerbParam(command), cram());
     return response.data!;
   }
 
@@ -42,7 +42,6 @@ void main() {
         .processVerb(
             response,
             getVerbParam(
-                VerbSyntax.enroll,
                 'enroll:request:{"appName":"app-${Uuid().v4()}"'
                 ',"deviceName":"device","namespaces":{"wavi":"r"}'
                 ',"otp":"$passcode"'
