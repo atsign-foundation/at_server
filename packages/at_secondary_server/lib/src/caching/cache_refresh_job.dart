@@ -1,7 +1,5 @@
 import 'dart:math';
 
-import 'package:at_commons/at_commons.dart';
-import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/caching/cache_manager.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:cron/cron.dart';
@@ -32,78 +30,16 @@ class AtCacheRefreshJob {
     }
     running = true;
     int keysChecked = 0;
-    int valueUnchanged = 0;
-    int valueChanged = 0;
-    int deletedByRemote = 0;
-    int exceptionFromRemote = 0;
-    int leftoversDeleted = 0;
-    int writeFailed = 0;
+    final Map<CopyRefresh, int> counts = {
+      for (final CopyRefresh result in CopyRefresh.values) result: 0
+    };
     try {
-      var keysToRefresh = await cacheManager.getKeyNamesToRefresh();
-
-      var itr = keysToRefresh.iterator;
-      while (itr.moveNext()) {
+      for (final String cachedKeyName
+          in await cacheManager.getKeyNamesToRefresh()) {
         keysChecked++;
-
-        var cachedKeyName = itr.current;
-        AtData? oldValue =
-            await cacheManager.get(cachedKeyName, applyMetadataRules: false);
-        if (oldValue == null) {
-          continue;
-        }
-        if (AtCacheManager.isCopyNotKept(cachedKeyName, oldValue.metaData)) {
-          await cacheManager.delete(cachedKeyName);
-          leftoversDeleted++;
-          continue;
-        }
-
-        AtData? newValue;
-
-        try {
-          newValue = await cacheManager.remoteLookUp(cachedKeyName,
-              maintainCache: false);
-        } on KeyNotFoundException {
-          await cacheManager.delete(cachedKeyName);
-          deletedByRemote++;
-          continue;
-        } catch (e) {
-          logger.info(
-              "Exception while trying to get latest value for $cachedKeyName : $e");
-          exceptionFromRemote++;
-          continue;
-        }
-        // If new value is null, it means it no longer exists. We need to remove it from our cache.
-        if (newValue == null) {
-          await cacheManager.delete(cachedKeyName);
-          deletedByRemote++;
-          continue;
-        }
-
-        if (AtCacheManager.isCopyNotKept(cachedKeyName, newValue.metaData)) {
-          await cacheManager.delete(cachedKeyName);
-          leftoversDeleted++;
-          continue;
-        }
-
-        final bool unchanged = oldValue.data == newValue.data;
-        // An unchanged copy is written only when its ttr lets it be served,
-        // so that its refreshAt moves on and it is served again
-        if (unchanged && !_servable(newValue.metaData)) {
-          valueUnchanged++;
-          continue;
-        }
-        try {
-          await cacheManager.put(cachedKeyName, newValue);
-        } catch (e) {
-          logger.warning('Failed to write the refreshed $cachedKeyName : $e');
-          writeFailed++;
-          continue;
-        }
-        if (unchanged) {
-          valueUnchanged++;
-        } else {
-          valueChanged++;
-          logger.finer('Updated $cachedKeyName with $newValue');
+        final CopyRefresh? result = await cacheManager.refresh(cachedKeyName);
+        if (result != null) {
+          counts[result] = counts[result]! + 1;
         }
       }
     } finally {
@@ -114,20 +50,8 @@ class AtCacheRefreshJob {
     }
     return {
       "keysChecked": keysChecked,
-      "valueUnchanged": valueUnchanged,
-      "valueChanged": valueChanged,
-      "deletedByRemote": deletedByRemote,
-      "exceptionFromRemote": exceptionFromRemote,
-      "leftoversDeleted": leftoversDeleted,
-      "writeFailed": writeFailed
+      for (final MapEntry(:key, :value) in counts.entries) key.name: value
     };
-  }
-
-  /// Whether a copy with [metaData] is ever served: only one whose ttr is -1,
-  /// or positive and so gives it a refreshAt.
-  static bool _servable(AtMetaData? metaData) {
-    final int? ttr = metaData?.ttr;
-    return ttr != null && (ttr == -1 || ttr > 0);
   }
 
   /// Runs [refreshNow] unless a refresh is already running, logging a
