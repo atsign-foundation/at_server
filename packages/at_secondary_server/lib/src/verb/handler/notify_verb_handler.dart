@@ -222,6 +222,9 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       return;
     }
 
+    // NOTE the keystore changes the metadata it is given, and monitor feeds may
+    // not yet have serialised the notification's, so the cache write has its own.
+    final AtMetaData cacheMetadata = _metadataFromParams(verbParams);
     var isKeyPresent = await keyStore.exists(cachedNotificationKey);
     AtMetaData? atMetadata;
     // If atValue is not null, store a cached key
@@ -233,7 +236,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       }
       var metadata = AtMetadataBuilder(
               atSign: polConnectionMetadata.fromAtSign!,
-              newAtMetaData: atNotificationBuilder.atMetaData!,
+              newAtMetaData: cacheMetadata,
               existingMetaData: atMetadata)
           .build();
       cachedKeyCommitId = await _storeCachedKey(cachedNotificationKey, metadata,
@@ -246,9 +249,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     // The updateMetadata gets invoked via the update_meta verb to update the
     // cached key metadata.
     else if (isKeyPresent) {
-      var atMetaData = atNotificationBuilder.atMetaData;
       cachedKeyCommitId = await _updateMetadata(
-          cachedNotificationKey, atMetaData,
+          cachedNotificationKey, cacheMetadata,
           assertedTimestamps: asserted);
       //write the latest commit id to the StatsNotificationService
       _writeStats(cachedKeyCommitId, operationType.name);

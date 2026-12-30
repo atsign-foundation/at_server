@@ -1,3 +1,6 @@
+# 3.24.0
+- fix: a notification pushed to a monitoring client carries the expiry and
+  start times its sender stated, also for the first cached copy of a record.
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
