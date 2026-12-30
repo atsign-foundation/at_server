@@ -17,6 +17,8 @@
   notifications to that atSign wait behind it.
 - fix: a notification to another atSign that expires undelivered while the
   atServer is running is logged at warning, with its key and its recipient.
+- fix: a delete that arrives while an update of the same record is under way
+  is no longer undone by that update.
 - fix: a shared record whose name begins with "public" is notified as a
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its

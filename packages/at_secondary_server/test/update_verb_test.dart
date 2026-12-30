@@ -947,7 +947,7 @@ void main() {
       int failures = 0;
       for (int i = 0; i < concurrency; i++) {
         if (i > 0) {
-          expect(updateHandler.updateMutexes.length, 1);
+          expect(notificationManager.recordLocks.inUse, 1);
         }
         await futures[i]
             .then((value) => successes++)
@@ -957,7 +957,7 @@ void main() {
       // Because this is an immutable record we expect only 1 success
       expect(successes, 1);
       expect(failures, concurrency - 1);
-      expect(updateHandler.updateMutexes.length, 0);
+      expect(notificationManager.recordLocks.inUse, 0);
 
       AtData? data = await keyValueStore.get(atKey);
       expect(data, isNotNull);
@@ -992,7 +992,7 @@ void main() {
       int failures = 0;
       for (int i = 0; i < concurrency; i++) {
         if (i > 0) {
-          expect(updateHandler.updateMutexes.length, 1);
+          expect(notificationManager.recordLocks.inUse, 1);
         }
         await futures[i]
             .then((value) => successes++)
@@ -1002,7 +1002,7 @@ void main() {
       // Because this is a mutable record, every operation should succeed
       expect(successes, concurrency);
       expect(failures, 0);
-      expect(updateHandler.updateMutexes.length, 0);
+      expect(notificationManager.recordLocks.inUse, 0);
 
       AtData? data = await keyValueStore.get(atKey);
       expect(data, isNotNull);
