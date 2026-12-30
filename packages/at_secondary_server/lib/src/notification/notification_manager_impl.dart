@@ -10,6 +10,7 @@ import 'package:at_secondary/src/notification/notify_connection_pool.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
+import 'package:at_secondary/src/utils/record_locks.dart';
 import 'package:at_server_spec/at_server_spec.dart'
     show AtConnectionMetaData, InboundConnection;
 import 'package:at_utils/at_utils.dart' show AtSignLogger;
@@ -27,6 +28,9 @@ class NotificationManager {
 
   @visibleForTesting
   NotifyConnectionsPool get notifyConnectionsPool => _notifyConnectionsPool;
+
+  /// Held by each update, update:meta and delete of a record while it runs.
+  final RecordLocks recordLocks = RecordLocks();
 
   /// Where what becomes of notifications is reported.
   final NotificationTelemetry telemetry;
