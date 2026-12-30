@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:at_secondary/src/verb/syntax/characters.dart';
 import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:test/test.dart';
 
@@ -365,9 +366,30 @@ void expectReadAsTheGrammarDoes(Iterable<String> commands,
   expect(refusedCount, greaterThanOrEqualTo(refused));
 }
 
+/// Every UTF-16 code unit [rule] allows.
+Set<int> unitsOf(CharacterRule rule) => {
+      for (int unit = 0; unit <= 0xffff; unit++)
+        if (rule(unit)) unit
+    };
+
 void main() {
   test('Given every verb, then the grammar has a rule for it',
       () => expect(rules.keys.toSet(), CommandVerb.values.toSet()));
+
+  test(
+      'Given every UTF-16 code unit, '
+      'then the blank ones are those the grammar lists', () {
+    expect(unitsOf(isBlank), {
+      0x09, 0x0b, 0x0c, 0x20, 0xa0, 0x1680, //
+      0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
+      0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000, 0xfeff,
+    });
+  });
+
+  test(
+      'Given every UTF-16 code unit, '
+      'then the line terminators are LF, CR, U+2028 and U+2029',
+      () => expect(unitsOf(isLineTerminator), {0x0a, 0x0d, 0x2028, 0x2029}));
 
   group('Given the grammar written as expressions', () {
     test(

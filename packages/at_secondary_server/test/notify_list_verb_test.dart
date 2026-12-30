@@ -40,40 +40,32 @@ void main() async {
     });
 
     test('test notify list with params', () {
-      var verb = NotifyList();
       var command = 'notify:list:2021-01-01:2021-01-12:.me';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect('.me', paramsMap['regex']);
       expect('2021-01-01', paramsMap['fromDate']);
       expect('2021-01-12', paramsMap['toDate']);
     });
 
     test('test notify list with regex', () {
-      var verb = NotifyList();
       var command = 'notify:list:^phone';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect('^phone', paramsMap['regex']);
     });
 
     test('test fromDate is populated and toDate is optional', () {
-      var verb = NotifyList();
       var command = 'notify:list:2021-01-12:^phone:';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
-      expect('^phone', paramsMap['regex']);
+      var paramsMap = getVerbParam(command);
+      expect('^phone:', paramsMap['regex']);
       expect('2021-01-12', paramsMap['fromDate']);
     });
   });
 
   group('A group of notify list negative test', () {
     test('test notify key- invalid keyword', () {
-      var verb = NotifyList();
       var command = 'notif:list';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -121,15 +113,13 @@ void main() async {
 
       await notifStore.put('122', notification1);
       await notifStore.put('125', notification2);
-      var verb = NotifyList();
       // The notify-list handler interprets fromDate as a UTC date —
       // derive the date string from UTC too, otherwise the
       // local-zone date-string can fall outside the UTC window for
       // notifications at the day boundary in non-UTC timezones.
       var date = DateTime.now().toUtc().toString().split(' ')[0];
       var command = 'notify:list:$date';
-      var regex = verb.syntax();
-      var verbParams = getVerbParam(regex, command);
+      var verbParams = getVerbParam(command);
       var inBoundSessionId = '123';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice
@@ -210,7 +200,6 @@ void main() async {
       await notifStore.put('121', notification1);
       await notifStore.put('122', notification2);
       await notifStore.put('123', notification3);
-      var verb = NotifyList();
       // The notify-list handler interprets the fromDate/toDate query
       // parameters as UTC dates (window =
       // `[fromDate 00:00:00Z, toDate 23:59:59.999Z]`), so derive the
@@ -228,8 +217,7 @@ void main() async {
           .toString()
           .split(' ')[0];
       var command = 'notify:list:$fromDate:$toDate';
-      var regex = verb.syntax();
-      var verbParams = getVerbParam(regex, command);
+      var verbParams = getVerbParam(command);
       var inBoundSessionId = '100';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice
@@ -362,10 +350,8 @@ void main() async {
       // When we then list the notifications we should only see notification2 (id 125)
       sleep(Duration(milliseconds: ttl + 1));
 
-      var verb = NotifyList();
       var command = 'notify:list';
-      var regex = verb.syntax();
-      var verbParams = getVerbParam(regex, command);
+      var verbParams = getVerbParam(command);
       var inBoundSessionId = '123';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice
@@ -432,10 +418,8 @@ void main() async {
       // Let's sleep for 20 milliseconds and then verify neither have yet expired
       sleep(Duration(milliseconds: 20));
 
-      var verb = NotifyList();
       var command = 'notify:list';
-      var regex = verb.syntax();
-      var verbParams = getVerbParam(regex, command);
+      var verbParams = getVerbParam(command);
       var inBoundSessionId = '123';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice
@@ -591,7 +575,7 @@ void main() async {
             ..ttl = 100)
           .build();
       await notifStore.put('122', notification1);
-      var verbParams = getVerbParam(NotifyFetch().syntax(), 'notify:fetch:122');
+      var verbParams = getVerbParam('notify:fetch:122');
       var inBoundSessionId = '123';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice
@@ -619,7 +603,7 @@ void main() async {
         () async {
       var notifyFetchVerbHandler =
           NotifyFetchVerbHandler(keyValueStore, notificationManager);
-      var verbParams = getVerbParam(NotifyFetch().syntax(), 'notify:fetch:123');
+      var verbParams = getVerbParam('notify:fetch:123');
       var inBoundSessionId = '123';
       var metadata = InboundConnectionMetadata()
         ..fromAtSign = alice

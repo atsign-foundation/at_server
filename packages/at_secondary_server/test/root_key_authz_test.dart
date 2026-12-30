@@ -11,6 +11,7 @@ import 'package:at_secondary/src/verb/handler/delete_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/local_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
 import 'package:at_secondary/src/verb/manager/verb_handler_manager.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
@@ -473,34 +474,32 @@ void main() {
     });
 
     test('update:meta cannot name the key at all', () async {
-      // NOTE update:meta's atKey class is colon-free, so this key is
+      // NOTE a key an update:meta names holds no colon, so this one is
       // unreachable rather than refused.
       expect(
-          RegExp(VerbSyntax.update_meta).hasMatch(
+          parseCommand(
               'update:meta:privatekey:at_pkam_publickey@alice:ttl:1000'),
-          isFalse,
+          isA<CommandRefusal>(),
           reason: 'update:meta has no route to the legacy PKAM credential, so '
               'the ban has nothing to close there');
       expect(
-          RegExp(VerbSyntax.update_meta)
-              .hasMatch('update:meta:phone.wavi@alice:ttl:1000'),
-          isTrue,
-          reason: 'CONTROL: the same regex does match an ordinary atKey, so '
-              'the miss above is about this key and not about the pattern');
+          parseCommand('update:meta:phone.wavi@alice:ttl:1000'),
+          isA<CommandFields>(),
+          reason: 'CONTROL: the same rule does read an ordinary atKey, so '
+              'the refusal above is about this key and not about the rule');
     });
 
     test('delete cannot name the key at all', () async {
       expect(
-          RegExp(VerbSyntax.delete)
-              .hasMatch('delete:privatekey:at_pkam_publickey'),
-          isFalse,
+          parseCommand('delete:privatekey:at_pkam_publickey'),
+          isA<CommandRefusal>(),
           reason: 'a credential installable and not removable is precisely '
               'what the write ban exists to prevent');
       expect(
-          RegExp(VerbSyntax.delete).hasMatch('delete:privatekey:at_secret'),
-          isTrue,
+          parseCommand('delete:privatekey:at_secret'),
+          isA<CommandFields>(),
           reason: 'CONTROL: the delete grammar does whitelist a privatekey: '
-              'key, so the miss above is about which one');
+              'key, so the refusal above is about which one');
     });
 
 
@@ -692,14 +691,14 @@ void main() {
     });
 
 
-    // NOTE whitespace only: case cannot be isolated, being lowercased by the
-    // fold before the caseSensitive:false regex sees it.
     for (final variant in [
       'public:publickey@alice ',
       ' public:publickey@alice',
       'public:publickey@alice\t',
     ]) {
-      test('a non-root enrollment is denied ${jsonEncode(variant)}', () async {
+      test(
+          'an update:json: of ${jsonEncode(variant)} is a syntax error, its key '
+          'holding white space', () async {
         await bindWildcard();
         await keyValueStore.put(
             'public:publickey$alice', AtData()..data = 'GENUINE');
@@ -711,7 +710,7 @@ void main() {
             updateVerbHandler.process(
                 'update:json:${jsonEncode(params.toJson())}',
                 inboundConnection),
-            throwsA(isA<UnAuthorizedException>()));
+            throwsA(isA<InvalidSyntaxException>()));
         final stored = await keyValueStore.get('public:publickey$alice');
         expect(stored?.data, 'GENUINE');
       });

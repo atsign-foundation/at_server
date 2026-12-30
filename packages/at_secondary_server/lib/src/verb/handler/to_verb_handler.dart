@@ -7,6 +7,7 @@ import 'package:at_persistence_secondary_server/at_persistence_secondary_server.
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_secondary/src/verb/to.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 
@@ -31,7 +32,7 @@ class ToVerbHandler extends AbstractVerbHandler {
   ToVerbHandler(super.keyStore);
 
   @override
-  bool accept(String command) => command.startsWith('to:');
+  CommandVerb get commandVerb => CommandVerb.to;
 
   @override
   Verb getVerb() => toVerb;

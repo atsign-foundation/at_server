@@ -28,19 +28,15 @@ void main() async {
 
   group('pkam tests', () {
     test('test for pkam correct syntax', () {
-      var verb = Pkam();
       var command = 'pkam:edgvb1234';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['signature'], 'edgvb1234');
     });
 
     test('test for incorrect syntax', () {
-      var verb = Pkam();
       var command = 'pkam@:edgvb1234';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -207,7 +203,7 @@ void main() async {
           'pkam:enrollmentid:$enrollmentId:dummy-pkam-challenge';
 
       HashMap<String, String?> pkamVerbParams =
-          getVerbParam(VerbSyntax.pkam, pkamCommand);
+          getVerbParam(pkamCommand);
 
       PkamVerbHandler pkamVerbHandler = PkamVerbHandler(keyValueStore);
       await pkamVerbHandler.processVerb(
@@ -246,8 +242,7 @@ void main() async {
         final r = Response();
         await PkamVerbHandler(keyValueStore).processVerb(
           r,
-          getVerbParam(VerbSyntax.pkam,
-              'pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
+          getVerbParam('pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
           inboundConnection,
         );
         return r;

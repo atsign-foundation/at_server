@@ -11,7 +11,7 @@ import 'package:at_secondary/src/connection/outbound/outbound_client.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:logging/logging.dart';
@@ -27,7 +27,7 @@ class ScanVerbHandler extends AbstractVerbHandler {
       super.keyStore, this.outboundClientManager, this.cacheManager);
 
   @override
-  bool accept(String command) => command.startsWith(getName(VerbEnum.scan));
+  CommandVerb get commandVerb => CommandVerb.scan;
 
   @override
   Verb getVerb() {

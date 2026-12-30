@@ -5,6 +5,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_server_spec/src/connection/inbound_connection.dart';
 import 'package:test/test.dart';
@@ -142,10 +143,7 @@ class TestUpdateVerbHandler extends AbstractVerbHandler {
   TestUpdateVerbHandler(super.keyValueStore);
 
   @override
-  bool accept(String command) {
-    // TODO: implement accept
-    throw UnimplementedError();
-  }
+  CommandVerb get commandVerb => CommandVerb.update;
 
   @override
   Verb getVerb() {

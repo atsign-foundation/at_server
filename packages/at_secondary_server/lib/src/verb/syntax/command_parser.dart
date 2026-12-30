@@ -52,7 +52,7 @@ enum CommandVerb {
   notifyList('notify:list', readNotifyList, ['fromDate', 'toDate', 'regex']),
   notifyStatus('notify:status', readNotifyStatus, ['notificationId']),
   notifyFetch('notify:fetch', readNotifyFetch, ['notificationId']),
-  notifyRemove('notify:remove:', readNotifyRemove, ['id']),
+  notifyRemove('notify:remove', readNotifyRemove, ['id']),
   notify(
       'notify:',
       readNotify,

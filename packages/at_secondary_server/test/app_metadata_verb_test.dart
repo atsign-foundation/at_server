@@ -24,7 +24,6 @@ import 'package:at_secondary/src/verb/handler/proxy_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_meta_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
@@ -55,19 +54,18 @@ void main() {
 
   group('appMetadata verb regex parsing', () {
     test('update command with appMetadata parses', () {
-      final paramsMap = getVerbParam(Update().syntax(),
+      final paramsMap = getVerbParam(
           'update:appMetadata:${encoded()}:@bob:phone.wavi$alice hello');
       expect(paramsMap[AtConstants.appMetadata], encoded());
     });
 
     test('update:meta command with appMetadata parses', () {
-      final paramsMap = getVerbParam(UpdateMeta().syntax(),
-          'update:meta:@bob:phone.wavi$alice:appMetadata:${encoded()}');
+      final paramsMap = getVerbParam('update:meta:@bob:phone.wavi$alice:appMetadata:${encoded()}');
       expect(paramsMap[AtConstants.appMetadata], encoded());
     });
 
     test('notify command with appMetadata parses', () {
-      final paramsMap = getVerbParam(Notify().syntax(),
+      final paramsMap = getVerbParam(
           'notify:id:abc-123:appMetadata:${encoded()}:@bob:phone.wavi$alice');
       expect(paramsMap[AtConstants.appMetadata], encoded());
     });
@@ -197,7 +195,7 @@ void main() {
       // appMetadata in a form the receiving server's regex accepts.
       final commandBody = notificationManager.prepareNotifyCommandBody(stored);
       final HashMap<String, String?> reParsed =
-          getVerbParam(Notify().syntax(), 'notify:$commandBody');
+          getVerbParam('notify:$commandBody');
       expect(Metadata.decodeAppMetadata(reParsed[AtConstants.appMetadata]),
           sampleAppMetadata());
     });

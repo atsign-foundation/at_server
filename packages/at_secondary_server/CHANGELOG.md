@@ -1,4 +1,15 @@
 # 3.24.0
+- fix: the atServer reads every command with one parser, written from
+  `docs/command-grammar.abnf`. Reading a command takes time in proportion to
+  its length.
+- fix: a command with text it has no place for now answers AT0003. So does an
+  `update:` that names no owner, a scope word (`public:`, `cached:`) not in
+  lower case, and a number of more than 18 digits; each of these was read
+  before.
+- fix: JSON in `from:` or `enroll:` that does not decode, or is not of the
+  shape the verb takes, now answers AT0003.
+- fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
+  character.
 - fix: a notification to another atSign, from a client's `notify:` or for a
   change to a shared record, is no longer left unsent after the atDirectory
   could not be reached; it is sent again until it is delivered or expires, or

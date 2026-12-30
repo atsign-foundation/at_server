@@ -101,7 +101,7 @@ void main() {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
         getVerbParam(
-            VerbSyntax.pkam, 'pkam:signingAlgo:mldsa65:$signature'),
+            'pkam:signingAlgo:mldsa65:$signature'),
         inboundConnection,
       );
       return r;

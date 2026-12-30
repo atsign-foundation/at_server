@@ -372,10 +372,8 @@ void main() {
     AtCacheManager mockAtCacheManager = MockAtCacheManager();
 
     test('test proxy_lookup key-value', () {
-      var verb = ProxyLookup();
       var command = 'plookup:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
     });
@@ -398,40 +396,32 @@ void main() {
     });
 
     test('test proxy_lookup regex', () {
-      var verb = ProxyLookup();
       var command = 'plookup:location@🦄';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'location');
       expect(paramsMap[AtConstants.atSign], '🦄');
     });
 
     test('test proxy_lookup with invalid atsign', () {
-      var verb = ProxyLookup();
       var command = 'plookup:location$alice@@@';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test proxy_lookup key- no atSign', () {
-      var verb = ProxyLookup();
       var command = 'plookup:location';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test proxy_lookup key invalid keyword', () {
-      var verb = ProxyLookup();
       var command = 'plokup:location$alice';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });

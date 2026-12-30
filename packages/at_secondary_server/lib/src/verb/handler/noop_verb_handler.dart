@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:at_commons/at_commons.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'abstract_verb_handler.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
@@ -10,7 +11,7 @@ class NoOpVerbHandler extends AbstractVerbHandler {
   NoOpVerbHandler(super.keyStore);
 
   @override
-  bool accept(String command) => command.startsWith('noop:');
+  CommandVerb get commandVerb => CommandVerb.noop;
 
   @override
   Verb getVerb() => noOpVerb;
@@ -20,13 +21,8 @@ class NoOpVerbHandler extends AbstractVerbHandler {
       Response response,
       HashMap<String, String?> verbParams,
       InboundConnection atConnection) async {
-    String? delayMillisParam = verbParams[
-        'delayMillis']; // as per NoOp documentation, delayMillis may not be more than 5000
-    if (delayMillisParam == null) {
-      throw IllegalArgumentException(
-          "${noOpVerb.usage()} where the duration maximum is 5000 milliseconds");
-    }
-    var delayMillis = int.parse(delayMillisParam);
+    // as per NoOp documentation, delayMillis may not be more than 5000
+    var delayMillis = int.parse(verbParams['delayMillis']!);
     if (delayMillis > 5000) {
       throw IllegalArgumentException(
           "${noOpVerb.usage()} where the duration maximum is 5000 milliseconds");

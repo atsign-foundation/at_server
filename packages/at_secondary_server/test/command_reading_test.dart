@@ -10,9 +10,12 @@ import 'package:at_persistence_secondary_server/at_persistence_secondary_server.
 import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
 import 'package:at_secondary/src/server/http_connections.dart';
 import 'package:at_secondary/src/verb/executor/default_verb_executor.dart';
+import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/otp_verb_handler.dart';
 import 'package:at_secondary/src/verb/manager/verb_handler_manager.dart';
 import 'package:at_server_spec/at_server_spec.dart' show InboundConnection;
+import 'package:at_utils/at_logger.dart';
+import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
@@ -24,7 +27,9 @@ const String _certs =
 /// An empty WebSocket ping frame.
 const List<int> _pingFrame = <int>[0x89, 0x80, 0, 0, 0, 0];
 
-/// Catalogue: features/connection/command_length_before_login.feature
+/// Catalogue: features/connection/command_length_before_login.feature, and
+/// the scenarios of features/connection/command_matching.feature that need a
+/// connection.
 void main() {
   late SecureServerSocket serverSocket;
   late HttpConnections http;
@@ -376,6 +381,259 @@ void main() {
     peer.send('notify:$alice:phone.wavi$bob:${'v' * 1000000}\n');
 
     expect(await peer.answer(), 'data:success');
+  });
+
+  /// Expects [client]'s connection to be open, by a command it answers.
+  Future<void> expectOpen(_Client client) async {
+    client.send('info:brief\n');
+    expect(await client.answer(), startsWith('data:'),
+        reason: 'the connection stays open');
+  }
+
+  Future<int> notificationCount() async =>
+      (await notifStore.iterate().toList()).length;
+
+  /// The warnings the handler of notify: logs from here on.
+  List<String> notifyWarnings() {
+    final AtSignLogger logger = (atServer.verbHandlerManager!
+            .getVerbHandler('notify:') as NotifyVerbHandler)
+        .logger;
+    final Level prior = logger.logger.level;
+    logger.level = 'warning';
+    final List<String> warnings = <String>[];
+    final StreamSubscription<LogRecord> logs = logger.logger.onRecord
+        .where((LogRecord r) => r.level == Level.WARNING)
+        .listen((LogRecord r) => warnings.add(r.message));
+    addTearDown(() async {
+      logger.logger.level = prior;
+      await logs.cancel();
+    });
+    return warnings;
+  }
+
+  group('A number has at most 18 digits', () {
+    const String number = '1000000000000000000';
+    for (final String command in [
+      'update:ttl:$number:phone.wavi@alice v',
+      'update:ttr:$number:phone.wavi@alice v',
+      'notify:ttln:$number:@bob:phone.wavi@alice:v',
+      'sync:from:$number',
+      'monitor:$number',
+      'noop:$number',
+      'otp:get:ttl:$number',
+    ]) {
+      test('A number has at most 18 digits: $command', () async {
+        final _Client client = await aliceClient();
+
+        client.send('$command\n');
+
+        expect(await client.answer(), startsWith('error:AT0003'));
+        await expectOpen(client);
+      });
+    }
+  });
+
+  test("Another atServer's notification of a one-letter key is accepted",
+      () async {
+    final _Client peer = await bobAtServer();
+
+    peer.send('notify:$alice:x$bob:v\n');
+
+    expect(await peer.answer(), 'data:success');
+    final List<AtNotification> stored = await notifStore.iterate().toList();
+    expect(stored.single.notification, '$alice:x$bob');
+    expect(stored.single.atValue, 'v');
+  });
+
+  group("Another atServer's text notification is dropped, whatever it holds",
+      () {
+    for (final (String what, String text) in [
+      ('@alice:hello', '$alice:hello'),
+      ('@alice:mail me@noon today', '$alice:mail me@noon today'),
+      ('@alice:10::30', '$alice:10::30'),
+      (
+        '@alice: and two words with a carriage return between them',
+        '$alice:two\rwords'
+      ),
+      ('@alice: and 5,000,000 characters', '$alice:${'t' * 5000000}'),
+      ('hello, naming no recipient', 'hello'),
+    ]) {
+      test(
+          "Another atServer's text notification is dropped, whatever it "
+          'holds: $what', () async {
+        final _Client peer = await bobAtServer();
+        final List<String> warnings = notifyWarnings();
+
+        peer.send('notify:id:n1:update:messageType:text:$text\n');
+
+        expect(await peer.answer(), 'data:success');
+        expect(await notificationCount(), 0);
+        expect(warnings, [
+          'Dropped text notification n1 from @bob: messageType:text is no '
+              'longer supported'
+        ]);
+        await expectOpen(peer);
+      });
+    }
+  });
+
+  group("Another atServer's notification whose key is not an atKey is dropped",
+      () {
+    for (final (String what, String key) in [
+      ('two colons together', 'pho::ne.wavi'),
+      ('a carriage return', 'pho\rne.wavi'),
+      ('U+2028', 'pho\u2028ne.wavi'),
+      ('a blank', 'my key.wavi'),
+      ('only blanks', '  '),
+    ]) {
+      test(
+          "Another atServer's notification whose key is not an atKey is "
+          'dropped: $what', () async {
+        final _Client peer = await bobAtServer();
+        final List<String> warnings = notifyWarnings();
+
+        peer.send('notify:$alice:$key$bob:v\n');
+
+        expect(await peer.answer(), 'data:success');
+        expect(await notificationCount(), 0);
+        expect(
+            warnings.single,
+            allOf(contains('from @bob:'),
+                contains('its key is not a well-formed atKey')));
+        await expectOpen(peer);
+      });
+    }
+  });
+
+  group("A line terminator in the value of another atServer's notification is "
+      'an error', () {
+    for (final (String what, String key) in [
+      ('a well-formed key', 'phone.wavi'),
+      ('a key that holds two colons', 'a::b'),
+    ]) {
+      test(what, () async {
+        final _Client peer = await bobAtServer();
+
+        peer.send('notify:$alice:$key$bob:v\rw\n');
+
+        expect(await peer.answer(), startsWith('error:AT0003'));
+        expect(await notificationCount(), 0);
+        await expectOpen(peer);
+      });
+    }
+  });
+
+  group(
+      'JSON that does not decode, or is not of the shape its verb takes, is a '
+      'syntax error: a client that has not authenticated,', () {
+    for (final String command in [
+      'enroll:request:{',
+      'enroll:request:{"appName":1}',
+      'from:@alice:clientConfig:{',
+      'from:@alice:clientConfig:{"version":"3.0.0"}}',
+    ]) {
+      test(command, () async {
+        final _Client client = await connect();
+        Future<List<String>> keys() async =>
+            (await keyValueStore.getKeys()).toList();
+        final List<String> before = await keys();
+
+        client.send('$command\n');
+
+        expect(await client.answer(), startsWith('error:AT0003'));
+        await client.closed;
+        expect(await keys(), before);
+        expect(await notificationCount(), 0);
+      });
+    }
+  });
+
+  test("Another atServer's notification that cannot be read is an error",
+      () async {
+    final _Client peer = await bobAtServer();
+
+    peer.send('notify:unknown:5:$alice:phone.wavi$bob:v\n');
+
+    expect(await peer.answer(), startsWith('error:AT0003'));
+    await expectOpen(peer);
+  });
+
+  /// Expects [client]'s [command] to be answered with an error [answered]
+  /// matches, and an info:brief on another connection to be answered
+  /// meanwhile, each within a second.
+  Future<void> expectPrompt(
+      _Client client, String command, Matcher answered) async {
+    final _Client other = await connect();
+    final Stopwatch clock = Stopwatch()..start();
+    client.send(command);
+    other.send('info:brief\n');
+
+    await Future.wait(<Future<void>>[
+      client.answer().then((String answer) => expect(answer, answered)),
+      other.answer().then(
+          (String answer) => expect(answer, startsWith('data:'))),
+    ]);
+
+    expect(clock.elapsedMilliseconds, lessThan(1000));
+  }
+
+  test('Recognising a command takes time in proportion to its length',
+      () async {
+    await expectPrompt(
+        await connect(), 'pkam:${':' * 60000}\n', startsWith('error:'));
+  });
+
+  test('A passcode is read in time proportional to its length', () async {
+    await expectPrompt(await aliceClient(), 'otp:put:${'a' * 60000}:\n',
+        startsWith('error:AT0003'));
+  });
+
+  group('A line terminator inside a command is a syntax error', () {
+    test(
+        'A line terminator inside a command is a syntax error: a client that '
+        'has not authenticated, pkam:, carriage return', () async {
+      final _Client client = await connect();
+
+      client.send('pkam:c2ln\rbmF0dXJl\n');
+
+      expect(await client.answer(), startsWith('error:AT0003'));
+      await client.closed;
+    });
+
+    for (final (String verb, String terminator, String command) in [
+      ('notify:', 'carriage return', 'notify:@bob:pho\rne.wavi@alice:hello'),
+      ('update:', 'U+2028', 'update:phone.wavi@alice hel\u2028lo'),
+      ('llookup:', 'carriage return', 'llookup:pho\rne.wavi@alice'),
+      ('notify:list:', 'carriage return', 'notify:list:pho\rne'),
+      ('notify:remove:', 'carriage return', 'notify:remove:abc\rdef'),
+      ('enroll:listns:', 'U+2028', 'enroll:listns:wa\u2028vi'),
+    ]) {
+      test(
+          "A line terminator inside a command is a syntax error: @alice's "
+          'authenticated client, $verb, $terminator', () async {
+        final _Client client = await aliceClient();
+        final int notifications = await notificationCount();
+
+        client.send('$command\n');
+
+        expect(await client.answer(),
+            startsWith('error:AT0003-Invalid syntax : '));
+        expect(await notificationCount(), notifications);
+        await expectOpen(client);
+      });
+    }
+
+    test('A line ended with a carriage return and a line feed is read',
+        () async {
+      final _Client client = await aliceClient();
+
+      client.send('update:phone.wavi$alice hello\r\n');
+
+      expect(await client.answer(), startsWith('data:'));
+      expect((await keyValueStore.get('phone.wavi$alice'))!.data, 'hello');
+      client.send('notify:status:abc\r\n');
+      expect(await client.answer(), startsWith('data:'));
+    });
   });
 }
 

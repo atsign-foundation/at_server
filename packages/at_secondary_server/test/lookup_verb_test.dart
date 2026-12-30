@@ -527,10 +527,8 @@ void main() {
     AtCacheManager mockAtCacheManager = MockAtCacheManager();
 
     test('test lookup key-value', () {
-      var verb = Lookup();
       var command = 'lookup:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
     });
@@ -553,50 +551,40 @@ void main() {
     });
 
     test('test lookup key- no atSign', () {
-      var verb = Lookup();
       var command = 'lookup:location';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test lookup key- invalid atsign', () {
-      var verb = Lookup();
       var command = 'lookup:location$alice@';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test lookup with emoji', () {
-      var verb = Lookup();
       var command = 'lookup:email@🐼';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], '🐼');
     });
 
     test('test lookup with emoji-invalid syntax', () {
-      var verb = Lookup();
       var command = 'lookup:email🐼';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test lookup key- invalid keyword', () {
-      var verb = Lookup();
       var command = 'lokup:location$alice';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -1102,7 +1090,7 @@ void main() {
         inboundConnection.metadata.authType = AuthType.apkam;
         String llookupCommand = 'lookup:dummykey.wavi$bob';
         HashMap<String, String?> lookupVerbParams =
-            getVerbParam(VerbSyntax.lookup, llookupCommand);
+            getVerbParam(llookupCommand);
         LookupVerbHandler lookupVerbHandler = LookupVerbHandler(
             keyValueStore, mockOutboundClientManager, cacheManager, enMgr,
             accessLog: atAccessLog);
@@ -1326,16 +1314,12 @@ void main() {
     }
 
     test(
-        'when it sends lookup:@carol:public:phone.wavi@bob, then the refusal '
-        'names the key after its last scope', () async {
+        'when it sends lookup:@carol:public:phone.wavi@bob, then it is '
+        'refused, for a key has one scope', () async {
       await expectLater(
           lookupVerbHandler.process(
               'lookup:@carol:public:phone.wavi$bob', connection),
-          throwsA(isA<UnAuthorizedException>().having(
-              (e) => e.message,
-              'message',
-              'Lookup from @alice may name the key only as phone.wavi@bob, '
-                  'not @carol:public:phone.wavi@bob')));
+          throwsA(isA<InvalidSyntaxException>()));
     });
 
     test(

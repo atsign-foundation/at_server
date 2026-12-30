@@ -76,7 +76,6 @@ void main() {
       await enrollVerbHandler.processVerb(
           response,
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:request:${jsonEncode({
                     'appName': 'wavi',
                     'deviceName': 'pixel-${Uuid().v4()}',

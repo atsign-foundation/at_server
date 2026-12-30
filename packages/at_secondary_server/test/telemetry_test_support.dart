@@ -96,8 +96,7 @@ Future<void> legacyPkam(DummyInboundConnection connection) async {
   final Response response = Response();
   await PkamVerbHandler(keyValueStore).processVerb(
       response,
-      getVerbParam(VerbSyntax.pkam,
-          'pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
+      getVerbParam('pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
       connection);
   expect(response.data, 'success', reason: 'precondition: legacy pkam');
 }
@@ -130,7 +129,6 @@ Future<String> apkamPkam(DummyInboundConnection connection,
   await PkamVerbHandler(keyValueStore).processVerb(
       response,
       getVerbParam(
-          VerbSyntax.pkam,
           'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
           '${base64Encode(signature)}'),
       connection);
@@ -149,7 +147,6 @@ Future<String> cramEnrollRequest(DummyInboundConnection connection) async {
       .processVerb(
           response,
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:request:{"otp":"$passcode","appName":"chat"'
               ',"deviceName":"phone","namespaces":{"wavi":"rw"}'
               ',"apkamPublicKey":"pk-${Uuid().v4()}"'

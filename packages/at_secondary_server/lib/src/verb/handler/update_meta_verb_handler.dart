@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/constants/wire_param_names.dart';
 import 'package:at_secondary/src/verb/handler/abstract_update_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 
 class UpdateMetaVerbHandler extends AbstractUpdateVerbHandler {
@@ -16,7 +17,7 @@ class UpdateMetaVerbHandler extends AbstractUpdateVerbHandler {
   );
 
   @override
-  bool accept(String command) => command.startsWith('update:meta:');
+  CommandVerb get commandVerb => CommandVerb.updateMeta;
 
   @override
   Verb getVerb() => updateMeta;

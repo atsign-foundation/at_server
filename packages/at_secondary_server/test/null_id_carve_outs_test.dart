@@ -70,7 +70,7 @@ void main() {
 
   Future<Response> run(handler, String command) async {
     final r = Response();
-    final params = getVerbParam(handler.getVerb().syntax(), command)
+    final params = getVerbParam(command)
       ..[paramFullCommandAsReceived] = command;
     await handler.processVerb(r, params, inboundConnection);
     return r;
@@ -83,7 +83,8 @@ void main() {
 
       asNullId();
       await expectLater(
-          () => run(handler, 'keys:get:self'),
+          () => run(handler,
+              'keys:get:keyName:x.default_self_enc_key.__manage$alice'),
           throwsA(isA<AtEnrollmentException>().having((e) => e.message,
               'message', 'Keys verb cannot be accessed without an enrollmentId')),
           reason: 'today: the verb keys its store by enrollment id and a '

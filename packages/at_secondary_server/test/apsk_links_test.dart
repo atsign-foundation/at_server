@@ -137,7 +137,7 @@ void main() {
     final r = Response();
     await etu.evh.processVerb(
         r,
-        getVerbParam(VerbSyntax.enroll, 'enroll:link:${jsonEncode(params)}'),
+        getVerbParam('enroll:link:${jsonEncode(params)}'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     return jsonDecode(r.data!);
@@ -156,7 +156,6 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll,
             'enroll:update:'
             '${jsonEncode({'enrollmentId': enrollmentId, 'apsk': apsk})}'),
         inboundConnection);
@@ -178,8 +177,7 @@ void main() {
     final r = Response();
     await etu.uvh.processVerb(
         r,
-        getVerbParam(VerbSyntax.update,
-            'update:$withTtl$withAppMetadata${apskKey(enrollmentId)} $value'),
+        getVerbParam('update:$withTtl$withAppMetadata${apskKey(enrollmentId)} $value'),
         inboundConnection);
     expect(r.isError, false, reason: '${r.errorMessage}');
   }
@@ -219,7 +217,6 @@ void main() {
         .processVerb(
             r,
             getVerbParam(
-                VerbSyntax.update_meta,
                 'update:meta:${apskKey(enrollmentId)}:appMetadata:'
                 '${Metadata.encodeAppMetadata(appMetadata)}'),
             inboundConnection);
@@ -801,7 +798,6 @@ void main() {
           .processVerb(
               r,
               getVerbParam(
-                  VerbSyntax.update_meta,
                   'update:meta:${apskKey(b)}:appMetadata:'
                   '${Metadata.encodeAppMetadata(olderClientAppMetadata())}'),
               inboundConnection);
@@ -870,7 +866,6 @@ void main() {
       await etu.uvh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.update,
               'update:appMetadata:${Metadata.encodeAppMetadata(sent)}:'
               '$other$alice ${jsonEncode(k1Only)}'),
           inboundConnection);
@@ -1163,8 +1158,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
           r,
-          getVerbParam(VerbSyntax.enroll,
-              'enroll:update:${jsonEncode(params.toJson())}'),
+          getVerbParam('enroll:update:${jsonEncode(params.toJson())}'),
           inboundConnection);
       expect(r.isError, false, reason: '${r.errorMessage}');
     }
@@ -1654,7 +1648,6 @@ void main() {
       await etu.evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll,
               'enroll:update:'
               '${jsonEncode({'enrollmentId': b, 'apskLegacy': apskLegacy})}'),
           inboundConnection);
@@ -1770,8 +1763,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
           r,
-          getVerbParam(VerbSyntax.enroll,
-              'enroll:request:${jsonEncode(params.toJson())}'),
+          getVerbParam('enroll:request:${jsonEncode(params.toJson())}'),
           inboundConnection);
       expect(r.isError, false, reason: '${r.errorMessage}');
     }
@@ -2170,8 +2162,7 @@ void main() {
       await expectLater(
           etu.evh.processVerb(
               Response(),
-              getVerbParam(VerbSyntax.enroll,
-                  'enroll:request:${jsonEncode(params.toJson())}'),
+              getVerbParam('enroll:request:${jsonEncode(params.toJson())}'),
               inboundConnection),
           refusedNaming<IllegalArgumentException>(k1));
     });

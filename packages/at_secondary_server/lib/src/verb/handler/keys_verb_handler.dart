@@ -7,6 +7,7 @@ import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -15,9 +16,10 @@ import 'package:at_server_spec/at_verb_spec.dart';
 /// and `keys:get:keyName:<enrollmentId>.default_self_enc_key.__manage@<atSign>`,
 /// on a connection authenticated as that enrollment.
 ///
-/// Every other `keys:` request is refused with [UnAuthorizedException]
-/// before the store is read or written. A request from a connection whose
-/// enrollment has no record is refused with it before the key is read.
+/// A `keys:get` of any other key is refused with [UnAuthorizedException], and
+/// any other form of `keys:` with [InvalidSyntaxException], before the store
+/// is read or written. A request from a connection whose enrollment has no
+/// record is refused with [UnAuthorizedException] before the key is read.
 class KeysVerbHandler extends AbstractVerbHandler {
   static Keys keys = Keys();
 
@@ -25,19 +27,8 @@ class KeysVerbHandler extends AbstractVerbHandler {
   final Atsign atSign;
   KeysVerbHandler(super.keyStore, this.enMgr, this.atSign);
 
-  /// The request fields a `keys:get` of one of the two keys may not carry.
-  static const List<String> _fieldsBesideKeyName = [
-    AtConstants.visibility,
-    AtConstants.namespace,
-    AtConstants.appName,
-    AtConstants.deviceName,
-    AtConstants.keyType,
-    AtConstants.encryptionKeyName,
-    AtConstants.keyValue,
-  ];
-
   @override
-  bool accept(String command) => command.startsWith('keys:');
+  CommandVerb get commandVerb => CommandVerb.keys;
 
   @override
   Verb getVerb() {
@@ -87,19 +78,12 @@ class KeysVerbHandler extends AbstractVerbHandler {
     response.data = value?.data;
   }
 
-  /// The stored name of the key [verbParams] asks for when the request is a
-  /// `keys:get` by keyName alone of [enrollmentId]'s own encryption private
-  /// key or self encryption key; null for every other request.
+  /// The stored name of the key [verbParams] asks for when it is
+  /// [enrollmentId]'s own encryption private key or self encryption key; null
+  /// for any other key.
   String? _ownEncryptionKeyAskedFor(
       HashMap<String, String?> verbParams, String enrollmentId) {
-    if (verbParams[AtConstants.operation] != 'get') return null;
-    for (final String field in _fieldsBesideKeyName) {
-      final String? given = verbParams[field];
-      if (given != null && given.isNotEmpty) return null;
-    }
-    final String? keyName = verbParams[AtConstants.keyName];
-    if (keyName == null) return null;
-    final String folded = canonicalAtKey(keyName);
+    final String folded = canonicalAtKey(verbParams[AtConstants.keyName]!);
     for (final String own in [
       enMgr.keyForPEK(enrollmentId),
       enMgr.keyForSEK(enrollmentId),
