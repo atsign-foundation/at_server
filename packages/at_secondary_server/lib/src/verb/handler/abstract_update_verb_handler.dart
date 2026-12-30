@@ -19,19 +19,12 @@ import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_utils.dart';
-import 'package:mutex/mutex.dart';
 
 abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   static bool _autoNotify = AtSecondaryConfig.autoNotify;
   final NotificationManager notificationManager;
   static const int maxKeyLength = 255;
   static const int maxKeyLengthWithoutCached = 248;
-
-  /// Static because UpdateVerbHandler and UpdateMetaVerbHandler must contend
-  /// for the same mutexes.
-  static final Map<String, MutexRef> _updateMutexes = {};
-
-  Map<String, MutexRef> get updateMutexes => _updateMutexes;
 
   final String atSign;
 
@@ -648,10 +641,4 @@ class UpdatePreProcessResult {
   AtAssertedTimestamps? assertedTimestamps;
 
   UpdatePreProcessResult(this.atKey, this.atData, this.assertedTimestamps);
-}
-
-/// The per-key update mutex and its waiter count.
-class MutexRef {
-  final Mutex mutex = Mutex();
-  int waiters = 0;
 }

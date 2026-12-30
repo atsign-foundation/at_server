@@ -1,3 +1,7 @@
+# 3.24.0
+- fix: a delete that arrives while an update of the same record is under way
+  is no longer undone by that update.
+
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
