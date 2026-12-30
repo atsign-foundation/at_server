@@ -297,7 +297,7 @@ void main() {
       final _Client c = await there();
 
       await expectRefusedThenClosed(
-          c, await cramOf(c, atSignWithoutSecret), 'AT0015');
+          c, await cramOf(c, atSignWithoutSecret), 'AT0401');
     });
   });
 

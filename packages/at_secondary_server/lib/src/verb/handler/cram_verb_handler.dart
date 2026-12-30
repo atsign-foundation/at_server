@@ -61,7 +61,13 @@ class CramVerbHandler extends AbstractVerbHandler {
     }
 
     var atSign = AtSecondaryServerImpl.getInstance().currentAtSign;
-    AtData? internalSecret = await keyStore.get('privatekey:at_secret');
+    AtData? internalSecret;
+    try {
+      internalSecret = await keyStore.get('privatekey:at_secret');
+    } on KeyNotFoundException {
+      // NOTE answered as a wrong digest is, so the two cannot be told apart.
+      internalSecret = null;
+    }
 
     if (internalSecret == null ||
         internalSecret.data == null ||
