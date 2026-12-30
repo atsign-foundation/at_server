@@ -111,6 +111,15 @@ class SecondaryUtil {
     }
   }
 
+  /// Whether a record with [metaData] has passed its ttl. Unlike
+  /// [isActiveKey], ttb plays no part.
+  static bool hasExpired(AtMetaData? metaData) {
+    final expiresAt = metaData?.expiresAt;
+    if (expiresAt == null) return false;
+    return expiresAt.toUtc().millisecondsSinceEpoch <
+        DateTime.now().millisecondsSinceEpoch;
+  }
+
   static String signChallenge(String challenge, String privateKey) {
     var key = RSAPrivateKey.fromString(privateKey);
     challenge = challenge.trim();
