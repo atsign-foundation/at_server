@@ -1443,13 +1443,13 @@ void main() {
       // TODO Are there any functional or e2e tests of the same?
       // TODO Could be quite useful in some scenarios.
       expect(
-          NotifyVerbHandler.getIsEncrypted('public:foo.bar$alice', null),
+          NotifyVerbHandler.getIsEncrypted(null, isPublic: true),
           false);
       expect(
-          NotifyVerbHandler.getIsEncrypted('public:foo.bar$alice', 'false'),
+          NotifyVerbHandler.getIsEncrypted('false', isPublic: true),
           false);
       expect(
-          NotifyVerbHandler.getIsEncrypted('public:foo.bar$alice', 'true'),
+          NotifyVerbHandler.getIsEncrypted('true', isPublic: true),
           false);
     });
 
@@ -1460,16 +1460,16 @@ void main() {
       // The reason is that those broken old clients do not set `isEncrypted`
       // on notifications when they ought to be doing so.
       expect(
-          NotifyVerbHandler.getIsEncrypted('@bob:foo.bar$alice', null),
+          NotifyVerbHandler.getIsEncrypted(null, isPublic: false),
           true);
 
       // This used to return 'true' as well, which is definitively wrong.
       expect(
-          NotifyVerbHandler.getIsEncrypted('@bob:foo.bar$alice', 'false'),
+          NotifyVerbHandler.getIsEncrypted('false', isPublic: false),
           false);
 
       expect(
-          NotifyVerbHandler.getIsEncrypted('@bob:foo.bar$alice', 'true'),
+          NotifyVerbHandler.getIsEncrypted('true', isPublic: false),
           true);
     });
 
