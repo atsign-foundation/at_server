@@ -6,6 +6,10 @@
   notifications to that atSign wait behind it.
 - fix: a notification to another atSign that expires undelivered while the
   atServer is running is logged at warning, with its key and its recipient.
+- fix: a shared record whose name begins with "public" is notified as a
+  shared record: another atServer's notification of it changes the cached
+  copy, and a client's `notify:` of it reaches its recipient and keeps its
+  isEncrypted.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
