@@ -342,17 +342,6 @@ void main() {
     await expectOpen(c);
   });
 
-  test(
-      'A refusal of any other verb for want of a login leaves the connection '
-      'open', () async {
-    final _Client c = await connect();
-
-    expect(await c.request('update:public:phone-${Uuid().v4()}.wavi$atSign 1'),
-        startsWith('error:AT0401'));
-
-    await expectOpen(c);
-  });
-
   group(
       'A connection whose own enrollment is no longer approved is answered '
       'before it is closed', () {

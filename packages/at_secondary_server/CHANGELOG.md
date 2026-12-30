@@ -1,4 +1,9 @@
 # 3.24.0
+- ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
+  failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
+  connection without one, is refused with AT0401 before its syntax is read.
+- fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
+  without an enrollment answer AT0009, not AT0401.
 - fix: a notification to another atSign, from a client's `notify:` or for a
   change to a shared record, is no longer left unsent after the atDirectory
   could not be reached; it is sent again until it is delivered or expires, or

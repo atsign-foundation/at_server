@@ -50,7 +50,8 @@ class GlobalExceptionHandler {
       logger.shout(loggable);
       await _sendResponseForException(exception, atConnection);
       _closeConnection(atConnection);
-    } else if (exception is BlockedConnectionException) {
+    } else if (exception is BlockedConnectionException ||
+        exception is UnAuthenticatedException) {
       // log as INFO and close the connection
       logger.info(loggable);
       await _sendResponseForException(exception, atConnection);
@@ -103,7 +104,6 @@ class GlobalExceptionHandler {
         exception is LookupException ||
         exception is SecondaryNotFoundException ||
         exception is HandShakeException ||
-        exception is UnAuthenticatedException ||
         exception is UnAuthorizedException ||
         exception is AtEnrollmentException ||
         exception is OutBoundConnectionInvalidException ||

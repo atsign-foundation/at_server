@@ -7,15 +7,15 @@ Feature: A failed pkam or cram closes the connection
   is pending leaves the connection as it was, so a client waiting for an
   approval can ask again on the same connection. A pkam or cram is any
   command that begins pkam: or cram:, well formed or not. A login that
-  succeeds closes nothing, and other verbs are answered as before: one
-  refused for want of a login leaves the connection open. A batch carrying
-  cram or pkam is refused whole and attempts no login
-  (features/batch/batch_verbs.feature), so it closes nothing either. The
-  atServer does not wait for anything still unsent before it closes the
-  connection, so an error queued behind answers or notifications the client
-  has not taken is dropped with them; a client that needs the error waits
-  for its earlier answers, and reads what it has been sent, before it sends
-  its login.
+  succeeds closes nothing. Another verb refused for want of a login closes
+  the connection too (features/authentication/login_needed_closes.feature).
+  A batch carrying cram or pkam is refused whole and attempts no login
+  (features/batch/batch_verbs.feature), so it closes nothing. The atServer
+  does not wait for anything still unsent before it closes the connection,
+  so an error queued behind answers or notifications the client has not
+  taken is dropped with them; a client that needs the error waits for its
+  earlier answers, and reads what it has been sent, before it sends its
+  login.
 
   Races: a command the client sent behind the failed login is not run, since
   nothing is dispatched onto a closed connection. A push that meets the
@@ -94,12 +94,6 @@ Feature: A failed pkam or cram closes the connection
     Given a connection to @alice's atServer that has not logged in
     When it sends from:@alice and then a valid pkam
     Then the atServer answers data:success
-    And the connection stays open
-
-  Scenario: A refusal of any other verb for want of a login leaves the connection open
-    Given a connection to @alice's atServer that has not logged in
-    When it sends update:public:phone.wavi@alice 1
-    Then the atServer answers AT0401
     And the connection stays open
 
   Scenario Outline: A connection whose own enrollment is no longer approved is answered before it is closed

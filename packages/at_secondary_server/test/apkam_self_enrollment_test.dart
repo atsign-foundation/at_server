@@ -1945,16 +1945,23 @@ void main() {
         expect(await infons(holders[1], 'app_2'), isA<Map>());
       });
 
-      test('it requires APKAM authentication', () async {
-        inboundConnection.metaData.isAuthenticated = true;
-        inboundConnection.metadata.enrollmentId = null;
-        await expectLater(
-            etu.evh.processVerb(
-                Response(),
-                HashMap<String, String?>.from(
-                    {'operation': 'infons', 'listNamespace': 'test'}),
-                inboundConnection),
-            throwsA(isA<UnAuthenticatedException>()));
+      group(
+          'An enroll operation that needs an enrollment is refused on a '
+          'connection that logged in without one, which stays open', () {
+        for (final String operation in ['listns', 'infons']) {
+          test('enroll:$operation', () async {
+            inboundConnection.metaData.isAuthenticated = true;
+            inboundConnection.metadata.enrollmentId = null;
+            await expectLater(
+                etu.evh.processVerb(
+                    Response(),
+                    HashMap<String, String?>.from(
+                        {'operation': operation, 'listNamespace': 'test'}),
+                    inboundConnection),
+                throwsA(isA<UnAuthorizedException>()),
+                reason: 'answered AT0009, which closes nothing');
+          });
+        }
       });
     });
   });
