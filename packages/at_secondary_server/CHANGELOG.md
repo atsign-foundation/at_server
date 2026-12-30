@@ -1,3 +1,9 @@
+# 3.24.0
+- fix: a shared record whose name begins with "public" is notified as a
+  shared record: another atServer's notification of it changes the cached
+  copy, and a client's `notify:` of it reaches its recipient and keeps its
+  isEncrypted.
+
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
