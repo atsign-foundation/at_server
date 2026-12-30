@@ -159,7 +159,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     }
 
     var atNotificationBuilder = _populateNotificationBuilder(verbParams,
-        fromAtSign: polConnectionMetadata.fromAtSign!.toAtsign());
+        fromAtSign: polConnectionMetadata.fromAtSign!.toAtsign(),
+        isPublic: _isPublic(atKey));
 
     AtNotification n = atNotificationBuilder.build();
 
@@ -333,7 +334,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           '${sharedWith == null ? '' : ' to $sharedWith'} may not use'
           ' reserved namespace ${sanitiseForLogging(reserved)}');
     }
-    var keyToNotify = _getFullFormedAtKey(verbParams);
+    final bool isPublic = _isPublic(atKey);
+    var keyToNotify = _getFullFormedAtKey(verbParams, isPublic: isPublic);
     refuseOverlongNotificationKey(keyToNotify,
         cached: _cachedByRecipient(verbParams));
     // Check whether the sharedBy atSign is currentAtSign and whether the connection has namespace access for APKAM. If yes allow to send notifications
@@ -350,8 +352,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId}'
           ' is not authorized to notify key: $keyToNotify');
     }
-    final atNotificationBuilder =
-        _populateNotificationBuilder(verbParams, fromAtSign: currentAtSign);
+    final atNotificationBuilder = _populateNotificationBuilder(verbParams,
+        fromAtSign: currentAtSign, isPublic: isPublic);
     // If the currentAtSign and forAtSign are same, mark as "delivered"
     if (currentAtSign == verbParams[AtConstants.forAtSign]) {
       atNotificationBuilder.notificationStatus = NotificationStatus.delivered;
@@ -456,7 +458,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
   AtNotificationBuilder _populateNotificationBuilder(
       HashMap<String, String?> verbParams,
       // fromAtSign represents who sent the notification
-      {required Atsign fromAtSign}) {
+      {required Atsign fromAtSign,
+      required bool isPublic}) {
     if (verbParams[AtConstants.id] != null &&
         verbParams[AtConstants.id]!.isNotEmpty) {
       atNotificationBuilder.id = verbParams[AtConstants.id];
@@ -465,13 +468,13 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       ..toAtSign = (verbParams[AtConstants.forAtSign] ?? '').toAtsign()
       ..fromAtSign = fromAtSign
       ..notificationDateTime = DateTime.now().toUtcMillisecondsPrecision()
-      ..notification = _getFullFormedAtKey(verbParams)
+      ..notification = _getFullFormedAtKey(verbParams, isPublic: isPublic)
       ..opType = getOperationType(verbParams[AtConstants.operation])
       ..priority = SecondaryUtil.getNotificationPriority(
           verbParams[AtConstants.priority])
       ..messageType = getMessageType(verbParams[AtConstants.messageType])
       ..notificationStatus = NotificationStatus.queued
-      ..atMetaData = _metadataFromParams(verbParams)
+      ..atMetaData = _metadataFromParams(verbParams, isPublic: isPublic)
       ..type = _getNotificationType(
           (verbParams[AtConstants.forAtSign] ?? '').toAtsign(),
           AtSecondaryServerImpl.getInstance().currentAtSign)
@@ -498,7 +501,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
 
   /// The metadata a notify command's [verbParams] give the notification, and
   /// so the recipient.
-  static AtMetaData _metadataFromParams(HashMap<String, String?> verbParams) {
+  static AtMetaData _metadataFromParams(HashMap<String, String?> verbParams,
+      {required bool isPublic}) {
     var atMetadata = AtMetaData()
       ..createdBy = AtSecondaryServerImpl.getInstance().currentAtSign;
     // If operation type is update, set value and ttr to cache a key
@@ -577,8 +581,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       throw InvalidSyntaxException(
           'invalid ${AtConstants.appMetadata}: ${e.message}');
     }
-    atMetadata.isEncrypted = getIsEncrypted(
-        verbParams[AtConstants.atKey]!, verbParams[AtConstants.isEncrypted]);
+    atMetadata.isEncrypted = getIsEncrypted(verbParams[AtConstants.isEncrypted],
+        isPublic: isPublic);
     return atMetadata;
   }
 
@@ -718,9 +722,11 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     return NotificationType.sent;
   }
 
+  static bool _isPublic(String atKey) => atKey.startsWith('public:');
+
   @visibleForTesting
-  static bool getIsEncrypted(String key, String? isEncryptedStr) {
-    if (key.startsWith('public')) {
+  static bool getIsEncrypted(String? isEncryptedStr, {required bool isPublic}) {
+    if (isPublic) {
       return false;
     }
     // respect the 'false' value if one was supplied
@@ -739,7 +745,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           isDelete: getOperationType(verbParams[AtConstants.operation]) ==
               OperationType.delete);
 
-  String _getFullFormedAtKey(HashMap<String, String?> verbParam) {
+  String _getFullFormedAtKey(HashMap<String, String?> verbParam,
+      {required bool isPublic}) {
     // In the notify regex, although, "public" and "forAtSign" are mutually exclusive
     // for the "publicScope" named group.
     //
@@ -750,7 +757,7 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     // the "publicScope" named group contains "@receiverAtSign" and "atKey" named group contains
     // "public:something.namespace".
     //
-    if (verbParam[AtConstants.atKey]!.startsWith('public')) {
+    if (isPublic) {
       return '${verbParam[AtConstants.atKey]}${verbParam[AtConstants.atSign]}';
     }
     return '${verbParam[AtConstants.forAtSign]}:${verbParam[AtConstants.atKey]}${verbParam[AtConstants.atSign]}';
