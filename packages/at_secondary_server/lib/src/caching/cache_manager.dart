@@ -10,6 +10,17 @@ import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:meta/meta.dart';
 
+/// What a refresh did with a cached copy, by the name its summary counts it
+/// under.
+enum CopyRefresh {
+  valueUnchanged,
+  valueChanged,
+  deletedByRemote,
+  exceptionFromRemote,
+  leftoversDeleted,
+  writeFailed
+}
+
 class CacheUpdateResult {
   final bool newEntry, dataChanged, metadataChanged;
 
@@ -225,6 +236,69 @@ class AtCacheManager {
     }
 
     return atData;
+  }
+
+  /// Brings the cached copy [cachedKeyName] up to date with the atServer it
+  /// is from, or removes it when that atServer no longer has the record or
+  /// [isCopyNotKept]. Returns null when there is no copy.
+  Future<CopyRefresh?> refresh(String cachedKeyName) async {
+    final AtData? oldValue =
+        await get(cachedKeyName, applyMetadataRules: false);
+    if (oldValue == null) {
+      return null;
+    }
+    if (isCopyNotKept(cachedKeyName, oldValue.metaData)) {
+      await delete(cachedKeyName);
+      return CopyRefresh.leftoversDeleted;
+    }
+
+    AtData? newValue;
+
+    try {
+      newValue = await remoteLookUp(cachedKeyName, maintainCache: false);
+    } on KeyNotFoundException {
+      await delete(cachedKeyName);
+      return CopyRefresh.deletedByRemote;
+    } catch (e) {
+      logger.info(
+          "Exception while trying to get latest value for $cachedKeyName : $e");
+      return CopyRefresh.exceptionFromRemote;
+    }
+    // If new value is null, it means it no longer exists. We need to remove it from our cache.
+    if (newValue == null) {
+      await delete(cachedKeyName);
+      return CopyRefresh.deletedByRemote;
+    }
+
+    if (isCopyNotKept(cachedKeyName, newValue.metaData)) {
+      await delete(cachedKeyName);
+      return CopyRefresh.leftoversDeleted;
+    }
+
+    final bool unchanged = oldValue.data == newValue.data;
+    // An unchanged copy is written only when its ttr lets it be served,
+    // so that its refreshAt moves on and it is served again
+    if (unchanged && !_servable(newValue.metaData)) {
+      return CopyRefresh.valueUnchanged;
+    }
+    try {
+      await put(cachedKeyName, newValue);
+    } catch (e) {
+      logger.warning('Failed to write the refreshed $cachedKeyName : $e');
+      return CopyRefresh.writeFailed;
+    }
+    if (unchanged) {
+      return CopyRefresh.valueUnchanged;
+    }
+    logger.finer('Updated $cachedKeyName with $newValue');
+    return CopyRefresh.valueChanged;
+  }
+
+  /// Whether a copy with [metaData] is ever served: only one whose ttr is -1,
+  /// or positive and so gives it a refreshAt.
+  static bool _servable(AtMetaData? metaData) {
+    final int? ttr = metaData?.ttr;
+    return ttr != null && (ttr == -1 || ttr > 0);
   }
 
   /// Whether [cachedKeyName] is a copy this atServer no longer keeps: a copy
