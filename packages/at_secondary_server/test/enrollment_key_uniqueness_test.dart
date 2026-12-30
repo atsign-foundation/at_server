@@ -50,7 +50,7 @@ void main() {
     final r = Response();
     try {
       await etu.evh.processVerb(
-          r, getVerbParam(VerbSyntax.enroll, command), inboundConnection);
+          r, getVerbParam(command), inboundConnection);
     } on AtException catch (e) {
       r.isError = true;
       r.errorMessage = '${e.runtimeType}: ${e.message}';

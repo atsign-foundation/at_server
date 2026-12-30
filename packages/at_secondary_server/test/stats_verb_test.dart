@@ -63,10 +63,8 @@ void main() {
 
     test('test stats with regex', () {
       var command = 'stats:3:.me';
-      var verb = Stats();
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
-      expect(paramsMap['statId'], ':3');
+      var paramsMap = getVerbParam(command);
+      expect(paramsMap['statId'], '3');
       expect(paramsMap['regex'], '.me');
     });
 
@@ -77,22 +75,34 @@ void main() {
       expect(result, true);
     });
 
+    test('the ids of a stats command are read without the colon before them',
+        () {
+      final handler = StatsVerbHandler(mockKeyStore);
+      for (final (String command, Set<String> ids) in [
+        ('stats:1', {'1'}),
+        ('stats:1,2,3', {'1', '2', '3'}),
+        ('stats:15:.wavi', {'15'}),
+      ]) {
+        expect(handler.getStatsIDSet(handler.parse(command)['statId']!), ids);
+      }
+      for (final command in ['stats::1', 'stats:1:2', 'stats:1,:2']) {
+        expect(
+            () => handler.parse(command), throwsA(isA<InvalidSyntaxException>()));
+      }
+    });
+
     test('test stats key- invalid keyword', () {
-      var verb = Stats();
       var command = 'staats';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test stats key with regex - invalid keyword', () {
-      var verb = Stats();
       var command = 'stats:2:me';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -106,12 +116,10 @@ void main() {
     });
 
     test('test stats verb - space in between', () {
-      var verb = Stats();
       var command = 'st ats';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -259,7 +267,6 @@ void main() {
       await notifStore.put('1032', testNotification2);
       await notifStore.put('1033', testNotification3);
       await notifStore.put('1034', testNotification4);
-      var verb = Notify();
       var command = 'notify:update:ttr:-1:$alice:city@bob:vijayawada';
       var command2 = 'notify:delete:ttr:-1:$alice:city@bob:vijayawada';
       var command3 = 'notify:update:ttr:-1:$alice:city@bob:vijayawada';
@@ -268,11 +275,10 @@ void main() {
       command2 = SecondaryUtil.convertCommand(command2);
       command3 = SecondaryUtil.convertCommand(command3);
       command4 = SecondaryUtil.convertCommand(command4);
-      var regex = verb.syntax();
-      var verbParams = getVerbParam(regex, command);
-      var verbParams2 = getVerbParam(regex, command2);
-      var verbParams3 = getVerbParam(regex, command3);
-      var verbParams4 = getVerbParam(regex, command4);
+      var verbParams = getVerbParam(command);
+      var verbParams2 = getVerbParam(command2);
+      var verbParams3 = getVerbParam(command3);
+      var verbParams4 = getVerbParam(command4);
       var atConnection = InboundConnectionImpl(mockSocket, '12345')
         ..metaData = metadata;
       var response = Response();

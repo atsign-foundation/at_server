@@ -89,7 +89,6 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
         r,
         getVerbParam(
-            VerbSyntax.pkam,
             'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
             '${base64Encode(signature)}'),
         connection);
@@ -118,7 +117,7 @@ void main() {
     await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         connection);
     expect(r.isError, false, reason: '${r.errorMessage}');
     final Map body = jsonDecode(r.data!);
@@ -201,7 +200,7 @@ void main() {
     Future<String?> llookupOverC() async {
       final r = Response();
       await etu.llvh.processVerb(
-          r, getVerbParam(VerbSyntax.llookup, 'llookup:phone.wavi$alice'), c);
+          r, getVerbParam('llookup:phone.wavi$alice'), c);
       return r.data;
     }
 

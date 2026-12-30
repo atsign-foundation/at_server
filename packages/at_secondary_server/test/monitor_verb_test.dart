@@ -365,7 +365,7 @@ void main() {
       String enrollmentRequest =
           'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":{"wavi":"rw"},"apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       inboundConnection.metaData.authType = AuthType.cram;
       inboundConnection.metaData.isAuthenticated = true;
       inboundConnection.metaData.authType = AuthType.cram;
@@ -445,7 +445,7 @@ void main() {
           ',"encryptedAPKAMSymmetricKey":"dummy_encrypted_apkam_symmetric_key"'
           '}';
       HashMap<String, String?> enrollmentRequestVerbParams =
-          getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+          getVerbParam(enrollmentRequest);
       DummyInboundConnection enrollRequestConnection = DummyInboundConnection();
       if (autoApprove) {
         enrollRequestConnection.metaData.isAuthenticated = true;
@@ -468,10 +468,7 @@ void main() {
     }
 
     test('Test delivery of enrollment request notification to PKAM', () async {
-      var mvp = VerbUtil.getVerbParam(
-        VerbSyntax.monitor,
-        'monitor:selfNotifications',
-      )!;
+      var mvp = getVerbParam('monitor:selfNotifications');
 
       DummyInboundConnection pkamMC = DummyInboundConnection();
       pkamMC.metaData.authType = AuthType.pkamLegacy;
@@ -510,10 +507,7 @@ void main() {
         autoApprove: true,
       );
 
-      var mvp = VerbUtil.getVerbParam(
-        VerbSyntax.monitor,
-        'monitor:selfNotifications',
-      )!;
+      var mvp = getVerbParam('monitor:selfNotifications');
       inboundConnection.metaData.enrollmentId = monitorsEnrollmentId;
       inboundConnection.metaData.authType = AuthType.apkam;
       inboundConnection.metaData.isAuthenticated = true;
@@ -988,13 +982,13 @@ Future<String> setEnrollmentKey(String namespace) async {
   inboundConnection.metaData.authType = AuthType.cram;
   inboundConnection.metaData.sessionID = 'dummy_session';
   HashMap<String, String?> totpVerbParams =
-      getVerbParam(VerbSyntax.otp, 'otp:get');
+      getVerbParam('otp:get');
   OtpVerbHandler otpVerbHandler = OtpVerbHandler(keyValueStore);
   await otpVerbHandler.processVerb(response, totpVerbParams, inboundConnection);
   String enrollmentRequest =
       'enroll:request:{"appName":"wavi","deviceName":"mydevice","namespaces":$namespace,"otp":"${response.data}","apkamPublicKey":"dummy_apkam_public_key-${Uuid().v4().hashCode}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}';
   HashMap<String, String?> enrollmentRequestVerbParams =
-      getVerbParam(VerbSyntax.enroll, enrollmentRequest);
+      getVerbParam(enrollmentRequest);
   inboundConnection.metaData.isAuthenticated = false;
   enrollVerbHandler =
       EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
@@ -1004,7 +998,7 @@ Future<String> setEnrollmentKey(String namespace) async {
   String approveEnrollmentRequest =
       'enroll:approve:{"enrollmentId":"$enrollmentId", "encryptedDefaultEncryptionPrivateKey":"dummy_encrypted_private_key","encryptedDefaultSelfEncryptionKey":"dummy_self_encrypted_key"}';
   HashMap<String, String?> approveEnrollmentVerbParams =
-      getVerbParam(VerbSyntax.enroll, approveEnrollmentRequest);
+      getVerbParam(approveEnrollmentRequest);
   inboundConnection.metaData.isAuthenticated = true;
   inboundConnection.metaData.authType = AuthType.cram;
   enrollVerbHandler =

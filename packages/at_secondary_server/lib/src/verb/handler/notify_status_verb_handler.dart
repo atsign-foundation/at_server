@@ -5,7 +5,7 @@ import 'package:at_persistence_secondary_server/at_persistence_secondary_server.
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 
@@ -17,8 +17,7 @@ class NotifyStatusVerbHandler extends AbstractVerbHandler {
   NotificationManager notifMgr;
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.notify)}:status');
+  CommandVerb get commandVerb => CommandVerb.notifyStatus;
 
   @override
   Verb getVerb() {

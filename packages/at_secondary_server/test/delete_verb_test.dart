@@ -23,10 +23,8 @@ void main() {
   });
   group('A group of delete verb tests', () {
     test('test delete key-value', () {
-      var verb = Delete();
       var command = 'delete:@bob:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atSign], 'colin');
@@ -66,48 +64,38 @@ void main() {
     });
 
     test('test delete key-invalid keyword', () {
-      var verb = Delete();
       var command = 'delet';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test delete key-with emoji', () {
-      var verb = Delete();
       var command = 'delete:@🦄:phone@🎠';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'phone');
       expect(paramsMap[AtConstants.forAtSign], '🦄');
       expect(paramsMap[AtConstants.atSign], '🎠');
     });
 
     test('test delete key-with public and emoji', () {
-      var verb = Delete();
       var command = 'delete:public:phone@🎠';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'phone');
       expect(paramsMap[AtConstants.atSign], '🎠');
     });
 
     test('test delete key-with public and emoji', () {
-      var verb = Delete();
       var command = 'delete:phone@🎠';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'phone');
       expect(paramsMap[AtConstants.atSign], '🎠');
     });
 
     test('test delete-key with no atsign', () {
-      var verb = Delete();
       var command = 'delete:privatekey:at_secret';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'privatekey:at_secret');
     });
   });
@@ -387,7 +375,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String deleteCommand = 'delete:$alice:phone.wavi$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -397,7 +385,7 @@ void main() {
           response, deleteVerbParams, inboundConnection);
       expect(response.data, isNotNull);
       deleteCommand = 'delete:$alice:phone.buzz$alice';
-      deleteVerbParams = getVerbParam(VerbSyntax.delete, deleteCommand);
+      deleteVerbParams = getVerbParam(deleteCommand);
       deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -430,7 +418,7 @@ void main() {
 
       String deleteCommand = 'delete:dummykey.wavi$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -467,7 +455,7 @@ void main() {
 
       String deleteCommand = 'delete:dummykey.wavi$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -478,7 +466,7 @@ void main() {
       expect(response.data, isNotNull);
 
       deleteCommand = 'delete:dummykey.buzz$alice';
-      deleteVerbParams = getVerbParam(VerbSyntax.delete, deleteCommand);
+      deleteVerbParams = getVerbParam(deleteCommand);
       expect(
           () async => await deleteVerbHandler.processVerb(
               response, deleteVerbParams, inboundConnection),
@@ -495,7 +483,7 @@ void main() {
       inboundConnection.metadata.authType = AuthType.cram;
       String deleteCommand = 'delete:$bob:shared_key$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -527,7 +515,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String deleteCommand = 'delete:$bob:shared_key$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -559,7 +547,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String deleteCommand = 'delete:$alice:secretdata$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -591,7 +579,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String deleteCommand = 'delete:$alice:secretdata$alice';
       HashMap<String, String?> deleteVerbParams =
-          getVerbParam(VerbSyntax.delete, deleteCommand);
+          getVerbParam(deleteCommand);
       DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -641,7 +629,7 @@ void main() {
         inboundConnection.metadata.authType = AuthType.apkam;
         String deleteCommand = 'delete:$alice:dummykey.wavi$alice';
         HashMap<String, String?> deleteVerbParams =
-            getVerbParam(VerbSyntax.delete, deleteCommand);
+            getVerbParam(deleteCommand);
         DeleteVerbHandler deleteVerbHandler = DeleteVerbHandler(
           keyValueStore,
           statsNotificationService,

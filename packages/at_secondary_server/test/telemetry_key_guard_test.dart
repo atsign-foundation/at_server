@@ -168,17 +168,28 @@ void telemetryKeyGuardTests() {
 
     test('is refused under another spelling', () async {
       bindCram();
-      final String json = jsonEncode(<String, Object?>{
-        'atKey': ' PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
-        'value': 'x',
-        'metadata': Metadata().toJson(),
-      });
+      for (final (String spelling, Matcher refusal) in [
+        (
+          'PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
+          isA<UnAuthorizedException>()
+        ),
+        (
+          ' PRIVATEKEY:AT_TELEMETRY_SIGNING_PRIVATEKEY',
+          isA<InvalidSyntaxException>()
+        ),
+      ]) {
+        final String json = jsonEncode(<String, Object?>{
+          'atKey': spelling,
+          'value': 'x',
+          'metadata': Metadata().toJson(),
+        });
 
-      await expectLater(
-        _update().process('update:json:$json', inboundConnection),
-        throwsA(isA<UnAuthorizedException>()),
-      );
-      await expectUnchanged();
+        await expectLater(
+          _update().process('update:json:$json', inboundConnection),
+          throwsA(refusal),
+        );
+        await expectUnchanged();
+      }
     });
 
     test('CONTROL: CRAM may still write another privatekey: key', () async {
@@ -209,7 +220,9 @@ void telemetryKeyGuardTests() {
           await expectLater(
             KeysVerbHandler(keyValueStore, enMgr, alice).process(
                 'keys:$operation:keyName:$secretKey', inboundConnection),
-            throwsA(isA<UnAuthorizedException>()),
+            throwsA(operation == 'get'
+                ? isA<UnAuthorizedException>()
+                : isA<InvalidSyntaxException>()),
           );
           expect(inboundConnection.lastWrittenData ?? '',
               isNot(contains(storedSecret)));
@@ -233,7 +246,9 @@ void telemetryKeyGuardTests() {
         await expectLater(
           KeysVerbHandler(keyValueStore, enMgr, alice)
               .process('keys:$operation:keyName:$secretKey', inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(operation == 'get'
+              ? isA<UnAuthorizedException>()
+              : isA<InvalidSyntaxException>()),
           reason: 'keys: answers only the enrollment\'s own two encryption '
               'keys, whatever a stored value names',
         );
@@ -247,7 +262,7 @@ void telemetryKeyGuardTests() {
       await expectLater(
         KeysVerbHandler(keyValueStore, enMgr, alice)
             .process('keys:delete:keyName:$publicKey', inboundConnection),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<InvalidSyntaxException>()),
       );
       await expectUnchanged();
     });
@@ -388,7 +403,7 @@ void telemetryKeyGuardTests() {
 
         await expectLater(
           _enroll().processVerb(Response(),
-              getVerbParam(VerbSyntax.enroll, request), inboundConnection),
+              getVerbParam(request), inboundConnection),
           throwsA(isA<UnAuthorizedException>()),
         );
       });
@@ -403,7 +418,7 @@ void telemetryKeyGuardTests() {
 
       await expectLater(
         _enroll().processVerb(Response(),
-            getVerbParam(VerbSyntax.enroll, request), inboundConnection),
+            getVerbParam(request), inboundConnection),
         throwsA(isA<UnAuthorizedException>()),
       );
     });
@@ -431,7 +446,7 @@ void telemetryKeyGuardTests() {
 
       await expectLater(
         _enroll().processVerb(Response(),
-            getVerbParam(VerbSyntax.enroll, approve), inboundConnection),
+            getVerbParam(approve), inboundConnection),
         throwsA(isA<UnAuthorizedException>()),
       );
       expect(
@@ -449,7 +464,7 @@ void telemetryKeyGuardTests() {
           '"apkamPublicKey":"key-${Uuid().v4()}"}';
 
       await _enroll().processVerb(response,
-          getVerbParam(VerbSyntax.enroll, request), inboundConnection);
+          getVerbParam(request), inboundConnection);
 
       expect(jsonDecode(response.data!)['enrollmentId'], isNotEmpty);
     });
@@ -468,7 +483,7 @@ void telemetryKeyGuardTests() {
               'keys:put:public:namespace:$namespace:keyType:rsa2048:'
               'keyName:_at_telemetry_signing_publickey planted',
               inboundConnection),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<InvalidSyntaxException>()),
         );
         await expectUnchanged();
       });

@@ -123,11 +123,16 @@ void main() {
       'keys:get:namespace:__global:keyName:${selfKeyOf(e)}',
       'keys:get:keyName:${privateKeyOf(e)} planted',
     ];
+    // The requests of the one form that is read, which name another key.
+    final List<String> readForms = [
+      'keys:get:keyName:${privateKeyOf(f)}',
+      'keys:get:keyName:privatekey:at_secret',
+    ];
     for (final String request in requests) {
       expect(
           errorCodeOf(
               await secondAtSignConnection.sendRequestToServer(request)),
-          'AT0009',
+          readForms.contains(request) ? 'AT0009' : 'AT0003',
           reason: request);
     }
 

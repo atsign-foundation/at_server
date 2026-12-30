@@ -6,6 +6,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/constants/wire_param_names.dart';
 import 'package:at_secondary/src/verb/handler/abstract_update_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -22,8 +23,7 @@ class UpdateVerbHandler extends AbstractUpdateVerbHandler {
   );
 
   @override
-  bool accept(String command) =>
-      command.startsWith('update:') && !command.startsWith('update:meta:');
+  CommandVerb get commandVerb => CommandVerb.update;
 
   @override
   Verb getVerb() {
@@ -37,20 +37,8 @@ class UpdateVerbHandler extends AbstractUpdateVerbHandler {
       InboundConnection atConnection) async {
     UpdateParams updateParams = getUpdateParams(verbParams);
 
-    // NOTE lowercased, so two case-variants of one command contend for the
-    // same mutex.
-    String dataStoreKey = getDataStoreKey(updateParams).toLowerCase();
-
-    final mutexRef = updateMutexes.putIfAbsent(dataStoreKey, MutexRef.new);
-
-    try {
-      mutexRef.waiters++;
-      if (logger.isLoggable('finest')) {
-        logger.finest(
-            'Acquiring mutex for $dataStoreKey - ${mutexRef.waiters} waiting (including me)');
-      }
-      await mutexRef.mutex.acquire();
-
+    await notificationManager.recordLocks.protect(getDataStoreKey(updateParams),
+        () async {
       var updatePreProcessResult = await super.preProcess(
         response,
         verbParams,
@@ -85,21 +73,6 @@ class UpdateVerbHandler extends AbstractUpdateVerbHandler {
 
       await super.notifyAfterStore(verbParams, updateParams,
           updatePreProcessResult);
-    } finally {
-      mutexRef.mutex.release();
-      mutexRef.waiters--;
-      if (mutexRef.waiters == 0) {
-        if (logger.isLoggable('finest')) {
-          logger.finest(
-              'Releasing mutex on $dataStoreKey : 0 now waiting for mutex on $dataStoreKey - removing mutex');
-        }
-        updateMutexes.remove(dataStoreKey);
-      } else {
-        if (logger.isLoggable('finest')) {
-          logger.finest(
-              'Releasing mutex on $dataStoreKey : ${mutexRef.waiters} still waiting for mutex on $dataStoreKey');
-        }
-      }
-    }
+    });
   }
 }

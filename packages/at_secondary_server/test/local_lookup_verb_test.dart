@@ -32,38 +32,29 @@ void main() {
     });
 
     test('test lookup key-value', () {
-      var verb = LocalLookup();
       var command = 'llookup:@bob:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.forAtSign], 'bob');
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
     });
 
     test('test lookup key-value - forAtSign with no @', () {
-      var verb = LocalLookup();
       var command = 'llookup:bob:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
-      expect(paramsMap[AtConstants.atKey], 'bob:email');
-      expect(paramsMap[AtConstants.atSign], 'colin');
+      expect(
+          () => getVerbParam(command), throwsA(isA<InvalidSyntaxException>()));
     });
 
     test('test lookup key-value - without forAtSign', () {
-      var verb = LocalLookup();
       var command = 'llookup:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
     });
 
     test('test lookup key-value - forAtSign is public', () {
-      var verb = LocalLookup();
       var command = 'llookup:public:email@colin';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], 'colin');
     });
@@ -92,51 +83,41 @@ void main() {
     });
 
     test('test llookup key-value with emojis', () {
-      var verb = LocalLookup();
       var command = 'llookup:@🦄:email@🎠';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.forAtSign], '🦄');
       expect(paramsMap[AtConstants.atKey], 'email');
       expect(paramsMap[AtConstants.atSign], '🎠');
     });
 
     test('test llookup invalid syntax with emojis', () {
-      var verb = LocalLookup();
       var command = 'llookup:@🦄:email🎠';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test llookup invalid atsign', () {
-      var verb = LocalLookup();
       var command = 'llookup:email@bob@';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test local_lookup key- no for atSign', () {
-      var verb = LocalLookup();
       var command = 'llookup:location';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test local_lookup key- invalid keyword', () {
-      var verb = LocalLookup();
       var command = 'llokup:location$alice';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -300,7 +281,7 @@ void main() {
       // Update a key with wavi namespace
       String updateCommand = 'update:$alice:phone.wavi$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -312,7 +293,7 @@ void main() {
       expect(response.data, isNotNull);
       // Update a key with buzz namespace
       updateCommand = 'update:$alice:mobile.buzz$alice 456';
-      updateVerbParams = getVerbParam(VerbSyntax.update, updateCommand);
+      updateVerbParams = getVerbParam(updateCommand);
       await updateVerbHandler.processVerb(
           response, updateVerbParams, inboundConnection);
       expect(response.data, isNotNull);
@@ -323,7 +304,7 @@ void main() {
       // Local Lookup a key with wavi namespace
       String llookupCommand = 'llookup:$alice:phone.wavi$alice';
       HashMap<String, String?> llookupVerbParams =
-          getVerbParam(VerbSyntax.llookup, llookupCommand);
+          getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -331,7 +312,7 @@ void main() {
       expect(response.data, '123');
       // Local Lookup a key with buzz namespace
       llookupCommand = 'llookup:$alice:mobile.buzz$alice';
-      llookupVerbParams = getVerbParam(VerbSyntax.llookup, llookupCommand);
+      llookupVerbParams = getVerbParam(llookupCommand);
       await localLookupVerbHandler.processVerb(
           response, llookupVerbParams, inboundConnection);
       expect(response.data, '456');
@@ -355,7 +336,7 @@ void main() {
       String updateCommand =
           'update:at_connections.bob.alice.at_contact.buzz$alice bob';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -369,7 +350,7 @@ void main() {
       String llookupCommand =
           'llookup:at_connections.bob.alice.at_contact.buzz$alice';
       HashMap<String, String?> llookupVerbParams =
-          getVerbParam(VerbSyntax.llookup, llookupCommand);
+          getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -395,7 +376,7 @@ void main() {
       String updateCommand =
           'update:at_connections.bob.alice.at_contact.buzz$alice bob';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -409,7 +390,7 @@ void main() {
       String llookupCommand =
           'llookup:at_connections.bob.alice.at_contact.buzz$alice';
       HashMap<String, String?> llookupVerbParams =
-          getVerbParam(VerbSyntax.llookup, llookupCommand);
+          getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -434,7 +415,7 @@ void main() {
       // Update a key with buzz namespace
       String updateCommand = 'update:$alice:mobile.buzz$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -451,7 +432,7 @@ void main() {
       // Local Lookup a key with wavi namespace
       String llookupCommand = 'llookup:$alice:mobile.buzz$alice';
       HashMap<String, String?> llookupVerbParams =
-          getVerbParam(VerbSyntax.llookup, llookupCommand);
+          getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       expect(
@@ -470,7 +451,7 @@ void main() {
       inboundConnection.metadata.authType = AuthType.cram;
       String updateCommand = 'update:$bob:shared_key$alice some shared value';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -482,7 +463,7 @@ void main() {
       expect(response.isError, false);
       expect(response.data, isNotNull);
       var llookupCommand = 'llookup:$bob:shared_key$alice';
-      var llookupVerbParams = getVerbParam(VerbSyntax.llookup, llookupCommand);
+      var llookupVerbParams = getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -511,7 +492,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:$bob:shared_key$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -523,7 +504,7 @@ void main() {
       expect(response.data, isNotNull);
       expect(response.isError, false);
       var llookupCommand = 'llookup:$bob:shared_key$alice';
-      var llookupVerbParams = getVerbParam(VerbSyntax.llookup, llookupCommand);
+      var llookupVerbParams = getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -551,7 +532,7 @@ void main() {
       await keyValueStore.put(keyName, AtData()..data = jsonEncode(enrollJson));
       String updateCommand = 'update:$alice:secret_data$alice 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -563,7 +544,7 @@ void main() {
       expect(response.data, isNotNull);
       expect(response.isError, false);
       var llookupCommand = 'llookup:$alice:secret_data$alice';
-      var llookupVerbParams = getVerbParam(VerbSyntax.llookup, llookupCommand);
+      var llookupVerbParams = getVerbParam(llookupCommand);
       LocalLookupVerbHandler localLookupVerbHandler =
           LocalLookupVerbHandler(keyValueStore, enMgr);
       await localLookupVerbHandler.processVerb(
@@ -595,7 +576,7 @@ void main() {
       // update key using first enrollment that has * access
       String updateCommand = 'update:$testKey 123';
       HashMap<String, String?> updateVerbParams =
-          getVerbParam(VerbSyntax.update, updateCommand);
+          getVerbParam(updateCommand);
       UpdateVerbHandler updateVerbHandler = UpdateVerbHandler(
         keyValueStore,
         statsNotificationService,
@@ -677,7 +658,7 @@ void main() {
         inboundConnection.metadata.authType = AuthType.apkam;
         String llookupCommand = 'llookup:$alice:dummykey.wavi$alice';
         HashMap<String, String?> localLookupVerbParams =
-            getVerbParam(VerbSyntax.llookup, llookupCommand);
+            getVerbParam(llookupCommand);
         LocalLookupVerbHandler localLookupVerbHandler =
             LocalLookupVerbHandler(keyValueStore, enMgr);
         expect(

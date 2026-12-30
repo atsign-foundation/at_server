@@ -17,21 +17,15 @@ import 'package:at_secondary/src/utils/handler_util.dart' as hu;
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
+import 'package:at_secondary/src/verb/syntax/characters.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_utils.dart';
-import 'package:mutex/mutex.dart';
 
 abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   static bool _autoNotify = AtSecondaryConfig.autoNotify;
   final NotificationManager notificationManager;
   static const int maxKeyLength = 255;
   static const int maxKeyLengthWithoutCached = 248;
-
-  /// Static because UpdateVerbHandler and UpdateMetaVerbHandler must contend
-  /// for the same mutexes.
-  static final Map<String, MutexRef> _updateMutexes = {};
-
-  Map<String, MutexRef> get updateMutexes => _updateMutexes;
 
   final String atSign;
 
@@ -128,7 +122,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
 
     // NOTE expiry only, deliberately not SecondaryUtil.isActiveKey: a
     // not-yet-born record still exists and must still refuse a second create.
-    if (existingAtMetaData != null && _hasExpired(existingAtMetaData)) {
+    if (SecondaryUtil.hasExpired(existingAtMetaData)) {
       await keyStore.remove(atKey, skipCommit: true);
       existingAtMetaData = null;
     }
@@ -324,8 +318,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
             (metadata.ttb == null || metadata.ttb == 0));
   }
 
-  /// The value charset the plain grammar pins: ` (?<value>.+)`, and Dart's
-  /// `.` does not match a newline.
+  /// The grammar's `value`: one character or more, none a line terminator.
   static final RegExp _grammarValue = RegExp(r'^.+$');
 
   UpdateParams getUpdateParams(HashMap<String, String?> verbParams) {
@@ -451,10 +444,14 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     }
   }
 
-  /// Holds a decoded `update:json` document to the bar the plain grammar
-  /// enforces before a command ever reaches a handler.
+  /// Checks what the grammar leaves to the handler in a decoded `update:json`
+  /// document: the white space in its atKey, its value, atSigns and metadata.
   void _validateJsonUpdateParams(UpdateParams updateParams) {
-    // NOTE the atKey CHARSET is deliberately not checked here.
+    // NOTE of the atKey's characters, only white space is checked here.
+    if (!(updateParams.atKey ?? '').codeUnits.every(isVisible)) {
+      throw InvalidSyntaxException(
+          'invalid update:json document: atKey holds white space');
+    }
     final dynamic value = updateParams.value;
     if (value is! String || !_grammarValue.hasMatch(value)) {
       throw InvalidSyntaxException(
@@ -611,15 +608,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     return newAtMetadata;
   }
 
-  /// Whether [metaData]'s record has passed its ttl. Unlike
-  /// [SecondaryUtil.isActiveKey], ttb plays no part.
-  static bool _hasExpired(AtMetaData metaData) {
-    final expiresAt = metaData.expiresAt;
-    if (expiresAt == null) return false;
-    return expiresAt.toUtc().millisecondsSinceEpoch <
-        DateTime.now().millisecondsSinceEpoch;
-  }
-
   static String? _mergeStringField(String? newValue, String? existingValue) {
     if (newValue == null) return existingValue;
     if (newValue == 'null') return null;
@@ -648,10 +636,4 @@ class UpdatePreProcessResult {
   AtAssertedTimestamps? assertedTimestamps;
 
   UpdatePreProcessResult(this.atKey, this.atData, this.assertedTimestamps);
-}
-
-/// The per-key update mutex and its waiter count.
-class MutexRef {
-  final Mutex mutex = Mutex();
-  int waiters = 0;
 }

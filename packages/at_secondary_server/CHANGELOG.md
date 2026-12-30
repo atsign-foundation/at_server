@@ -4,6 +4,17 @@
   connection without one, is refused with AT0401 before its syntax is read.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
+- fix: the atServer reads every command with one parser, written from
+  `docs/command-grammar.abnf`. Reading a command takes time in proportion to
+  its length.
+- fix: a command with text it has no place for now answers AT0003. So does an
+  `update:` that names no owner, a scope word (`public:`, `cached:`) not in
+  lower case, and a number of more than 18 digits; each of these was read
+  before.
+- fix: JSON in `from:` or `enroll:` that does not decode, or is not of the
+  shape the verb takes, now answers AT0003.
+- fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
+  character.
 - fix: a notification to another atSign, from a client's `notify:` or for a
   change to a shared record, is no longer left unsent after the atDirectory
   could not be reached; it is sent again until it is delivered or expires, or
@@ -11,6 +22,8 @@
   notifications to that atSign wait behind it.
 - fix: a notification to another atSign that expires undelivered while the
   atServer is running is logged at warning, with its key and its recipient.
+- fix: a delete that arrives while an update of the same record is under way
+  is no longer undone by that update.
 - fix: a shared record whose name begins with "public" is notified as a
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its

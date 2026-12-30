@@ -39,43 +39,33 @@ void main() async {
   });
   group('A group of from verb regex test', () {
     test('test from correct syntax with @', () {
-      var verb = From();
       var command = 'from:$alice';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['atSign'], alice);
     });
 
     test('test from correct syntax without @', () {
-      var verb = From();
       var command = 'from:alice';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['atSign'], 'alice');
     });
 
     test('test from correct syntax with emoji', () {
-      var verb = From();
       var command = 'from:@🦄';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['atSign'], '@🦄');
     });
 
     test('test from correct syntax with double emoji', () {
-      var verb = From();
       var command = 'from:@🦄🦄';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['atSign'], '@🦄🦄');
     });
 
     test('test from incorrect syntax with emoji', () {
-      var verb = From();
       var command = 'from:@@ 🦄';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -110,11 +100,9 @@ void main() async {
   });
   group('A group of from verb regex -invalid syntax', () {
     test('test from invalid keyword', () {
-      var verb = From();
-      var command = 'to:$alice';
-      var regex = verb.syntax();
+      var command = 'form:$alice';
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });

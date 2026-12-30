@@ -76,7 +76,7 @@ void main() {
     await etu.evh.processVerb(
       r,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+          'enroll:request:${jsonEncode(ep.toJson())}'),
       inboundConnection,
     );
     return r;
@@ -108,7 +108,7 @@ void main() {
     await etu.evh.processVerb(
       r,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+          'enroll:request:${jsonEncode(ep.toJson())}'),
       inboundConnection,
     );
     expect(r.isError, false, reason: '${r.errorMessage}');
@@ -132,7 +132,6 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
       pr,
       getVerbParam(
-          VerbSyntax.pkam,
           'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
           '${base64Encode(signature)}'),
       inboundConnection,
@@ -488,7 +487,7 @@ void main() {
     await etu.evh.processVerb(
       enrollResponse,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+          'enroll:request:${jsonEncode(ep.toJson())}'),
       inboundConnection,
     );
     expect(enrollResponse.isError, false,
@@ -510,7 +509,6 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
       pkamResponse,
       getVerbParam(
-          VerbSyntax.pkam,
           'pkam:signingAlgo:mldsa65:enrollmentId:$successorId:'
           '${base64Encode(signature)}'),
       inboundConnection,
@@ -533,7 +531,6 @@ void main() {
         () => PkamVerbHandler(keyValueStore).processVerb(
               Response(),
               getVerbParam(
-                  VerbSyntax.pkam,
                   'pkam:signingAlgo:mldsa65:enrollmentId:$successorId:'
                   '${base64Encode(tampered)}'),
               inboundConnection,
@@ -560,7 +557,7 @@ void main() {
     await etu.evh.processVerb(
       enrollResponse,
       getVerbParam(
-          VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+          'enroll:request:${jsonEncode(ep.toJson())}'),
       inboundConnection,
     );
     final successorId = jsonDecode(enrollResponse.data!)['enrollmentId'] as String;
@@ -579,7 +576,6 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
       pkamResponse,
       getVerbParam(
-          VerbSyntax.pkam,
           'pkam:signingAlgo:mldsa65:enrollmentId:$successorId:'
           '${base64Encode(signature)}'),
       inboundConnection,
@@ -671,8 +667,7 @@ void main() {
       final r = Response();
       await etu.evh.processVerb(
           r,
-          getVerbParam(VerbSyntax.enroll,
-              'enroll:revoke:{"enrollmentId":"$targetId"}'),
+          getVerbParam('enroll:revoke:{"enrollmentId":"$targetId"}'),
           inboundConnection);
       return r;
     }
@@ -1151,7 +1146,6 @@ void main() {
       await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll,
             'enroll:revoke:${force ? 'force:' : ''}'
             '${jsonEncode(p.toJson())}'),
         inboundConnection,
@@ -2164,7 +2158,7 @@ void main() {
       await etu.evh.processVerb(
         r,
         getVerbParam(
-            VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+            'enroll:request:${jsonEncode(ep.toJson())}'),
         inboundConnection,
       );
       expect(r.isError, isFalse, reason: '${r.errorMessage}');
@@ -2254,7 +2248,7 @@ void main() {
         ..enrollmentId = etu.primaryEnId;
       final Response r = Response();
       await etu.evh.processVerb(
-          r, getVerbParam(VerbSyntax.enroll, 'enroll:list'), inboundConnection);
+          r, getVerbParam('enroll:list'), inboundConnection);
       final Map listed = jsonDecode(r.data!);
 
       expect(listed.keys, contains(enMgr.buildEnrollmentKey(live)),

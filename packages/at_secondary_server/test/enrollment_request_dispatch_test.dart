@@ -70,7 +70,7 @@ void main() {
       await etu.evh.processVerb(
           r,
           getVerbParam(
-              VerbSyntax.enroll, 'enroll:request:${jsonEncode(ep.toJson())}'),
+              'enroll:request:${jsonEncode(ep.toJson())}'),
           inboundConnection);
     } on AtException catch (e) {
       r.isError = true;
@@ -212,8 +212,7 @@ void main() {
         final r = Response();
         await etu.evh.processVerb(
             r,
-            getVerbParam(VerbSyntax.enroll,
-                'enroll:request:${jsonEncode(ep.toJson())}'),
+            getVerbParam('enroll:request:${jsonEncode(ep.toJson())}'),
             inboundConnection);
 
         expect(r.isError, isFalse,
@@ -245,8 +244,7 @@ void main() {
       try {
         await etu.evh.processVerb(
             r,
-            getVerbParam(VerbSyntax.enroll,
-                'enroll:request:${jsonEncode(ep.toJson())}'),
+            getVerbParam('enroll:request:${jsonEncode(ep.toJson())}'),
             inboundConnection);
       } catch (e) {
         thrown = e;

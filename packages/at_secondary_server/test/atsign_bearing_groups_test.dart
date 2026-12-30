@@ -9,8 +9,8 @@ import 'package:test/test.dart';
 import 'atsign_bound_harness.dart';
 import 'test_utils.dart';
 
-/// A command naming @over in each group of a handler's grammar that names an
-/// atSign, keyed by the handler's type and the group.
+/// A command naming @over in each field of a handler's commands that names an
+/// atSign, keyed by the handler's type and the field.
 final Map<String, String> commands = {
   'FromVerbHandler.atSign': 'from:$over',
   'ToVerbHandler.atSign': 'to:$over',
@@ -39,7 +39,7 @@ String updateJson(String field) => 'update:json:{"atKey":"phone.wavi",'
     '"sharedWith":"${field == 'sharedWith' ? over : '@bob'}","value":"v",'
     '"metadata":{"isPublic":false,"isBinary":false,"isEncrypted":false}}';
 
-/// Whether a grammar group's [name] says it holds an atSign.
+/// Whether a field's [name] says it holds an atSign.
 bool namesAnAtSign(String name) =>
     name.toLowerCase().contains('atsign') ||
     const {'receiver', 'sharedBy', 'sharedWith', 'recipient', 'owner'}
@@ -52,23 +52,21 @@ void main() {
 
   group('Given every verb handler this atServer runs', () {
     test(
-        'when its grammar is read, '
-        'then every group that names an atSign has a command in this table',
+        'when the fields of its commands are read, '
+        'then every one that names an atSign has a command in this table',
         () {
-      final groups = {
+      final fields = {
         for (final handler
             in verbs.verbHandlers.whereType<AbstractVerbHandler>())
-          for (final group in RegExp(r'\(\?<(\w+)>')
-              .allMatches(handler.getVerb().syntax())
-              .map((m) => m.group(1)!))
-            if (namesAnAtSign(group)) '${handler.runtimeType}.$group'
+          for (final field in handler.commandVerb.fieldNames)
+            if (namesAnAtSign(field)) '${handler.runtimeType}.$field'
       };
-      expect(groups, commands.keys.toSet());
+      expect(fields, commands.keys.toSet());
     });
 
-    for (final MapEntry(key: group, value: command) in commands.entries) {
+    for (final MapEntry(key: field, value: command) in commands.entries) {
       test(
-          'when $group names an atSign of 56 characters, '
+          'when $field names an atSign of 56 characters, '
           'then the command is refused with AT0003 before anything is done',
           () async {
         final bool declaresItself = command.startsWith(RegExp('(from|to):'));
@@ -127,16 +125,16 @@ void main() {
         ..enrollmentId = enrollmentId);
     });
 
-    for (final group in [
+    for (final field in [
       'UpdateVerbHandler.forAtSign',
       'NotifyVerbHandler.forAtSign',
     ]) {
       test(
-          'when $group names an atSign of 56 characters, '
+          'when $field names an atSign of 56 characters, '
           'then the command is refused with AT0003 before anything is done',
           () async {
         final before = await footprint();
-        await send(commands[group]!, connection);
+        await send(commands[field]!, connection);
         expect(connection.writes, [tooLongForAlice]);
         expect(await footprint(), before);
         expectNothingLookedUp();

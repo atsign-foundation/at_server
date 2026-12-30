@@ -11,7 +11,7 @@ import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 
@@ -33,24 +33,11 @@ class DeleteVerbHandler extends ChangeVerbHandler {
   }
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.delete)}:');
+  CommandVerb get commandVerb => CommandVerb.delete;
 
   @override
   Verb getVerb() {
     return delete;
-  }
-
-  @override
-  HashMap<String, String?> parse(String command) {
-    var verbParams = super.parse(command);
-    if (command.contains('public:')) {
-      verbParams.putIfAbsent('isPublic', () => 'true');
-    }
-    if (command.contains('cached:')) {
-      verbParams.putIfAbsent('isCached', () => 'true');
-    }
-    return verbParams;
   }
 
   @override
@@ -78,7 +65,6 @@ class DeleteVerbHandler extends ChangeVerbHandler {
       throw UnAuthorizedException(
           'Cannot delete protected key: \'$canonicalKey\'');
     }
-    await super.processVerb(response, verbParams, atConnection);
     if (verbParams[AtConstants.forAtSign] != null) {
       deleteKey = '${verbParams[AtConstants.forAtSign]!.toAtsign()}:$deleteKey';
     }
@@ -89,10 +75,26 @@ class DeleteVerbHandler extends ChangeVerbHandler {
       deleteKey = 'cached:$deleteKey';
     }
     assert(deleteKey.isNotEmpty);
+    final String typedKey = deleteKey;
+
+    await notificationManager.recordLocks.protect(
+        typedKey,
+        () => _deleteRecord(
+            response, verbParams, atConnection, typedKey, deletedAt));
+  }
+
+  /// Checks that [atConnection] may delete the record [typedKey], removes it,
+  /// and notifies the atSign it was shared with.
+  Future<void> _deleteRecord(
+      Response response,
+      HashMap<String, String?> verbParams,
+      InboundConnection atConnection,
+      String typedKey,
+      DateTime? deletedAt) async {
+    await super.processVerb(response, verbParams, atConnection);
     // NOTE the keystore's own fold, not a copy of it: the checks below decide
     // by string equality against this value.
-    final String keyToDelete = canonicalAtKey(deleteKey);
-
+    final String keyToDelete = canonicalAtKey(typedKey);
     InboundConnectionMetadata inboundConnectionMetadata =
         atConnection.metaData as InboundConnectionMetadata;
 
@@ -106,7 +108,7 @@ class DeleteVerbHandler extends ChangeVerbHandler {
     }
     // NOTE a reserved namespace's records change only through the verbs that
     // own it.
-    final String? reserved = reservedNamespaceBarringChange(deleteKey,
+    final String? reserved = reservedNamespaceBarringChange(keyToDelete,
         atSign: AtSecondaryServerImpl.getInstance().currentAtSign,
         enrollmentId: inboundConnectionMetadata.enrollmentId);
     if (reserved != null) {

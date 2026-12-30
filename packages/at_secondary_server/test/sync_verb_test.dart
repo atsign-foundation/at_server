@@ -9,7 +9,6 @@ import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
-import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
@@ -35,39 +34,31 @@ void main() {
 
   group('A group of sync verb regex test', () {
     test('test sync correct syntax', () {
-      var verb = Sync();
-      var command = 'sync:5';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var command = 'sync:from:5';
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['from_commit_seq'], '5');
     });
 
     test('test sync incorrect no sequence number', () {
-      var verb = Sync();
-      var command = 'sync:';
-      var regex = verb.syntax();
+      var command = 'sync:from:';
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test sync incorrect multiple sequence number', () {
-      var verb = Sync();
-      var command = 'sync:5 6 7';
-      var regex = verb.syntax();
+      var command = 'sync:from:5 6 7';
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test sync incorrect sequence number with alphabet', () {
-      var verb = Sync();
-      var command = 'sync:5a';
-      var regex = verb.syntax();
+      var command = 'sync:from:5a';
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
@@ -94,10 +85,8 @@ void main() {
       expect(handler.accept(command), true);
     });
     test('test sync verb with regex', () {
-      var verb = Sync();
-      var command = 'sync:-1:me';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var command = 'sync:from:-1:me';
+      var paramsMap = getVerbParam(command);
       expect(paramsMap['from_commit_seq'], '-1');
       expect(paramsMap['regex'], 'me');
     });

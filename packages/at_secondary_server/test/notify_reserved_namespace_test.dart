@@ -233,11 +233,7 @@ void main() {
           notifyVerbHandler.process(
               'notify:update:messageType:key:$bob:PUBLIC:__manage.wavi$alice:x',
               connection),
-          throwsA(isA<UnAuthorizedException>().having(
-              (e) => e.message,
-              'message',
-              'Notification to $bob may not use reserved namespace '
-                  '__manage')));
+          throwsA(isA<InvalidSyntaxException>()));
       expect(await stored(), isEmpty, reason: 'nothing is sent or stored');
     });
   });
@@ -315,8 +311,9 @@ void main() {
 
   test(
       'Given a key whose scope is in capitals, when it is PUBLIC:x.wavi, then '
-      'it is a well-formed atKey', () {
-    expect(isWellFormedAtKey('PUBLIC:x.wavi'), isTrue);
+      'it is not a well-formed atKey', () {
+    expect(isWellFormedAtKey('PUBLIC:x.wavi'), isFalse);
+    expect(isWellFormedAtKey('CACHED:public:x.wavi'), isFalse);
   });
 
   group(

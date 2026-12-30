@@ -8,7 +8,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/utils/regex_util.dart' as sync_filter;
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
-import 'package:at_secondary/src/verb/verb_enum.dart';
+import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:meta/meta.dart';
@@ -25,9 +25,7 @@ class SyncProgressiveVerbHandler extends AbstractVerbHandler {
   int capacity = AtSecondaryConfig.syncBufferSize;
 
   @override
-  bool accept(String command) =>
-      command.startsWith('${getName(VerbEnum.sync)}:') &&
-      command.startsWith('sync:from');
+  CommandVerb get commandVerb => CommandVerb.syncFrom;
 
   @override
   Verb getVerb() {

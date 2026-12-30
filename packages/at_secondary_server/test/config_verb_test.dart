@@ -23,88 +23,70 @@ void main() {
 
   group('a group of config verb regex test', () {
     test('test config add operation', () {
-      var verb = Config();
       var command = 'config:block:add:$alice @bob';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atSign], '$alice @bob');
       expect(paramsMap[AtConstants.operation], 'add');
     });
 
     test('test config remove operation', () {
-      var verb = Config();
       var command = 'config:block:remove:$alice';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atSign], alice);
       expect(paramsMap[AtConstants.operation], 'remove');
     });
 
     test('test config show operation', () {
-      var verb = Config();
       var command = 'config:block:show';
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atSign], isNull);
       expect(paramsMap[AtConstants.operation], 'show');
     });
 
     test('test config with wrong show syntax', () {
-      var verb = Config();
       var command = 'config:show:block';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('test config with wrong add syntax', () {
-      var verb = Config();
       var command = 'config:block:add';
-      var regex = verb.syntax();
       expect(
-          () => getVerbParam(regex, command),
+          () => getVerbParam(command),
           throwsA(predicate((dynamic e) =>
               e is InvalidSyntaxException && e.message == 'Syntax Exception')));
     });
 
     test('config verb with upper case', () {
-      var verb = Config();
       var command = 'CONFIG:block:add:$alice @bob';
       command = SecondaryUtil.convertCommand(command);
-      var regex = verb.syntax();
-      var paramsMap = getVerbParam(regex, command);
+      var paramsMap = getVerbParam(command);
       expect(paramsMap[AtConstants.atSign], '$alice @bob');
       expect(paramsMap[AtConstants.operation], 'add');
     });
   });
 
   test('config verb with emoji', () {
-    var verb = Config();
     var command = 'config:block:add:@🦄 @🐫🐫';
-    var regex = verb.syntax();
-    var paramsMap = getVerbParam(regex, command);
+    var paramsMap = getVerbParam(command);
     expect(paramsMap[AtConstants.atSign], '@🦄 @🐫🐫');
     expect(paramsMap[AtConstants.operation], 'add');
   });
 
   test('config verb with emoji with invalid syntax', () {
-    var verb = Config();
     var command = 'config:block:@🦄 @🐫🐫';
-    var regex = verb.syntax();
     expect(
-        () => getVerbParam(regex, command),
+        () => getVerbParam(command),
         throwsA(predicate((dynamic e) =>
             e is InvalidSyntaxException && e.message == 'Syntax Exception')));
   });
 
   test('config verb with emoji and no @', () {
-    var verb = Config();
     var command = 'config:block:add:🦄 🐫🐫';
-    var regex = verb.syntax();
     expect(
-        () => getVerbParam(regex, command),
+        () => getVerbParam(command),
         throwsA(predicate((dynamic e) =>
             e is InvalidSyntaxException && e.message == 'Syntax Exception')));
   });
@@ -206,13 +188,14 @@ void main() {
       return (thrown, uncaught);
     }
 
+    // NOTE a null means the command is refused before its value is judged.
     for (final (config, value, takes) in [
-      (ModifiableConfigs.inboundMaxLimit, 'abc', 'a positive integer'),
+      (ModifiableConfigs.inboundMaxLimit, 'abc', null),
       (ModifiableConfigs.inboundMaxLimit, '0', 'a positive integer'),
       (
         ModifiableConfigs.commitLogCompactionFrequencyMins,
         '1.5',
-        'a positive integer'
+        null
       ),
       (
         ModifiableConfigs.accessLogCompactionFrequencyMins,
@@ -222,12 +205,14 @@ void main() {
       (
         ModifiableConfigs.notificationKeyStoreCompactionFrequencyMins,
         '-5',
-        'a positive integer'
+        null
       ),
-      (ModifiableConfigs.maxRequestsPerTimeFrame, '', 'a positive integer'),
-      (ModifiableConfigs.maxRequestsPerTimeFrame, '-1', 'a positive integer'),
+      (ModifiableConfigs.maxRequestsPerTimeFrame, '', null),
+      (ModifiableConfigs.maxRequestsPerTimeFrame, '-1', null),
       (ModifiableConfigs.timeFrameInMillis, '0', 'a positive integer'),
-      (ModifiableConfigs.autoNotify, 'yes', 'true or false'),
+      (ModifiableConfigs.autoNotify, 'yes', null),
+      (ModifiableConfigs.inboundMaxLimit, 'true', 'a positive integer'),
+      (ModifiableConfigs.autoNotify, '1', 'true or false'),
     ]) {
       test('refuses ${config.name}=$value, and no listener sees it', () async {
         final Object? before = AtSecondaryConfig.getLatestConfigValue(config);
@@ -235,7 +220,11 @@ void main() {
         expect(
             thrown,
             isA<InvalidSyntaxException>().having(
-                (e) => e.message, 'message', '${config.name} takes $takes'));
+                (e) => e.message,
+                'message',
+                takes == null
+                    ? startsWith('Invalid syntax. ')
+                    : '${config.name} takes $takes'));
         expect(uncaught, isEmpty);
         expect(AtSecondaryConfig.getLatestConfigValue(config), before);
       });
