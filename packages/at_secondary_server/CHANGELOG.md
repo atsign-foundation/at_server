@@ -1,3 +1,12 @@
+# 3.24.0
+- fix: a notification to another atSign, from a client's `notify:` or for a
+  change to a shared record, is no longer left unsent after the atDirectory
+  could not be reached; it is sent again until it is delivered or expires, or
+  the atDirectory answers that it does not know the recipient. Later
+  notifications to that atSign wait behind it.
+- fix: a notification to another atSign that expires undelivered while the
+  atServer is running is logged at warning, with its key and its recipient.
+
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
   AT0003; send `notify:` to each recipient instead. `info` lists `notify.all`
