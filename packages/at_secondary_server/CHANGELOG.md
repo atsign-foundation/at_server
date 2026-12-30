@@ -1,10 +1,17 @@
 # 3.24.0
-- fix: a notification pushed to a monitoring client carries the expiry and
-  start times its sender stated, also for the first cached copy of a record.
+- fix: a notification to another atSign, from a client's `notify:` or for a
+  change to a shared record, is no longer left unsent after the atDirectory
+  could not be reached; it is sent again until it is delivered or expires, or
+  the atDirectory answers that it does not know the recipient. Later
+  notifications to that atSign wait behind it.
+- fix: a notification to another atSign that expires undelivered while the
+  atServer is running is logged at warning, with its key and its recipient.
 - fix: a shared record whose name begins with "public" is notified as a
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its
   isEncrypted.
+- fix: a notification pushed to a monitoring client carries the expiry and
+  start times its sender stated, also for the first cached copy of a record.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
