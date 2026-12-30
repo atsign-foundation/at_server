@@ -49,6 +49,7 @@ void main() {
       final conn = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await conn.sendFrom();
       final keys = mintApkamKeys();
       final reqBody = jsonEncode({
         'appName': 'app-${Uuid().v4().hashCode}',
@@ -194,6 +195,7 @@ void main() {
       final targetConn = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await targetConn.sendFrom();
       final targetReq = jsonEncode({
         'appName': 't-${Uuid().v4().hashCode}',
         'deviceName': 'd-${Uuid().v4().hashCode}',

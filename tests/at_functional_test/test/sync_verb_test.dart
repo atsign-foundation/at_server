@@ -107,6 +107,7 @@ void main() {
       await authenticatedSocket.authenticateConnection();
       await unauthenticatedSocket.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unauthenticatedSocket.sendFrom();
 
       // Get OTP from server
       String otp = await authenticatedSocket.sendRequestToServer('otp:get');

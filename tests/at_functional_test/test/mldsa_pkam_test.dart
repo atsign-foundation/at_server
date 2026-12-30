@@ -85,6 +85,7 @@ void main() {
         .replaceFirst('data:', '')
         .trim();
     OutboundConnectionFactory requester = await newConnection();
+    await requester.sendFrom();
     String enrollResponse = await requester.sendRequestToServer(
         'enroll:request:{"appName":"mldsa-app-${Uuid().v4().hashCode}","deviceName":"device-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${base64Encode(mlDsa.publicKey)}","signingAlgo":"mldsa65","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');
     Map enrollJson = jsonDecode(enrollResponse.replaceFirst('data:', ''));

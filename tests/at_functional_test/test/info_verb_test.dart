@@ -44,6 +44,7 @@ void main() {
     OutboundConnectionFactory newApp =
         await OutboundConnectionFactory().initiateConnectionWithListener(
             firstAtSign, firstAtSignHost, firstAtSignPort);
+    await newApp.sendFrom();
     String enrollRequest =
         'enroll:request:{"appName":"wavi-$random","deviceName":"pixel-$random","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey":"dummy_apkam_$random"}';
     var enrollResponse = await newApp.sendRequestToServer(enrollRequest);

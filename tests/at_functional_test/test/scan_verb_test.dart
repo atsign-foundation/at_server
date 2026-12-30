@@ -130,6 +130,7 @@ void main() {
       // Initiate unauthenticated connection and run scan verb
       await firstAtSignConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await firstAtSignConnection.sendFrom();
       String response =
           await firstAtSignConnection.sendRequestToServer('scan $uniqueId');
       expect(response, contains('location-$uniqueId$firstAtSign'));

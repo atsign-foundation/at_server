@@ -42,6 +42,16 @@ class OutboundConnectionFactory {
         maxWaitMilliSeconds: maxWaitMilliSeconds);
   }
 
+  /// Names the atSign this connection was opened to by `from:`, and answers
+  /// the reply. Throws a [StateError] when the answer is not `data:`.
+  Future<String> sendFrom() async {
+    final String response = await sendRequestToServer('from:$atSign');
+    if (!response.startsWith('data:')) {
+      throw StateError('from:$atSign was answered $response');
+    }
+    return response;
+  }
+
   /// Authenticates this connection.
   ///
   /// For [AuthType.apkam], [privateKey] is required: the private half of the

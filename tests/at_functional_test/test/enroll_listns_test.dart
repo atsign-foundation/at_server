@@ -156,6 +156,7 @@ void main() {
       final secondConnection = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
       final secondKeys = mintApkamKeys();
       final secondEnrollRequest = 'enroll:request:${jsonEncode({
             'appName': 'buzz',

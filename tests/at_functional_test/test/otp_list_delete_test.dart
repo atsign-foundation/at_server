@@ -48,6 +48,7 @@ void main() {
       final conn = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await conn.sendFrom();
       final keys = mintApkamKeys();
       final pending = jsonDecode(
           (await conn.sendRequestToServer('enroll:request:${jsonEncode({

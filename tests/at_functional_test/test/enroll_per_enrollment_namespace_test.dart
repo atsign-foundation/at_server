@@ -96,6 +96,7 @@ void main() {
       OutboundConnectionFactory unauthConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unauthConnection.sendFrom();
       String lookupResponse = await unauthConnection.sendRequestToServer(
           'lookup:pub_key.$enrollmentId.a.__e$firstAtSign');
       expect(lookupResponse, 'data:publicvalue');
@@ -118,6 +119,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
       ApkamKeys secondKeys = mintApkamKeys();
       var secondJson = jsonDecode((await secondConnection.sendRequestToServer(
               'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otp","apkamPublicKey":"${secondKeys.publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}\n'))
@@ -151,6 +153,7 @@ void main() {
       OutboundConnectionFactory unauthConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unauthConnection.sendFrom();
 
       /// Expects the public and self key to hold their values in [present]
       /// and to be gone from [absent].
@@ -202,6 +205,7 @@ void main() {
         unauthConnection = await OutboundConnectionFactory()
             .initiateConnectionWithListener(
                 firstAtSign, firstAtSignHost, firstAtSignPort);
+        await unauthConnection.sendFrom();
       });
 
       tearDown(() async {
@@ -253,6 +257,7 @@ void main() {
         OutboundConnectionFactory secondConnection =
             await OutboundConnectionFactory().initiateConnectionWithListener(
                 firstAtSign, firstAtSignHost, firstAtSignPort);
+        await secondConnection.sendFrom();
         ApkamKeys secondKeys = mintApkamKeys();
         final String expiry =
             expiring ? ',"apkamKeysExpiryInMillis":$expiryMillis' : '';
@@ -378,6 +383,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
       ApkamKeys secondKeys = mintApkamKeys();
       String secondEnroll =
           'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otp","apkamPublicKey":"${secondKeys.publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}\n';

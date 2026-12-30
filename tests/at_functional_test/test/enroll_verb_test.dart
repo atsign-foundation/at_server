@@ -160,6 +160,7 @@ void main() {
     });
 
     test('enroll request on unauthenticated connection without otp', () async {
+      await firstAtSignConnection.sendFrom();
       var enrollRequest =
           'enroll:request:{"appName":"wavi","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"apkamPublicKey":"${mintApkamKeys().publicKey}"}\n';
       String enrollResponse =
@@ -173,6 +174,7 @@ void main() {
     test(
         'Submit an enroll request on unauthenticated connection with invalid otp',
         () async {
+      await firstAtSignConnection.sendFrom();
       var enrollRequest =
           'enroll:request:{"appName":"wavi","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"1234","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey": "dummy_encrypted_symm_key"}\n';
       String enrollResponse =
@@ -212,6 +214,7 @@ void main() {
       OutboundConnectionFactory socketConnection2 =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await socketConnection2.sendFrom();
       //send second enroll request with otp
       ApkamKeys secondKeys = mintApkamKeys();
       var secondEnrollRequest =
@@ -323,6 +326,7 @@ void main() {
       OutboundConnectionFactory newApp =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await newApp.sendFrom();
       String enrollRequest =
           'enroll:request:{"appName":"atmosphere-$randomNumber","deviceName":"pixel-$randomNumber","namespaces":{"wavi":"rw"},"otp":"$otp","encryptedDefaultEncryptionPrivateKey":"${apkamEncryptedKeysMap['encryptedDefaultEncPrivateKey']}","encryptedDefaultSelfEncryptionKey":"${apkamEncryptedKeysMap['encryptedSelfEncKey']}","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"dummy_apkam_$randomNumber"}';
       String enrollResponse =
@@ -386,6 +390,7 @@ void main() {
       OutboundConnectionFactory socketConnection2 =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await socketConnection2.sendFrom();
       //send second enroll request with otp
       ApkamKeys secondKeys = mintApkamKeys();
       String secondEnrollRequest =
@@ -467,6 +472,7 @@ void main() {
       firstAtSignConnection = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await firstAtSignConnection.sendFrom();
       var secondEnrollRequest =
           'enroll:request:{"appName":"buzz","deviceName": "$deviceName","namespaces":{"buzz":"rw"},"otp":"$otpResponse","encryptedDefaultEncryptionPrivateKey":"${apkamEncryptedKeysMap['encryptedDefaultEncPrivateKey']}","encryptedDefaultSelfEncryptionKey":"${apkamEncryptedKeysMap['encryptedSelfEncKey']}","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
       var secondEnrollResponse =
@@ -565,6 +571,7 @@ void main() {
       OutboundConnectionFactory socketConnection2 =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await socketConnection2.sendFrom();
       //send second enroll request with otp
       var secondEnrollRequest =
           'enroll:request:{"appName":"wavi","deviceName":"$deviceName","namespaces":{"buzz":"rw"},"otp":"ABC123","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey": "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}\n';
@@ -616,6 +623,7 @@ void main() {
       final enrolee = await OutboundConnectionFactory()
           .initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await enrolee.sendFrom();
       final requested = jsonDecode((await enrolee.sendRequestToServer(
               'enroll:request:{"appName":"apsk-app","deviceName":"device-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"$apskField}\n'))
           .replaceAll('data:', ''));
@@ -828,6 +836,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
       ApkamKeys secondKeys = mintApkamKeys();
       String secondEnrollRequest =
           'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otpResponse","apkamPublicKey":"${secondKeys.publicKey}","encryptedAPKAMSymmetricKey" : "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}\n';
@@ -933,6 +942,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
 
       //send second enroll request with otp
       ApkamKeys secondKeys = mintApkamKeys();
@@ -1010,6 +1020,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
 
       //send second enroll request with otp
       var secondEnrollRequest =
@@ -1053,6 +1064,7 @@ void main() {
       OutboundConnectionFactory unauthenticatedConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unauthenticatedConnection.sendFrom();
       String enrollRequest =
           'enroll:request:{"appName":"wavi","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey" : "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
       enrollmentResponse =
@@ -1151,6 +1163,7 @@ void main() {
       final OutboundConnectionFactory newDevice =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await newDevice.sendFrom();
       addTearDown(newDevice.close);
 
       final String response = await newDevice.sendRequestToServer(
@@ -1208,6 +1221,7 @@ void main() {
       OutboundConnectionFactory unAuthenticatedConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       // Both OTPs are fetched BEFORE the first request, so no otp:get round
       // trip sits inside the window the test is measuring. Each OTP is stored
       // under its own key, so two can be outstanding at once.
@@ -1237,6 +1251,7 @@ void main() {
       OutboundConnectionFactory unAuthenticatedConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
 
       // Pre-fetched, so the window contains only the two enroll requests.
       String otp1 = await freshOtp(firstAtSignConnection);
@@ -1275,6 +1290,7 @@ void main() {
       OutboundConnectionFactory unAuthenticatedConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
 
       // All three OTPs and the second connection are prepared BEFORE the
       // window opens. The third request has to land INSIDE the window for
@@ -1287,6 +1303,7 @@ void main() {
       OutboundConnectionFactory secondUnAuthenticatedConnection2 =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondUnAuthenticatedConnection2.sendFrom();
 
       final windowOpened = Stopwatch()..start();
       var enrollRequest = enrollRequestFor(otp1);
@@ -1344,6 +1361,7 @@ void main() {
       // unauthenticated connection.
       await firstAtSignConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await firstAtSignConnection.sendFrom();
       keys = mintApkamKeys();
       String enrollRequest =
           'enroll:request:{"appName":"my-first-app","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw","buzz":"r"},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey" : "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
@@ -1429,6 +1447,7 @@ void main() {
         // enrollment request on an unauthenticated connection.
         await firstAtSignConnection.initiateConnectionWithListener(
             firstAtSign, firstAtSignHost, firstAtSignPort);
+        await firstAtSignConnection.sendFrom();
         ApkamKeys keys = mintApkamKeys();
         String enrollRequest =
             'enroll:request:{"appName":"test_app-${Uuid().v4().hashCode}","deviceName":"test_device","namespaces":{"filter_test":"rw"},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey" : "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
@@ -1583,6 +1602,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       ApkamKeys keys = mintApkamKeys();
       String enrollmentResponse =
           await unAuthenticatedConnection.sendRequestToServer(
@@ -1620,6 +1640,7 @@ void main() {
 
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       enrollmentResponse = await unAuthenticatedConnection.sendRequestToServer(
           'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}');
       expect(enrollmentResponse, startsWith('error:AT0009'));
@@ -1627,6 +1648,7 @@ void main() {
       // Submit the buzz request with the full-privilege connection's OTP
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       enrollmentResponse = await unAuthenticatedConnection.sendRequestToServer(
           'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$buzzOtp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}');
       enrollmentResponse = enrollmentResponse.replaceAll('data:', '');
@@ -1671,6 +1693,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       ApkamKeys keys = mintApkamKeys();
       String enrollmentResponse =
           await unAuthenticatedConnection.sendRequestToServer(
@@ -1707,6 +1730,7 @@ void main() {
 
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       enrollmentResponse = await unAuthenticatedConnection.sendRequestToServer(
           'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}');
       enrollmentResponse = enrollmentResponse.replaceAll('data:', '');
@@ -1741,6 +1765,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       ApkamKeys keys = mintApkamKeys();
       String enrollmentResponse =
           await unAuthenticatedConnection.sendRequestToServer(
@@ -1785,6 +1810,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       ApkamKeys keys = mintApkamKeys();
       String enrollmentResponse =
           await unAuthenticatedConnection.sendRequestToServer('enroll:request:{'
@@ -1850,6 +1876,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       String enrollRequest =
           'enroll:request:{"appName":"wavi","otp":"$otp","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"encryptedDefaultEncryptionPrivateKey":"${apkamEncryptedKeysMap['encryptedDefaultEncPrivateKey']}","encryptedDefaultSelfEncryptionKey":"${apkamEncryptedKeysMap['encryptedSelfEncKey']}","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
       var enrollmentResponse =
@@ -1902,6 +1929,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       String enrollRequest =
           'enroll:request:{"appName":"wavi","otp":"$otp","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"encryptedDefaultEncryptionPrivateKey":"${apkamEncryptedKeysMap['encryptedDefaultEncPrivateKey']}","encryptedDefaultSelfEncryptionKey":"${apkamEncryptedKeysMap['encryptedSelfEncKey']}","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
       var enrollmentResponse =
@@ -2015,6 +2043,7 @@ void main() {
           OutboundConnectionFactory();
       await unAuthenticatedConnection.initiateConnectionWithListener(
           firstAtSign, firstAtSignHost, firstAtSignPort);
+      await unAuthenticatedConnection.sendFrom();
       String enrollRequest =
           'enroll:request:{"appName":"wavi","otp":"$otp","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"encryptedDefaultEncryptionPrivateKey":"${apkamEncryptedKeysMap['encryptedDefaultEncPrivateKey']}","encryptedDefaultSelfEncryptionKey":"${apkamEncryptedKeysMap['encryptedSelfEncKey']}","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}';
       var enrollmentResponse =

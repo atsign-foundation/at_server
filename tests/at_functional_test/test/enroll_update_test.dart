@@ -67,6 +67,7 @@ void main() {
     String deviceName = 'upd-dev-${Uuid().v4().hashCode}';
     // One enroll:request per connection: the rate limiter is per-connection.
     OutboundConnectionFactory requester = await newConnection();
+    await requester.sendFrom();
     ApkamKeys keys = mintApkamKeys();
     String response = await requester.sendRequestToServer(
         'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');

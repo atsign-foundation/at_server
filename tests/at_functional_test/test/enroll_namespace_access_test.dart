@@ -482,6 +482,7 @@ void main() {
       OutboundConnectionFactory secondConnection =
           await OutboundConnectionFactory().initiateConnectionWithListener(
               firstAtSign, firstAtSignHost, firstAtSignPort);
+      await secondConnection.sendFrom();
 
       //send second enroll request with otp
       ApkamKeys secondKeys = mintApkamKeys();

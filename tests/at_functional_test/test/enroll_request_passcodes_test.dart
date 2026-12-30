@@ -28,6 +28,7 @@ void main() {
   Future<String> enrollRequest(String passcode) async {
     final OutboundConnectionFactory connection = await connect();
     try {
+      await connection.sendFrom();
       return await connection.sendRequestToServer('enroll:request:'
           '{"appName":"passcodes-${Uuid().v4()}","deviceName":"device"'
           ',"namespaces":{"wavi":"rw"},"otp":"$passcode"'

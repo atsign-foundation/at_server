@@ -65,6 +65,7 @@ void main() {
             .trim();
 
     final ApkamKeys keys = mintApkamKeys();
+    await secondAtSignConnection.sendFrom();
     final String enrollResponse = (await secondAtSignConnection.sendRequestToServer(
             'enroll:request:{"appName":"buzz","deviceName":"pixel-${Uuid().v4().hashCode}","namespaces":{"buzz":"rw"},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey": "${apkamEncryptedKeysMap['encryptedAPKAMSymmetricKey']}"}'))
         .replaceFirst('data:', '');

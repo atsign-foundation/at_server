@@ -65,6 +65,7 @@ void main() {
     // looking up from a new socket connection without authentication
     await firstAtSignConnection.initiateConnectionWithListener(
         firstAtSign, firstAtSignHost, firstAtSignPort);
+    await firstAtSignConnection.sendFrom();
     String lookupResponse = await firstAtSignConnection
         .sendRequestToServer('lookup:landlineref$firstAtSign');
     expect(lookupResponse, contains(updateValue));

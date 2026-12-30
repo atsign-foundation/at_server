@@ -101,6 +101,7 @@ void main() {
         .replaceFirst('data:', '')
         .trim();
     OutboundConnectionFactory requester = await newConnection();
+    await requester.sendFrom();
     String enrollResponse = await requester.sendRequestToServer(
         'enroll:request:{"appName":"notify-app-${Uuid().v4().hashCode}","deviceName":"device-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"$apkamPublicKey","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');
     String enrollmentId =

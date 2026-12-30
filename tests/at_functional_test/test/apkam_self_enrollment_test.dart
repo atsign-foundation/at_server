@@ -80,6 +80,7 @@ void main() {
     // One enroll:request per connection: the rate limiter is per-connection,
     // and another test file lowers maxRequestsPerTimeFrame server-wide.
     OutboundConnectionFactory requester = await newConnection();
+    await requester.sendFrom();
     ApkamKeys keys = mintApkamKeys();
     String response = await requester.sendRequestToServer(
         'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"$expiry}');
@@ -331,6 +332,7 @@ void main() {
           .replaceFirst('data:', '')
           .trim();
       OutboundConnectionFactory ordinary = await newConnection();
+      await ordinary.sendFrom();
       String response = await ordinary.sendRequestToServer(
           'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');
       expect(response.trim(), startsWith('error:'),
@@ -1094,6 +1096,7 @@ void main() {
           .trim();
 
       OutboundConnectionFactory requester = await newConnection();
+      await requester.sendFrom();
       String response = await requester.sendRequestToServer(
           'enroll:request:{"appName":"kp-${Uuid().v4().hashCode}","deviceName":"device-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}","metadata":{"keyPackage":"a-key-package"}}');
       Map decoded = jsonDecode(response.replaceFirst('data:', ''));
@@ -1112,6 +1115,7 @@ void main() {
           .trim();
 
       OutboundConnectionFactory requester = await newConnection();
+      await requester.sendFrom();
       String response = await requester.sendRequestToServer(
           'enroll:request:{"appName":"kp-${Uuid().v4().hashCode}","deviceName":"device-${Uuid().v4().hashCode}","namespaces":{"wavi":"rw"},"otp":"$otp","apkamPublicKey":"${mintApkamKeys().publicKey}"}');
       expect(

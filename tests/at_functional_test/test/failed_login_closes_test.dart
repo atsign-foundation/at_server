@@ -112,6 +112,7 @@ void main() {
     final OutboundConnectionFactory requester =
         await OutboundConnectionFactory()
             .initiateConnectionWithListener(atSign, host, port);
+    await requester.sendFrom();
     addTearDown(requester.close);
     final ApkamKeys keys = mintApkamKeys();
     final String run = Uuid().v4().substring(0, 8);
