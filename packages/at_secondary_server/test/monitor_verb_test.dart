@@ -479,6 +479,7 @@ void main() {
         {"app_2_namespace": "rw"},
         autoApprove: false,
       );
+      await notificationManager.monitorsIdle;
 
       var notificationJson = jsonDecode(
           pkamMC.lastWrittenData!.replaceAll('notification:', '').trim());

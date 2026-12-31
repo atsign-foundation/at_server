@@ -257,6 +257,7 @@ void main() {
 
       // Make a public key change
       await doPKChangeAndAssertions();
+      await notificationManager.monitorsIdle;
 
       // Verify that the monitor connection receives the
       //    enrollment request notification
