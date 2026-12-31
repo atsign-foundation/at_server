@@ -4,6 +4,7 @@ import 'package:at_persistence_root_server/src/redis_connection_manager.dart';
 import 'package:at_persistence_root_server/src/redis_connection_pool.dart';
 import 'package:at_persistence_spec/at_persistence_spec.dart';
 import 'package:at_utils/at_logger.dart';
+import 'package:redis/redis.dart' show RedisError;
 
 class RedisKeystore implements Keystore<String, String?> {
   final logger = AtSignLogger('RedisKeystore');
@@ -25,6 +26,10 @@ class RedisKeystore implements Keystore<String, String?> {
       result = await atRedisConnection.command
           .get(key)
           .timeout(_limit - spent.elapsed);
+    } on RedisError {
+      // NOTE an error reply is an answer, so the connection is still good.
+      RedisConnectionManager.getInstance().releaseConnection(atRedisConnection);
+      rethrow;
     } catch (e) {
       RedisConnectionManager.getInstance().discardConnection(atRedisConnection);
       if (e is TimeoutException) {

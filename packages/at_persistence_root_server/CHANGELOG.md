@@ -2,7 +2,7 @@
 - feat: `RedisConnectionManager.init` and `RedisConnectionPool` take
   `maxPoolSize`, the most Redis connections the pool holds (15 when not given).
 - fix: the pool never holds more connections than its most, also when lookups arrive together; a lookup that finds every connection busy waits for one, where it was failed.
-- fix: a lookup's Redis work has 5 seconds in all; one that fails or runs out of time is failed, its connection is closed, and the idle connections are closed with it; a replacement is opened when a lookup needs one. A connection whose command threw was kept, and after as many failures as the most every lookup failed until a restart.
+- fix: a lookup's Redis work has 5 seconds in all. One that gets no reply in that time, or whose connection fails, is failed, and that connection and the idle ones are closed and opened again when needed. After a Redis restart every lookup failed until the atDirectory was restarted.
 - fix: an error raised on a Redis connection outside any command is logged, where it could end the process.
 ## 2.0.7
 - build[deps]: Upgraded the following package:

@@ -63,7 +63,7 @@ void main() {
   test('A lookup whose Redis command fails does not use up a connection',
       () async {
     final pool = await directoryPool(15);
-    final failure = RedisError('ERR');
+    final failure = StateError('StreamSink is closed');
     pool.answer = (_, key) => key.startsWith('failing')
         ? Future.error(failure)
         : Future.value('alice.example:6464');
@@ -79,7 +79,7 @@ void main() {
 
   test('A connection whose command failed is not used again', () async {
     final pool = await directoryPool(1);
-    final failure = RedisError('ERR');
+    final failure = StateError('StreamSink is closed');
     final reply = Completer<String>();
     final servedOn = <AtRedisConnection>[];
     pool.answer = (connection, key) {
@@ -142,6 +142,28 @@ void main() {
     expect(await keystore.get('bob').timeout(patience), 'bob.example');
     expect(beforeRestart, isNot(contains(servedOn.last)));
     expect(pool.getSize(), 1);
+  });
+
+  test('An error reply from Redis keeps the connection', () async {
+    final pool = await directoryPool(15);
+    final held = [...pool.opened];
+    final servedOn = <AtRedisConnection>[];
+    pool.answer = (connection, key) {
+      servedOn.add(connection);
+      return key == 'alice'
+          ? Future.error(RedisError('LOADING Redis is loading the dataset'))
+          : Future.value('$key.example');
+    };
+
+    await expectLater(
+        keystore.get('alice'),
+        throwsA(isA<RedisError>()
+            .having((e) => e.error, 'error', startsWith('LOADING'))));
+
+    expect(held.map((c) => c.closed), everyElement(isFalse));
+    expect(await keystore.get('bob').timeout(patience), 'bob.example');
+    expect(held, contains(servedOn.last));
+    expect(pool.opened, hasLength(held.length));
   });
 }
 

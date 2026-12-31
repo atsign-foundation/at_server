@@ -415,6 +415,60 @@ void main() {
       expect(uncaught, isEmpty);
     });
   }, testOn: 'linux || mac-os');
+
+  group('Given a Redis that answers a lookup with an error', () {
+    const loading = 'LOADING Redis is loading the dataset in memory';
+    final errorReply = throwsA(
+        isA<RedisError>().having((e) => e.error, 'error', equals(loading)));
+
+    tearDown(() => RedisConnectionManager.getInstance().pool = null);
+
+    test('when the lookup fails, then no connection is closed', () async {
+      var pool = SlowRedisConnectionPool(maxPoolSize: 3)
+        ..reply = (Future<String>.error(RedisError(loading))..ignore());
+      await pool.init(AtRedisConfig());
+      RedisConnectionManager.getInstance().pool = pool;
+
+      await expectLater(RedisKeystore().get('alice'), errorReply);
+
+      expect(pool.getPooledSize(), 3);
+      expect(pool.getUsedSize(), 0);
+    });
+
+    test('when the next lookup arrives, then the same connection serves it',
+        () async {
+      var redis = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(redis.close);
+      var accepted = <Socket>[];
+      redis.listen((socket) {
+        accepted.add(socket);
+        socket.listen((data) {
+          var command = String.fromCharCodes(data).trim().split('\r\n');
+          var key = command.last;
+          if (command.contains('AUTH')) {
+            socket.write('+OK\r\n');
+          } else if (key == 'loading') {
+            socket.write('-$loading\r\n');
+          } else {
+            socket.write('\$${key.length}\r\n$key\r\n');
+          }
+        });
+      });
+      var pool = RedisConnectionPool(maxPoolSize: 1);
+      await pool.init(AtRedisConfig()
+        ..host = redis.address.address
+        ..port = redis.port
+        ..auth = 'secret');
+      RedisConnectionManager.getInstance().pool = pool;
+      var keystore = RedisKeystore();
+
+      await expectLater(keystore.get('loading'), errorReply);
+
+      expect(await keystore.get('alice'), 'alice');
+      expect(await keystore.get('bob'), 'bob');
+      expect(accepted, hasLength(1));
+    });
+  });
 }
 
 /// The errors nothing handles while [body] runs.
@@ -494,7 +548,8 @@ Future<void> expectWaitsForRelease(
 }
 
 class SlowRedisConnectionPool extends RedisConnectionPool {
-  SlowRedisConnectionPool() : super(maxPoolSize: 1);
+  SlowRedisConnectionPool({int maxPoolSize = 1})
+      : super(maxPoolSize: maxPoolSize);
 
   /// While set, a connection is not opened until this completes.
   Completer<void>? opening;
