@@ -256,14 +256,14 @@ void main() {
     });
 
     test(
-        'when a cram arrives and the CRAM secret is gone, then AT0015 is '
+        'when a cram arrives and the CRAM secret is gone, then AT0401 is '
         'written and the connection closed', () async {
       await keyValueStore.remove(AtConstants.atCramSecret);
       await from();
 
       await cram(cramCommand());
 
-      expect(connection.events, refusedThenClosed('AT0015'));
+      expect(connection.events, refusedThenClosed('AT0401'));
     });
 
     test('when a valid pkam is sent, then the connection stays open', () async {
