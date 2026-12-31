@@ -1539,12 +1539,15 @@ void main() {
     test(
         'an update:meta that would take the record and its links over 500 KiB '
         'is refused, and the record is unchanged', () async {
+      // NOTE most of the size is in the value, for an update:meta has at most
+      // 262,144 characters.
+      await put(b, jsonEncode(padded(limit - 150000)));
       await expectLater(
           updateMeta(
               b,
               AppMetadata(
                   providerId: 'legacy',
-                  additional: {'other': 'z' * (limit - 10000)})),
+                  additional: {'other': 'z' * 140000})),
           refusedNaming<IllegalArgumentException>(overLimit));
       expect((await appMetadataOn(b)).additional, {
         'apskLinks': {k1: l1, k2: l2}
