@@ -4,20 +4,58 @@ Feature: How an atServer reads a command
   authenticated, as a client or as another atServer, and at most 10,240,000 bytes after. A command that holds
   a carriage return or another line terminator inside it is a syntax error, except that another atServer's
   text notification is dropped whatever it holds, and one whose key is not a well-formed atKey is dropped
-  whatever its key holds. A verb, its
+  whatever its key holds. Only a command that carries a value (update:, update:json:, notify:, batch:, enroll:
+  with its parameters) may be longer than 262,144 characters, and then everything before its value fits within
+  the first 262,144. What follows messageType:text: counts as a value. A verb, its
   sub-verb and the scopes public: and cached: are read exactly as written; every other word of a command is read
   in any letter case and means the same. Text that a command has no place for is a syntax
   error, never ignored. The time and memory an atServer spends recognising a command do not grow faster than
   the command's length.
 
+  A record's value is at most 10,230,000 bytes (see keys/value_size_bound.feature).
+
   Threats.
-  @dos: the byte limits are checked before a command is read, and before login where they apply; none adds
+  @dos: the byte limits are checked before a command is read, and before login where they apply; the 262,144
+  limit is checked once the command has been read, which takes time in proportion to its length; none adds
   state.
   @forgery: a command is split from its value only where the verb's own syntax puts the value, so no part of a
   value is read as a field of the command or the reverse; a command with a line terminator inside it is
   refused or dropped, so one command is never read as two.
   @race, @replay, @impersonation: none arise; each check reads only the command in hand and whether its
   connection has authenticated.
+
+  Scenario Outline: A long value is read whole
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends <command> with a value of <size> characters
+    Then the answer is not an error
+    And the value stored or sent is the value given, character for character
+
+    Examples:
+      | command                           | size       |
+      | update: for phone.wavi@alice      | 262,145    |
+      | update: for phone.wavi@alice      | 10,230,000 |
+      | update:json: for phone.wavi@alice | 5,000,000  |
+      | notify: for @bob:phone.wavi@alice | 5,000,000  |
+
+  Scenario Outline: A command that carries no value is at most 262,144 characters
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends <command> made 2,000,000 characters long by its <part>
+    Then the answer is error:AT0003
+    And the connection stays open
+    And info:brief on that connection is answered
+
+    Examples:
+      | command        | part  |
+      | llookup:       | key   |
+      | delete:        | key   |
+      | scan           | regex |
+      | update:meta:   | key   |
+      | notify:status: | id    |
+
+  Scenario: Everything before a long command's value fits within the first 262,144 characters
+    Given @alice's client is authenticated to @alice's atServer
+    When it sends update: whose key and metadata are 300,000 characters long, before a value
+    Then the answer is error:AT0003
 
   Scenario Outline: A line terminator inside a command is a syntax error
     Given <who> on a connection to @alice's atServer
