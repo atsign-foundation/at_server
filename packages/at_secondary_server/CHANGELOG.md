@@ -32,6 +32,8 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: every exchange with another atServer has the same time budget, 30
+  seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

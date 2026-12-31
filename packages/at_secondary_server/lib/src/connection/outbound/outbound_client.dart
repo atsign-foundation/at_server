@@ -42,20 +42,13 @@ class OutboundClient {
   bool isHandShakeDone = false;
   bool handshakeRequired;
   DateTime lastUsed = DateTime.now();
-  /// Total budget for one exchange. Generous because
+  /// Total budget for one exchange; every exchange, those which open a
+  /// connection included, has the same budget. Generous because
   /// [OutboundMessageListener.read]'s inter-chunk budget is what detects a
   /// peer that has stopped answering; this bounds only how long a response
   /// that is genuinely still arriving may take.
   int lookupTimeoutMillis = 30 * 1000;
   int notifyTimeoutMillis = 30 * 1000;
-
-  /// Budgets for the handshake exchanges. Deliberately tighter than the ones
-  /// above: `from:` and `pol:` trade tiny control messages, so there is no
-  /// large-response-still-arriving case for the inter-chunk budget to protect,
-  /// and a peer that has gone quiet during a handshake should be given up on
-  /// promptly -- these reads happen while the pool's per-key lock is held.
-  int handshakeTimeoutMillis = 10 * 1000;
-  int handshakeSilenceMillis = 3 * 1000;
 
   at_lookup.SecondaryAddressFinder secondaryAddressFinder;
 
@@ -385,9 +378,8 @@ class OutboundClient {
           AtSecondaryServerImpl.getInstance().currentAtSign));
 
       //2. Receive proof
-      var fromResult = await messageListener.read(
-          maxWaitMilliSeconds: handshakeTimeoutMillis,
-          transientWaitTimeMillis: handshakeSilenceMillis);
+      var fromResult =
+          await messageListener.read(maxWaitMilliSeconds: lookupTimeoutMillis);
 
       //3. Get the session ID and the pol challenge from the response
       var cookieParams = SecondaryUtil.getCookieParams(fromResult);
@@ -434,9 +426,7 @@ class OutboundClient {
       await outboundConnection!.write(AtRequestFormatter.createPolRequest());
 
       // 5. wait for handshake result - @<current_atsign>@
-      await messageListener.read(
-          maxWaitMilliSeconds: handshakeTimeoutMillis,
-          transientWaitTimeMillis: handshakeSilenceMillis);
+      await messageListener.read(maxWaitMilliSeconds: lookupTimeoutMillis);
       logger.info("pol handshake complete");
       outboundConnection!.authenticated = true;
     } on ConnectionInvalidException catch (e) {
