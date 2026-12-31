@@ -1585,7 +1585,7 @@ class EnrollVerbHandler extends AbstractVerbHandler {
     final callerEnrollmentId =
         (atConnection.metaData as InboundConnectionMetadata).enrollmentId;
     if (callerEnrollmentId == null || callerEnrollmentId.isEmpty) {
-      throw UnAuthenticatedException(
+      throw UnAuthorizedException(
           'enroll:$operation requires APKAM authentication');
     }
     final callerEnVal = await enMgr.getEnrollmentById(callerEnrollmentId);
