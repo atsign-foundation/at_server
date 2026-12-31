@@ -6,14 +6,15 @@ Feature: A from: naming another atSign proves its certificate before the block l
 
   Threats.
   @impersonation: a from: naming another atSign is answered about that atSign's block-list entry only after
-  the connection has presented that atSign's atServer's certificate.
+  the connection has presented a certificate for the host of that atSign's atServer.
   @race: none arises; each check reads only the connection's own certificate, the atDirectory's answer and
   the block list, and no record is stored before either refusal.
   @replay: none arises; each connection proves its certificate in its own TLS handshake, and no challenge is
   issued before either refusal.
   @dos: the atServer address of the named atSign is looked up before the block list is read, listed or not;
   an address found is cached for an hour, a lookup is bounded in time, either refusal closes the connection,
-  and the number of inbound connections is limited.
+  and the number of inbound connections is limited. A lookup that fails is answered with its own error,
+  listed or not, and the connection is kept.
   @forgery: none arises; the certificate is the one the TLS handshake received and the host is the one the
   atDirectory gives, and the command supplies only the atSign.
 
