@@ -73,8 +73,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
       HashMap<String, String?> verbParams,
       UpdateParams updateParams,
       InboundConnection atConnection) async {
-    await super.processVerb(response, verbParams, atConnection);
-
     final sharedBy = updateParams.sharedBy;
     final value = updateParams.value;
     final atData = AtData();

@@ -4,6 +4,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/exception/global_exception_handler.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/delete_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/local_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
@@ -18,11 +19,18 @@ import 'package:at_server_spec/at_server_spec.dart';
 /// An entry of a batch: its id, its command, and the handler that runs it.
 typedef _Entry = ({int? id, String command, AbstractVerbHandler handler});
 
+/// A change a batch committed: the handler that made it and its answer.
+typedef _Change = ({ChangeVerbHandler handler, Response response});
+
 /// Handles `batch:`: checks every entry is a command a batch may carry, then
-/// runs them in order, answering each in the batch's response.
+/// runs them in order, answering each in the batch's response. The last change
+/// a batch commits is announced to monitors after that response is written.
 class BatchVerbHandler extends AbstractVerbHandler {
   static Batch batch = Batch();
   final VerbHandlerManager verbHandlerManager;
+
+  /// The last change each batch committed, keyed by that batch's own response.
+  final Expando<_Change> _lastChanges = Expando();
 
   BatchVerbHandler(super.keyStore, this.verbHandlerManager);
 
@@ -68,12 +76,19 @@ class BatchVerbHandler extends AbstractVerbHandler {
       entries.add(entry);
     }
     var batchResponses = <BatchResponse>[];
+    _Change? lastChange;
     for (final _Entry entry in entries) {
       try {
         var response =
             await entry.handler.processInternal(entry.command, atConnection);
         var batchResponse = BatchResponse(entry.id, response);
         batchResponses.add(batchResponse);
+        // NOTE a write with no commit answers -1 and has nothing for a monitor
+        // to sync.
+        if (entry.handler case final ChangeVerbHandler handler
+            when handler.isChange(response) && response.data != '-1') {
+          lastChange = (handler: handler, response: response);
+        }
       } on Exception catch (e) {
         logger.info('Entry ${entry.id} of a batch on session'
             ' ${atConnection.metaData.sessionID}: ${sanitiseForLogging('$e')}');
@@ -86,6 +101,18 @@ class BatchVerbHandler extends AbstractVerbHandler {
       }
     }
     response.data = jsonEncode(batchResponses);
+    _lastChanges[response] = lastChange;
+  }
+
+  /// Writes the batch's answer, then announces the last change it committed.
+  @override
+  Future<void> writeAnswer(InboundConnection atConnection, Response response,
+      {required bool thenClose}) async {
+    await super.writeAnswer(atConnection, response, thenClose: thenClose);
+    final _Change? change = _lastChanges[response];
+    if (change != null) {
+      await change.handler.announce(change.response);
+    }
   }
 
   /// The answer to an entry whose command threw [e]: its error code, or

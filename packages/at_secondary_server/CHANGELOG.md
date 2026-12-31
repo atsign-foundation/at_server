@@ -32,6 +32,9 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: monitoring clients hear of a batch's writes as soon as the batch is
+  answered, not at the next stats interval. A refused write no longer
+  announces the previous write again.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
