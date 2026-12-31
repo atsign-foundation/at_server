@@ -36,7 +36,9 @@ void main() {
     );
     monitor = _Monitor(wire)
       ..metadata.isAuthenticated = true
-      ..metadata.authType = AuthType.cram;
+      ..metadata.authType = AuthType.apkam
+      ..metadata.enrollmentId =
+          await createAndPersistAnEnrollment('app', 'device', {'*': 'rw'});
     atServer.inboundConnectionManager.pool.add(monitor);
     await verbs.getVerbHandler('monitor')!.process('monitor', monitor);
     wire.clear();
