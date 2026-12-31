@@ -268,21 +268,21 @@ void main() async {
       _expectCommandsToValidate(subcommandsRequiringAuth, connection);
     });
 
-    test('unknown enroll subcommand falls back to verb.requiresAuth=false', () {
+    test('unknown enroll subcommand needs a login', () {
       when(() => connection.metaData).thenReturn(unAuthenticatedMetadata);
       expect(
         () => InboundCommandValidator.validate(
             utf8.encode('enroll:foobar:rest\n').toList(), connection),
-        returnsNormally,
+        throwsA(isA<UnAuthenticatedException>()),
       );
     });
 
-    test('enroll without colon falls back to verb.requiresAuth=false', () {
+    test('enroll without colon needs a login', () {
       when(() => connection.metaData).thenReturn(unAuthenticatedMetadata);
       expect(
         () => InboundCommandValidator.validate(
             utf8.encode('enroll\n').toList(), connection),
-        returnsNormally,
+        throwsA(isA<UnAuthenticatedException>()),
       );
     });
 
