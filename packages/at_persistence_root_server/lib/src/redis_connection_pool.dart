@@ -119,12 +119,24 @@ class RedisConnectionPool {
     var connection = RedisConnection();
     try {
       final spent = Stopwatch()..start();
-      // NOTE the socket is opened here so that it can be destroyed.
-      final socket = await Socket.connect(
-          atRedisConfig.host, atRedisConfig.port!,
-          timeout: lookupLimit);
-      atRedisConnection.socket = socket;
-      var command = await connection.connectWithSocket(socket);
+      final opened = Completer<Command>();
+      // NOTE the socket and the redis client raise errors outside any call,
+      // which end the process unless the zone they started in catches them.
+      runZonedGuarded(() async {
+        try {
+          // NOTE the socket is opened here so that it can be destroyed.
+          final socket = await Socket.connect(
+              atRedisConfig.host, atRedisConfig.port!,
+              timeout: lookupLimit);
+          atRedisConnection.socket = socket;
+          opened.complete(await connection.connectWithSocket(socket));
+        } catch (e, trace) {
+          opened.completeError(e, trace);
+        }
+      }, (e, _) => logger.warning('Error on a Redis connection: $e'));
+      final command = await opened.future;
+      // NOTE sent from outside the zone, as an error cannot cross into or out
+      // of it and must reach this await.
       if (atRedisConfig.auth != null) {
         final authorised =
             command.send_object(['AUTH', '${atRedisConfig.auth}']);
@@ -153,10 +165,11 @@ class RedisConnectionPool {
   int getPooledSize() => _pooledConnections.length;
 
   void releaseAllConnections() async {
-    for (final c in [..._usedConnections, ..._pooledConnections]) {
-      await c.close();
-    }
+    final connections = [..._usedConnections, ..._pooledConnections];
     _usedConnections.clear();
     _pooledConnections.clear();
+    for (final c in connections) {
+      await c.close();
+    }
   }
 }

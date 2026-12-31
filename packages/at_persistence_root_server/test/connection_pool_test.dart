@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:at_persistence_root_server/at_persistence_root_server.dart';
 import 'package:at_persistence_root_server/src/redis_connection.dart';
@@ -289,7 +290,9 @@ void main() {
       ]);
       // A write lands on a socket the client has only shut for writing, and
       // fails on one it has closed.
-      for (var i = 0; i < 4; i++) {
+      final waited = Stopwatch()..start();
+      while (closedByClient.length < 2 * round &&
+          waited.elapsed < Duration(seconds: 10)) {
         for (var socket in accepted) {
           if (!closedByClient.contains(socket)) socket.add([0]);
         }
@@ -318,7 +321,7 @@ void main() {
     while (!full && queued.length < 16) {
       try {
         queued.add(await Socket.connect(redis.address, redis.port,
-            timeout: Duration(milliseconds: 200)));
+            timeout: Duration(seconds: 1)));
       } on SocketException {
         full = true;
       }
@@ -353,6 +356,128 @@ void main() {
         throwsA(isA<DataStoreException>()));
     await closed.future.timeout(Duration(seconds: 1));
   });
+
+  group('Given a Redis that resets its connections', () {
+    tearDown(() => RedisConnectionManager.getInstance().pool = null);
+
+    test(
+        'when a lookup is in flight and other connections are idle, '
+        'then no error is left uncaught and a new connection serves the next',
+        () async {
+      var uncaught = await uncaughtDuring(() async {
+        var redis = await ResettingRedis.start();
+        addTearDown(redis.server.close);
+        var pool = await redis.pool(maxPoolSize: 5);
+        var keystore = RedisKeystore(limit: Duration(seconds: 2));
+        redis.answering = false;
+        var taken = Stopwatch()..start();
+        var failed = expectLater(
+            keystore.get('alice'), throwsA(isA<SocketException>()));
+        // The client sees the reset of the connection in use first.
+        var inUse = await redis.askedOn.future;
+        for (var socket in [inUse, ...redis.sockets.toSet()..remove(inUse)]) {
+          redis.reset(socket);
+        }
+        await failed;
+        expect(taken.elapsed, lessThan(Duration(seconds: 1)));
+        await Future.delayed(Duration(milliseconds: 200));
+        expect(pool.getSize(), 0);
+
+        redis.answering = true;
+        expect(await keystore.get('bob'), 'value');
+        expect(redis.sockets, hasLength(6));
+      });
+
+      expect(uncaught, isEmpty);
+    });
+
+    test(
+        'when a command is sent before the reset is seen, '
+        'then no error is left uncaught and the lookup fails at its limit',
+        () async {
+      var uncaught = await uncaughtDuring(() async {
+        var redis = await ResettingRedis.start();
+        addTearDown(redis.server.close);
+        var pool = await redis.pool(maxPoolSize: 1);
+        var keystore = RedisKeystore(limit: Duration(seconds: 1));
+        redis.reset(redis.sockets.single);
+        // NOTE blocking leaves the reset unseen until the command is sent.
+        sleep(Duration(milliseconds: 100));
+
+        await expectLater(keystore.get('alice').timeout(Duration(seconds: 3)),
+            throwsA(isA<DataStoreException>()));
+        expect(pool.getSize(), 0);
+
+        expect(await keystore.get('bob'), 'value');
+        expect(redis.sockets, hasLength(2));
+      });
+
+      expect(uncaught, isEmpty);
+    });
+  }, testOn: 'linux || mac-os');
+}
+
+/// The errors nothing handles while [body] runs.
+Future<List<Object>> uncaughtDuring(Future<void> Function() body) async {
+  var uncaught = <Object>[];
+  var ran = Completer<void>();
+  runZonedGuarded(() async {
+    try {
+      await body();
+      ran.complete();
+    } catch (e, trace) {
+      ran.completeError(e, trace);
+    }
+  }, (e, _) => uncaught.add(e));
+  await ran.future;
+  return uncaught;
+}
+
+/// A Redis on loopback which can reset its connections.
+class ResettingRedis {
+  final ServerSocket server;
+  final List<Socket> sockets = [];
+  bool answering = true;
+
+  /// The connection a GET arrived on while not answering.
+  final askedOn = Completer<Socket>();
+
+  ResettingRedis(this.server) {
+    server.listen((socket) {
+      sockets.add(socket);
+      socket.listen((data) {
+        var command = String.fromCharCodes(data);
+        if (answering) {
+          socket.write(
+              command.contains('AUTH') ? '+OK\r\n' : '\$5\r\nvalue\r\n');
+        } else if (!askedOn.isCompleted && command.contains('GET')) {
+          askedOn.complete(socket);
+        }
+      }, onError: (_) {});
+    });
+  }
+
+  static Future<ResettingRedis> start() async => ResettingRedis(
+      await ServerSocket.bind(InternetAddress.loopbackIPv4, 0));
+
+  /// A pool of connections to this Redis, set as the one lookups use.
+  Future<RedisConnectionPool> pool({required int maxPoolSize}) async {
+    var pool = RedisConnectionPool(maxPoolSize: maxPoolSize);
+    await pool.init(AtRedisConfig()
+      ..host = server.address.address
+      ..port = server.port
+      ..auth = 'secret');
+    RedisConnectionManager.getInstance().pool = pool;
+    return pool;
+  }
+
+  void reset(Socket socket) {
+    // SO_LINGER on with no time, so that closing sends a reset.
+    var mac = Platform.isMacOS;
+    socket.setRawOption(RawSocketOption(mac ? 0xffff : 1, mac ? 0x80 : 13,
+        Uint8List.fromList([1, 0, 0, 0, 0, 0, 0, 0])));
+    socket.destroy();
+  }
 }
 
 /// Expects a further caller of [pool] to be given [released] only once it is.
