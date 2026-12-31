@@ -24,6 +24,8 @@
   atServer is running is logged at warning, with its key and its recipient.
 - fix: a delete that arrives while an update of the same record is under way
   is no longer undone by that update.
+- fix: a `cram:` sent when the atSign's CRAM secret is gone answers AT0401,
+  as a wrong digest does; it answered AT0015.
 - fix: a shared record whose name begins with "public" is notified as a
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its

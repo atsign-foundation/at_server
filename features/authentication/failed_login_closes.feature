@@ -75,7 +75,7 @@ Feature: A failed pkam or cram closes the connection
       | earlier                 | fails because                             | error  |
       | has not logged in       | carries the wrong digest                  | AT0401 |
       | has logged in with cram | carries the wrong digest                  | AT0401 |
-      | has not logged in       | arrives when @alice's CRAM secret is gone | AT0015 |
+      | has not logged in       | arrives when @alice's CRAM secret is gone | AT0401 |
 
   Scenario: A pkam or cram that is not well formed is answered and closes the connection, logged in or not
     Given a connection to @alice's atServer that has logged in with pkam
