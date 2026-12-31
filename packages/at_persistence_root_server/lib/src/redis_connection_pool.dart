@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:math';
 
@@ -9,8 +11,13 @@ import 'package:at_utils/at_logger.dart';
 class RedisConnectionPool {
   final List<AtRedisConnection> _usedConnections = [];
   final List<AtRedisConnection> _pooledConnections = [];
+  final Queue<Completer<AtRedisConnection>> _waiters = Queue();
+  int _opening = 0;
   /// The most connections a pool holds when no size is given.
   static const int defaultMaxPoolSize = 15;
+
+  /// The time a lookup has for all its Redis work.
+  static const Duration lookupLimit = Duration(seconds: 5);
 
   final int _initialPoolSize = 5;
   final int _maxPoolSize;
@@ -36,22 +43,77 @@ class RedisConnectionPool {
     return true;
   }
 
-  Future<AtRedisConnection> getConnection() async {
-    if (_pooledConnections.isEmpty) {
-      if (_usedConnections.length < _maxPoolSize) {
-        _pooledConnections.add(await create(_atRedisConfig!));
-      } else {
-        throw Exception('Redis Max Pool Size reached');
-      }
+  /// A connection for the caller's use, waiting in arrival order for one to
+  /// come free or be opened; throws [DataStoreException] after [within].
+  Future<AtRedisConnection> getConnection({Duration? within}) async {
+    if (_pooledConnections.isNotEmpty) {
+      var connection = _pooledConnections.removeLast();
+      _usedConnections.add(connection);
+      return connection;
     }
-    var connection = _pooledConnections.removeLast();
-    _usedConnections.add(connection);
-    return connection;
+    var waiter = Completer<AtRedisConnection>();
+    _waiters.add(waiter);
+    _openForWaiters();
+    if (within == null) {
+      return waiter.future;
+    }
+    return waiter.future.timeout(within, onTimeout: () {
+      _waiters.remove(waiter);
+      throw DataStoreException(
+          'No Redis connection within ${within.inMilliseconds} ms');
+    });
   }
 
   void releaseConnection(AtRedisConnection connection) {
+    if (_waiters.isNotEmpty) {
+      _waiters.removeFirst().complete(connection);
+      return;
+    }
     _pooledConnections.add(connection);
     _usedConnections.remove(connection);
+  }
+
+  /// Closes a failed connection taken from the pool, and the idle ones.
+  void discardConnection(AtRedisConnection connection) {
+    _usedConnections.remove(connection);
+    final failed = [connection, ..._pooledConnections];
+    _pooledConnections.clear();
+    failed.forEach(_close);
+    _openForWaiters();
+  }
+
+  void _openForWaiters() {
+    while (_opening < _waiters.length &&
+        getSize() + _opening < _maxPoolSize) {
+      _open();
+    }
+  }
+
+  /// Opens a connection for whichever caller is first in line when it opens.
+  Future<void> _open() async {
+    _opening++;
+    try {
+      final connection = await create(_atRedisConfig!);
+      _opening--;
+      _usedConnections.add(connection);
+      releaseConnection(connection);
+    } catch (e, trace) {
+      _opening--;
+      if (_waiters.isNotEmpty) {
+        _waiters.removeFirst().completeError(e, trace);
+      } else {
+        logger.warning('Could not open a redis connection: $e');
+      }
+      _openForWaiters();
+    }
+  }
+
+  Future<void> _close(AtRedisConnection connection) async {
+    try {
+      await connection.close();
+    } catch (e) {
+      logger.warning('Could not close a redis connection: $e');
+    }
   }
 
   Future<AtRedisConnection> create(AtRedisConfig atRedisConfig) async {
@@ -60,12 +122,15 @@ class RedisConnectionPool {
     try {
       var command =
           await connection.connect(atRedisConfig.host, atRedisConfig.port);
-      if (atRedisConfig.auth != null) {
-        await command.send_object(['AUTH', '${atRedisConfig.auth}']);
-      }
       atRedisConnection.connection = connection;
+      if (atRedisConfig.auth != null) {
+        final authorised =
+            command.send_object(['AUTH', '${atRedisConfig.auth}']);
+        await authorised.timeout(lookupLimit);
+      }
       atRedisConnection.command = command;
     } catch (e) {
+      _close(atRedisConnection);
       if (e is SocketException) {
         logger.severe('SocketException connecting to redis: ${e.message}');
         throw DataStoreException('Redis connection failed',
@@ -86,13 +151,16 @@ class RedisConnectionPool {
   int getPooledSize() => _pooledConnections.length;
 
   void releaseAllConnections() async {
-    for (final c in _usedConnections) {
-      await c.close();
-    }
-    for (final c in _pooledConnections) {
-      await c.close();
-    }
+    final connections = [..._usedConnections, ..._pooledConnections];
     _usedConnections.clear();
     _pooledConnections.clear();
+    while (_waiters.isNotEmpty) {
+      _waiters
+          .removeFirst()
+          .completeError(DataStoreException('Redis connections released'));
+    }
+    for (final c in connections) {
+      await _close(c);
+    }
   }
 }

@@ -34,8 +34,8 @@ class RedisConnectionManager {
     return result;
   }
 
-  Future<AtRedisConnection> getConnection() async {
-    return await pool!.getConnection();
+  Future<AtRedisConnection> getConnection({Duration? within}) async {
+    return await pool!.getConnection(within: within);
   }
 
   void releaseAllConnections() {
@@ -44,5 +44,10 @@ class RedisConnectionManager {
 
   void releaseConnection(AtRedisConnection connection) {
     pool!.releaseConnection(connection);
+  }
+
+  /// Closes a failed connection taken from the pool, and the idle ones.
+  void discardConnection(AtRedisConnection connection) {
+    pool!.discardConnection(connection);
   }
 }
