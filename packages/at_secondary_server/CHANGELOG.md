@@ -38,6 +38,8 @@
   and closes the connection; as an entry of a `batch:` only that entry is
   refused.
 - fix: `update:json:` reads a value of millions of characters.
+- fix: every exchange with another atServer has the same time budget, 30
+  seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
