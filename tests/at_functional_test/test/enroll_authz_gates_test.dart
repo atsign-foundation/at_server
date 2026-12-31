@@ -158,14 +158,15 @@ void main() {
     // ---- otp on an unauthenticated connection ----
 
     test('otp: on an unauthenticated connection is denied', () async {
-      final unauth = await OutboundConnectionFactory()
-          .initiateConnectionWithListener(
-              firstAtSign, firstAtSignHost, firstAtSignPort);
-      final g = await unauth.sendRequestToServer('otp:get');
-      expect(g, startsWith('error:'), reason: g);
-      final p = await unauth.sendRequestToServer('otp:put:ABC123');
-      expect(p, startsWith('error:'), reason: p);
-      await unauth.close();
+      // NOTE a refusal closes the connection, so each command has its own.
+      for (final command in ['otp:get', 'otp:put:ABC123']) {
+        final unauth = await OutboundConnectionFactory()
+            .initiateConnectionWithListener(
+                firstAtSign, firstAtSignHost, firstAtSignPort);
+        final response = await unauth.sendRequestToServer(command);
+        expect(response, startsWith('error:'), reason: response);
+        await unauth.close();
+      }
     });
 
     // ---- enroll state-machine deny that was untested functionally ----

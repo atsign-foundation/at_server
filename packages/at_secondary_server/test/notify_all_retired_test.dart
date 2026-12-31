@@ -116,8 +116,8 @@ void main() {
     expect(all.writes,
         ['error:AT0401-Exception: Command cannot be executed without auth\n@']);
     expect(one.writes, all.writes);
-    expect(all.closeCount, 0);
-    expect(one.closeCount, 0);
+    expect(all.closeCount, 1);
+    expect(one.closeCount, 1);
     expect(await footprint(), before);
     expectNothingLookedUp();
   });

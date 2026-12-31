@@ -10,6 +10,7 @@ import 'package:at_secondary/src/notification/notify_connection_pool.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
+import 'package:at_secondary/src/utils/record_locks.dart';
 import 'package:at_server_spec/at_server_spec.dart'
     show AtConnectionMetaData, InboundConnection;
 import 'package:at_utils/at_utils.dart' show AtSignLogger;
@@ -27,6 +28,9 @@ class NotificationManager {
 
   @visibleForTesting
   NotifyConnectionsPool get notifyConnectionsPool => _notifyConnectionsPool;
+
+  /// Held by each update, update:meta and delete of a record while it runs.
+  final RecordLocks recordLocks = RecordLocks();
 
   /// Where what becomes of notifications is reported.
   final NotificationTelemetry telemetry;
@@ -667,13 +671,12 @@ class PerAtSignNotifSender {
       return;
     }
 
-    // We keep trying until either
-    // (1) successful delivery, or
-    // (2) atSign no longer in directory
     Duration delay = initialDelay;
+    bool warned = false;
     while (true) {
-      // Delivery is retried until it succeeds or the atSign leaves the
-      // directory, so a closed manager must break the loop explicitly:
+      // Delivery is retried until it succeeds, the notification expires or
+      // the atSign is not in the directory, so a closed manager must break
+      // the loop explicitly:
       // otherwise every undelivered notification keeps retrying past
       // server shutdown, against a keystore that `stop()` closes right
       // after us.
@@ -684,7 +687,9 @@ class PerAtSignNotifSender {
       try {
         // not much point in sending expired notifications, is there
         if (n.isExpired()) {
-          logger.info('notification ${n.id} has expired - will not deliver');
+          logger.warning('Notification ${n.id}'
+              ' (${sanitiseForLogging(n.notification ?? '')}) to $atSign has'
+              ' expired undelivered - giving up on it');
           n.notificationStatus = NotificationStatus.expired;
           notifMgr.telemetry.settled(n);
           try {
@@ -728,6 +733,7 @@ class PerAtSignNotifSender {
           throw Exception('Unexpected response $notifyResponse');
         }
       } catch (e) {
+        String cause = '$e';
         try {
           await notifMgr.notifyConnectionsPool.secondaryAddressFinder
               .findSecondary(atSign);
@@ -735,11 +741,25 @@ class PerAtSignNotifSender {
           logger.warning('no such atSign $atSign - giving up on ${n.id}');
           n.notificationStatus = NotificationStatus.errored;
           notifMgr.telemetry.settled(n);
-          await notifMgr.updateStatus(n);
+          try {
+            await notifMgr.updateStatus(n);
+          } catch (e) {
+            logger.warning(
+                'Exception $e while setting status errored on ${n.id}');
+          }
           return;
+        } catch (e) {
+          cause = '$cause; asking the atDirectory failed: $e';
         }
-        logger.info('Error while sending ${n.id}: ${e.runtimeType} : $e\n');
-        logger.info('Will retry in $delay');
+        final String failure = 'Sending notification ${n.id} to $atSign failed,'
+            ' next attempt in $delay: ${sanitiseForLogging(cause)}';
+        // NOTE one warning for each notification, however often it is retried.
+        if (warned) {
+          logger.info(failure);
+        } else {
+          logger.warning(failure);
+          warned = true;
+        }
         await Future.delayed(delay);
         if (delay < maxDelay) {
           delay = Duration(

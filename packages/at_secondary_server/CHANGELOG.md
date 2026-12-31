@@ -1,4 +1,9 @@
 # 3.24.0
+- ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
+  failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
+  connection without one, is refused with AT0401 before its syntax is read.
+- fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
+  without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from
   `docs/command-grammar.abnf`. Reading a command takes time in proportion to
   its length.
@@ -10,6 +15,23 @@
   shape the verb takes, now answers AT0003.
 - fix: `llookup:`, `lookup:`, `update:meta:` and `notify:` read a key of one
   character.
+- fix: a notification to another atSign, from a client's `notify:` or for a
+  change to a shared record, is no longer left unsent after the atDirectory
+  could not be reached; it is sent again until it is delivered or expires, or
+  the atDirectory answers that it does not know the recipient. Later
+  notifications to that atSign wait behind it.
+- fix: a notification to another atSign that expires undelivered while the
+  atServer is running is logged at warning, with its key and its recipient.
+- fix: a delete that arrives while an update of the same record is under way
+  is no longer undone by that update.
+- fix: a `cram:` sent when the atSign's CRAM secret is gone answers AT0401,
+  as a wrong digest does; it answered AT0015.
+- fix: a shared record whose name begins with "public" is notified as a
+  shared record: another atServer's notification of it changes the cached
+  copy, and a client's `notify:` of it reaches its recipient and keeps its
+  isEncrypted.
+- fix: a notification pushed to a monitoring client carries the expiry and
+  start times its sender stated, also for the first cached copy of a record.
 - fix: a command now has at most 262,144 characters before its value, or in
   all when it carries none; a longer one answers AT0003.
 - fix: `update:` refuses a value of more than 10,230,000 bytes with AT0005
@@ -62,6 +84,21 @@
   its frames, and any pings and pongs sent since the last message ended.
 - fix: the AT0005 answer to a command over its limit names the limit, and the
   atServer logs the refusal at INFO, naming the connection, not at SHOUT.
+- fix: an atServer reads one line as another atServer's answer to a request,
+  and drops anything else that atServer sends. An error answer of several
+  lines is therefore reported by its first line, and a first line that is
+  blank fails the request.
+- fix: a handshake with another atServer fails at once, and the connection is
+  closed, when the answer to `pol` is not the prompt naming this atServer.
+- fix: an `error:` answer from another atServer whose JSON does not hold a
+  text `errorCode` and `errorDescription` fails the request with a connection
+  error, as an error with no code does.
+- fix: an error answer in the plain form is one line: line ends in its text
+  are written as a space. The JSON form is unchanged.
+- fix: an atServer records the outcome of delivering a notification only
+  while it still holds that notification, so an ephemeral notification that
+  has expired, or one removed with `notify:remove`, is not written to its
+  notification store.
 
 # 3.22.0
 - feat: a retrofit no longer revokes the enrollment it replaced, so copies of

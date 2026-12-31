@@ -20,7 +20,6 @@ import 'package:at_secondary/src/verb/handler/change_verb_handler.dart';
 import 'package:at_secondary/src/verb/syntax/characters.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_utils/at_utils.dart';
-import 'package:mutex/mutex.dart';
 
 abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   static bool _autoNotify = AtSecondaryConfig.autoNotify;
@@ -30,12 +29,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
 
   /// The most bytes of UTF-8 an update accepts as a record's value.
   static const int maxValueBytes = 10230000;
-
-  /// Static because UpdateVerbHandler and UpdateMetaVerbHandler must contend
-  /// for the same mutexes.
-  static final Map<String, MutexRef> _updateMutexes = {};
-
-  Map<String, MutexRef> get updateMutexes => _updateMutexes;
 
   final String atSign;
 
@@ -135,7 +128,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
 
     // NOTE expiry only, deliberately not SecondaryUtil.isActiveKey: a
     // not-yet-born record still exists and must still refuse a second create.
-    if (existingAtMetaData != null && _hasExpired(existingAtMetaData)) {
+    if (SecondaryUtil.hasExpired(existingAtMetaData)) {
       await keyStore.remove(atKey, skipCommit: true);
       existingAtMetaData = null;
     }
@@ -620,15 +613,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     return newAtMetadata;
   }
 
-  /// Whether [metaData]'s record has passed its ttl. Unlike
-  /// [SecondaryUtil.isActiveKey], ttb plays no part.
-  static bool _hasExpired(AtMetaData metaData) {
-    final expiresAt = metaData.expiresAt;
-    if (expiresAt == null) return false;
-    return expiresAt.toUtc().millisecondsSinceEpoch <
-        DateTime.now().millisecondsSinceEpoch;
-  }
-
   static String? _mergeStringField(String? newValue, String? existingValue) {
     if (newValue == null) return existingValue;
     if (newValue == 'null') return null;
@@ -672,10 +656,4 @@ class UpdatePreProcessResult {
   AtAssertedTimestamps? assertedTimestamps;
 
   UpdatePreProcessResult(this.atKey, this.atData, this.assertedTimestamps);
-}
-
-/// The per-key update mutex and its waiter count.
-class MutexRef {
-  final Mutex mutex = Mutex();
-  int waiters = 0;
 }
