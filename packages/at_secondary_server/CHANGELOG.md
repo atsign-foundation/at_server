@@ -32,6 +32,8 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: a `from:` naming another atSign has its certificate checked before
+  the block list is read.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
