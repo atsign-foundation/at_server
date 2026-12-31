@@ -139,6 +139,22 @@ void main() {
     expect(connection.closeCount, 1);
   });
 
+  test(
+      'Given a CRAM connection that carries an enrollment id, when that '
+      'enrollment has ended, then a notification closes it as a stats frame '
+      'would', () async {
+    final String e1 = await enrollment('phone');
+    final _Connection connection = apkamConnection(e1)
+      ..metadata.authType = AuthType.cram;
+    await runMonitor(connection);
+    await expire(e1);
+
+    await notify('n1');
+
+    expect(connection.writes, isEmpty);
+    expect(connection.closeCount, 1);
+  });
+
   test('A command instead', () async {
     final String e1 = await enrollment('phone');
     final _Connection connection = apkamConnection(e1);

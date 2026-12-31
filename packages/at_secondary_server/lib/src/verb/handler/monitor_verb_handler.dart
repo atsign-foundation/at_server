@@ -343,13 +343,12 @@ class _MonitorFeed implements MonitorSink {
       // NOTE read in the same step as isAuthorized reads them, so the push is
       // reported as the enrollment that authorized it.
       push = (enrollmentId: metaData.enrollmentId, authType: metaData.authType);
-      final bool authorized;
       final bool ended;
+      final bool authorized;
       try {
-        authorized =
+        ended = await AbstractVerbHandler.closeIfEnrollmentEnded(connection);
+        authorized = !ended &&
             await _handler.isAuthorized(metaData, atKey: n.notification);
-        ended = !authorized &&
-            await AbstractVerbHandler.closeIfEnrollmentEnded(connection);
       } catch (e) {
         _handler.logger.severe('$e while looking up the enrollment for'
             ' notification ${n.id}'
