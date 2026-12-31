@@ -68,6 +68,17 @@ class EnrollmentManager {
     return getEnrollmentByFullKey(buildEnrollmentKey(enId));
   }
 
+  /// Whether the enrollment [enId] names is on record and approved, which an
+  /// elapsed one is not.
+  Future<bool> isApproved(String enId) async {
+    try {
+      final EnrollDataStoreValue enrollment = await getEnrollmentById(enId);
+      return enrollment.approval?.state == EnrollmentStatus.approved.name;
+    } on KeyNotFoundException {
+      return false;
+    }
+  }
+
   /// Removes the enrollment whose per-enrollment namespace holds [key], as
   /// the expired-keys pass would, when [key] is this atSign's data and that
   /// enrollment's expiry has passed; its data is then at

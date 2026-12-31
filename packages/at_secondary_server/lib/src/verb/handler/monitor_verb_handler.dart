@@ -321,7 +321,8 @@ class _MonitorFeed implements MonitorSink {
           (n.fromAtSign?.replaceAll('@', '').contains(_regex) ?? false));
 
   /// Writes [n], as [line] when given, if the connection may have it,
-  /// returning the push, or null after logging why it was not written.
+  /// returning the push, or null after logging why it was not written. Closes
+  /// the connection when its enrollment is no longer approved.
   Future<LivePush?> _write(AtNotification n, {String? line}) async {
     final InboundConnectionMetadata metaData =
         connection.metaData as InboundConnectionMetadata;
@@ -343,14 +344,21 @@ class _MonitorFeed implements MonitorSink {
       // reported as the enrollment that authorized it.
       push = (enrollmentId: metaData.enrollmentId, authType: metaData.authType);
       final bool authorized;
+      final bool ended;
       try {
         authorized =
             await _handler.isAuthorized(metaData, atKey: n.notification);
+        ended = !authorized &&
+            await AbstractVerbHandler.closeIfEnrollmentEnded(connection);
       } catch (e) {
         _handler.logger.severe('$e while looking up the enrollment for'
             ' notification ${n.id}'
             ' (${sanitiseForLogging(n.notification ?? '')}) to'
             ' ${_describeConnection()}');
+        return null;
+      }
+      if (ended) {
+        _dropped(n, 'its enrollment is no longer approved');
         return null;
       }
       if (!authorized) {

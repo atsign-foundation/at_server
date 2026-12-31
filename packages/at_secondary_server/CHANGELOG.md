@@ -42,6 +42,9 @@
   seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 - fix: `monitor` on a logged-in connection that carries no enrollment id answers
   AT0009; the connection stays open.
+- fix: a connection in monitor mode is closed, and nothing is written to it,
+  when a notification or the stats frame is due and the enrollment whose id
+  it carries is no longer approved.
 - fix: monitoring clients hear of a batch's writes as soon as the batch is
   answered, not at the next stats interval. A refused write no longer
   announces the previous write again.
