@@ -27,11 +27,14 @@ import 'test_utils.dart';
 void main() {
   late _InstrumentedMonitor monitor;
   late List<String> warnings;
+  late String everything;
 
   setUpAll(() async => await verbTestsSetUpAll());
 
   setUp(() async {
     await verbTestsSetUp();
+    everything =
+        await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     monitor = _InstrumentedMonitor(keyValueStore, notificationManager);
     warnings = <String>[];
     final Level priorLevel = monitor.logger.logger.level;
@@ -47,17 +50,15 @@ void main() {
 
   tearDown(() async => await verbTestsTearDown());
 
-  _RecordingConnection cramConnection() => _RecordingConnection()
-    ..metadata.isAuthenticated = true
-    ..metadata.authType = AuthType.cram
-    ..metadata.sessionID = 'cram-session';
-
   _RecordingConnection apkamConnection(String enrollmentId) =>
       _RecordingConnection()
         ..metadata.isAuthenticated = true
         ..metadata.authType = AuthType.apkam
         ..metadata.enrollmentId = enrollmentId
         ..metadata.sessionID = 'apkam-session';
+
+  /// A connection enrolled for every namespace.
+  _RecordingConnection enrolledConnection() => apkamConnection(everything);
 
   Future<void> runMonitor(_RecordingConnection connection,
       [String command = 'monitor']) async {
@@ -81,7 +82,7 @@ void main() {
   }
 
   test('A second monitor on a connection replaces the first', () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     await runMonitor(connection);
 
     await runMonitor(connection);
@@ -92,7 +93,7 @@ void main() {
   });
 
   test("The latest monitor's selfNotifications flag applies", () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     await runMonitor(connection, 'monitor:selfNotifications');
     AtNotification self(String id) => (AtNotificationBuilder()
           ..id = id
@@ -113,7 +114,7 @@ void main() {
   });
 
   test('Pushes queued before a replacing monitor go out first, once', () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     await runMonitor(connection);
     final Completer<void> writing = connection.holdNextWrite();
     notificationManager.enqueue(received('n1'));
@@ -133,7 +134,7 @@ void main() {
 
   test('A monitor with an invalid regex leaves the existing feed as it was',
       () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     await runMonitor(connection, 'monitor wavi');
 
     await expectLater(
@@ -147,7 +148,7 @@ void main() {
   });
 
   test('Closing the connection ends its feed', () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     await runMonitor(connection);
     expect(notificationManager.monitorCount, 1, reason: 'control');
 
@@ -191,7 +192,7 @@ void main() {
         () async {
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       await gated.notify(received('same'));
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final Completer<void> reading = gated.holdNextRead();
 
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
@@ -222,7 +223,7 @@ void main() {
       addTearDown(gatedWithTelemetry.close);
       monitor = _InstrumentedMonitor(keyValueStore, gatedWithTelemetry);
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final Completer<void> reading = gatedWithTelemetry.holdNextRead();
       addTearDown(() {
         if (!reading.isCompleted) reading.complete();
@@ -243,7 +244,7 @@ void main() {
         'Given a replay that is waiting on the store, when self notifications arrive for a feed without selfNotifications, then none is queued',
         () async {
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final Completer<void> reading = gated.holdNextRead();
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
       await pumpEventQueue();
@@ -263,7 +264,7 @@ void main() {
         () async {
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       await gated.notify(received('n1'));
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final Completer<void> reading = gated.holdNextRead();
 
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
@@ -281,7 +282,7 @@ void main() {
         () async {
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       await gated.notify(received('stored', key: '@alice:phone.buzz@bob'));
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
 
       await runMonitor(connection, 'monitor:$t ^bob');
       expect(connection.ids, isEmpty);
@@ -294,7 +295,7 @@ void main() {
     test('A replay that fails closes the connection', () async {
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       gated.failNextRead(DataStoreException('notification store unavailable'));
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
 
       await monitor.process('monitor:$t', connection);
       await pumpEventQueue();
@@ -337,7 +338,8 @@ void main() {
       addTearDown(connection.close);
       (connection.metaData as InboundConnectionMetadata)
         ..isAuthenticated = true
-        ..authType = AuthType.cram;
+        ..authType = AuthType.apkam
+        ..enrollmentId = everything;
       connection.acceptRequests((String command, InboundConnection c) async {});
       await monitor.process('monitor', connection);
       expect(gated.monitorCount, 1, reason: 'precondition: it has a feed');
@@ -380,7 +382,7 @@ void main() {
         await logs.cancel();
         monitor.logger.logger.level = priorLevel;
       });
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
       final Completer<void> writing = connection.holdNextWrite();
       gated.enqueue(received('n1'));
@@ -403,7 +405,7 @@ void main() {
     test(
         'Given a monitor:<t> run as a batch does, when its replay fails, then its feed is removed and a later monitor on the connection is written live pushes',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       gated.failNextRead(DataStoreException('notification store unavailable'));
 
@@ -509,7 +511,7 @@ void main() {
   });
 
   test('Stats notifications still reach a monitor connection', () async {
-    final _RecordingConnection connection = cramConnection();
+    final _RecordingConnection connection = enrolledConnection();
     atServer.inboundConnectionManager =
         InboundConnectionManager(serverAtSign: alice, poolSize: 3);
     atServer.inboundConnectionManager.pool.add(connection);
@@ -526,7 +528,7 @@ void main() {
     const String cached = 'cached:@alice:phone.wavi@bob';
     final DateTime eAt = DateTime.utc(2030);
     final DateTime aAt = DateTime.utc(2028);
-    final _RecordingConnection client = cramConnection();
+    final _RecordingConnection client = enrolledConnection();
     await runMonitor(client);
     expect(await keyValueStore.exists(cached), isFalse,
         reason: 'precondition: no cached copy yet');
@@ -557,7 +559,7 @@ void main() {
   group('Given a monitor connection whose write fails', () {
     test('when a push is written, then the failure names its id and key',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
       final List<String> severe = <String>[];
       final StreamSubscription<LogRecord> logs = monitor.logger.logger.onRecord
@@ -576,7 +578,7 @@ void main() {
   group('Given a monitor connection that is idle but still open', () {
     test('when a push is dropped, then the warning says it is idle or stale',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
       connection.idle = true;
 
@@ -620,7 +622,7 @@ void main() {
           () async {
         final int t = DateTime.now().millisecondsSinceEpoch - 1000;
         await notificationManager.notify(_self('s1'));
-        final _RecordingConnection connection = cramConnection();
+        final _RecordingConnection connection = enrolledConnection();
 
         await runMonitor(
             connection,
@@ -640,7 +642,7 @@ void main() {
               alice, notifStore, notificationManager.notifyConnectionsPool);
       addTearDown(counting.close);
       monitor = _InstrumentedMonitor(keyValueStore, counting);
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       for (int i = 0; i < 3; i++) {
         await runMonitor(connection);
       }
@@ -659,7 +661,7 @@ void main() {
       for (final String id in ['s1', 's2', 's3']) {
         await notificationManager.notify(received(id));
       }
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       final Completer<void> writing = connection.holdNextWrite();
 
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
@@ -781,7 +783,8 @@ void main() {
             telemetry: NotificationTelemetry(serverTelemetry));
         monitor = _InstrumentedMonitor(keyValueStore, manager);
         for (int i = 0; i < 50; i++) {
-          await runMonitor(cramConnection()..metadata.sessionID = 'session-$i');
+          await runMonitor(
+              enrolledConnection()..metadata.sessionID = 'session-$i');
         }
         counting = true;
         manager.enqueue(received('n1'), report: true);
@@ -808,7 +811,7 @@ void main() {
     test(
         'when the queue drains, then one warning counts only the notifications it would have written',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection, 'monitor wavi');
       final Completer<void> writing = connection.holdNextWrite();
       notificationManager.enqueue(received('n0'));
@@ -826,8 +829,8 @@ void main() {
 
       expect(connection.ids, ['n0']);
       expect(warnings, [
-        'Dropped 1 queued notification for session cram-session (CRAM):'
-            ' its monitor feed has ended',
+        'Dropped 1 queued notification for session apkam-session (apkam,'
+            ' enrollment $everything): its monitor feed has ended',
       ]);
     });
   });
@@ -872,7 +875,7 @@ void main() {
             ..expiresAt = DateTime.now().subtract(const Duration(seconds: 1))
             ..type = NotificationType.received)
           .build());
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
 
       await runMonitor(connection, 'monitor:$t');
 
@@ -955,7 +958,7 @@ void main() {
     test(
         'when the connection is idle or stale, then it is not written, a warning says so, the connection and feed stay, and delivery resumes once it is active',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
       connection.idle = true;
 
@@ -1006,7 +1009,7 @@ void main() {
     test(
         'when it has expired by the time it is written, then it is not written, a warning says so, and the feed stays',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
 
       final Map<String, Object?> report = await deliver((AtNotificationBuilder()
@@ -1033,7 +1036,7 @@ void main() {
     test(
         'when writing it to the connection fails, then a severe line names it, the feed stays, and the next is written',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
       connection.failNextWrite = const SocketException('reset');
 
@@ -1056,7 +1059,7 @@ void main() {
     test(
         'when its key and sender do not match the regex, then it is not written, nothing is logged and no enrollment is looked up',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection, 'monitor buzz');
 
       final Map<String, Object?> report = await deliver(received('missed'));
@@ -1074,7 +1077,7 @@ void main() {
     test(
         'when it is a self notification and the monitor did not ask for them, then it is not written and nothing is logged',
         () async {
-      final _RecordingConnection connection = cramConnection();
+      final _RecordingConnection connection = enrolledConnection();
       await runMonitor(connection);
 
       await pushLive(_self('missed'));

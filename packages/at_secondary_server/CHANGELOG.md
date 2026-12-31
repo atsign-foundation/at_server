@@ -40,6 +40,8 @@
 - fix: `update:json:` reads a value of millions of characters.
 - fix: every exchange with another atServer has the same time budget, 30
   seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
+- fix: `monitor` on a logged-in connection that carries no enrollment id answers
+  AT0009; the connection stays open.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

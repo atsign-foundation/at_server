@@ -36,7 +36,9 @@ void main() {
     final DummyInboundConnection connection = DummyInboundConnection();
     connection.metadata
       ..isAuthenticated = true
-      ..authType = AuthType.cram;
+      ..authType = AuthType.apkam
+      ..enrollmentId =
+          await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     await MonitorVerbHandler(keyValueStore, manager)
         .processVerb(Response(), HashMap<String, String?>(), connection);
     return connection;
