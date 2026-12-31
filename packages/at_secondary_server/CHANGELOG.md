@@ -32,6 +32,14 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: a command now has at most 262,144 characters before its value, or in
+  all when it carries none; a longer one answers AT0003.
+- fix: `update:` refuses a value of more than 10,230,000 bytes with AT0005
+  and closes the connection; as an entry of a `batch:` only that entry is
+  refused.
+- fix: `update:json:` reads a value of millions of characters.
+- fix: every exchange with another atServer has the same time budget, 30
+  seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 - fix: `monitor` on a logged-in connection that carries no enrollment id answers
   AT0009; the connection stays open.
 

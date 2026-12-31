@@ -4,6 +4,14 @@ import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_utils/at_utils.dart';
 
+/// The most characters a command has before its value, or in all when it
+/// carries none.
+const int maxLengthBeforeValue = 262144;
+
+/// Why a command longer than [maxLengthBeforeValue] allows is refused.
+const String _tooLongBeforeValue =
+    'a command has at most $maxLengthBeforeValue characters before its value';
+
 /// The fields of [command], throwing [InvalidSyntaxException] when it is not
 /// one the grammar allows.
 HashMap<String, String?> getVerbParam(String command) {
@@ -12,6 +20,26 @@ HashMap<String, String?> getVerbParam(String command) {
     throw InvalidSyntaxException('Syntax Exception');
   }
   return parsed.fields;
+}
+
+/// Throws [InvalidSyntaxException] when [command], read as [fields], is longer
+/// than [maxLengthBeforeValue] allows.
+void checkLengthBeforeValue(String command, HashMap<String, String?> fields) {
+  if (command.length - _valueLength(command, fields) > maxLengthBeforeValue) {
+    throw InvalidSyntaxException(_tooLongBeforeValue);
+  }
+}
+
+/// How much of [command], read as [fields], is its value: what an `update:` or
+/// `notify:` carries, JSON other than a clientConfig, or a retired text.
+int _valueLength(String command, HashMap<String, String?> fields) {
+  if (fields[AtConstants.messageType] == 'text') {
+    return command.length;
+  }
+  final String? value = fields[AtConstants.atValue] ??
+      fields['json'] ??
+      fields[AtConstants.enrollParams];
+  return value?.length ?? 0;
 }
 
 int validateTTR(int ttrMs) {
