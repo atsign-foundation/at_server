@@ -28,6 +28,8 @@
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its
   isEncrypted.
+- fix: a notification pushed to a monitoring client carries the expiry and
+  start times its sender stated, also for the first cached copy of a record.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
