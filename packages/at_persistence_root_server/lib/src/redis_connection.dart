@@ -1,11 +1,14 @@
+import 'dart:io';
+
 import 'package:redis/redis.dart';
 
 class AtRedisConnection {
-  RedisConnection? connection;
+  Socket? socket;
   late Command command;
 
   Future<void> close() async {
-    return await connection?.close();
+    // NOTE Socket.close keeps the socket until the server closes its side too.
+    socket?.destroy();
   }
 }
 

@@ -1,8 +1,8 @@
-Feature: The atDirectory's Redis connections hold their most and replace one that failed
+Feature: The atDirectory's Redis connections hold their most and close one that failed
 
   An atDirectory reads its records from Redis through a pool of connections
-  that never holds more than its most, 15 unless set. A lookup that finds
-  every connection busy waits, in arrival order, for one to come free. A
+  that never holds more than its most, 15. A lookup that finds every
+  connection busy waits, in arrival order, for one to come free. A
   connection whose Redis command threw is closed and never given to another
   lookup. A lookup's Redis work has 5 seconds in all, after which it is failed
   and the connection it held is closed; when one connection fails, the idle

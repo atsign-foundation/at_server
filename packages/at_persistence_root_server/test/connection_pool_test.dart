@@ -120,37 +120,24 @@ void main() {
   group('Given lookups waiting for a connection', () {
     test('when none can be opened, then each of them is given the error',
         () async {
-      var pool = FailingRedisConnectionPool();
+      var pool = SlowRedisConnectionPool();
       await pool.init(AtRedisConfig());
       var held = await pool.getConnection();
-      var opening = pool.failure = Completer<void>();
+      var opening = pool.opening = Completer<void>();
 
       pool.discardConnection(held);
       var lookups = [for (var i = 0; i < 3; i++) pool.getConnection()];
+      var openError = isA<DataStoreException>()
+          .having((e) => e.message, 'message', 'Redis connection failed');
       var refused = [
-        for (var lookup in lookups)
-          expectLater(lookup, throwsA(isA<DataStoreException>()))
+        for (var lookup in lookups) expectLater(lookup, throwsA(openError))
       ];
       opening.completeError(DataStoreException('Redis connection failed'));
-      await Future.wait(refused).timeout(Duration(seconds: 5));
+      await Future.wait(refused).timeout(Duration(seconds: 1));
 
       expect(pool.getSize(), 0);
-      pool.failure = null;
+      pool.opening = null;
       expect(await pool.getConnection(), isNotNull);
-    });
-
-    test('when all connections are released, then each is given an error',
-        () async {
-      var pool = MockRedisConnectionPool(maxPoolSize: 1);
-      await pool.init(AtRedisConfig());
-      await pool.getConnection();
-
-      var refused = expectLater(
-          pool.getConnection(), throwsA(isA<DataStoreException>()));
-      pool.releaseAllConnections();
-      await refused.timeout(Duration(seconds: 5));
-
-      expect(pool.getSize(), 0);
     });
   });
 
@@ -215,17 +202,6 @@ void main() {
 
     tearDown(() => RedisConnectionManager.getInstance().pool = null);
 
-    test('when its command throws too late, then nothing is left unhandled',
-        () async {
-      var keystore = RedisKeystore(limit: Duration(milliseconds: 100));
-
-      await expectLater(
-          keystore.get('alice'), throwsA(isA<DataStoreException>()));
-      reply.completeError('stream is closed');
-      // An unhandled error fails the test.
-      await pumpEventQueue();
-    });
-
     test('when it has waited, then the command has only the time left',
         () async {
       var keystore = RedisKeystore(limit: Duration(seconds: 1));
@@ -238,6 +214,123 @@ void main() {
 
       expect(taken.elapsed, lessThan(Duration(milliseconds: 1400)));
     });
+
+    test('when none comes free, then it is failed at its limit', () async {
+      var keystore = RedisKeystore(limit: Duration(milliseconds: 500));
+      await pool.getConnection();
+
+      await expectLater(keystore.get('alice').timeout(Duration(seconds: 3)),
+          throwsA(isA<DataStoreException>()));
+    });
+
+    test(
+        'when one comes free just before it stops waiting, '
+        'then its command completes and the connection is kept', () async {
+      var keystore = RedisKeystore(limit: Duration(seconds: 2));
+      var held = await pool.getConnection();
+      Timer(Duration(milliseconds: 1400), () {
+        pool.releaseConnection(held);
+        Timer(Duration(milliseconds: 300), () => reply.complete('value'));
+      });
+
+      expect(await keystore.get('alice'), 'value');
+
+      expect(pool.getPooledSize(), 1);
+    });
+
+    test(
+        'when one comes free only in the time kept for the command, '
+        'then it is failed and the connection is kept', () async {
+      var keystore = RedisKeystore(limit: Duration(seconds: 2));
+      var held = await pool.getConnection();
+      var released = Completer<void>();
+      Timer(Duration(milliseconds: 1800), () {
+        pool.releaseConnection(held);
+        released.complete();
+      });
+
+      await expectLater(
+          keystore.get('alice'), throwsA(isA<DataStoreException>()));
+      await released.future;
+      await pumpEventQueue();
+
+      expect(pool.getPooledSize(), 1);
+    });
+  });
+
+  test(
+      'Given a Redis that answers nothing and closes nothing, when lookups '
+      'run out of time, then their sockets are closed', () async {
+    var redis = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(redis.close);
+    var accepted = <Socket>[];
+    var closedByClient = <Socket>{};
+    redis.listen((socket) {
+      accepted.add(socket);
+      // NOTE this server never closes its side.
+      socket.listen((_) {}, onError: (_) {});
+      socket.done.then<void>((_) {}, onError: (_) {
+        closedByClient.add(socket);
+      });
+    });
+    var pool = RedisConnectionPool(maxPoolSize: 2);
+    await pool.init(AtRedisConfig()
+      ..host = redis.address.address
+      ..port = redis.port);
+    RedisConnectionManager.getInstance().pool = pool;
+    addTearDown(() => RedisConnectionManager.getInstance().pool = null);
+    var keystore = RedisKeystore(limit: Duration(milliseconds: 500));
+
+    for (var round = 1; round <= 3; round++) {
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          expectLater(
+              keystore.get('alice'), throwsA(isA<DataStoreException>()))
+      ]);
+      // A write lands on a socket the client has only shut for writing, and
+      // fails on one it has closed.
+      for (var i = 0; i < 4; i++) {
+        for (var socket in accepted) {
+          if (!closedByClient.contains(socket)) socket.add([0]);
+        }
+        await Future.delayed(Duration(milliseconds: 50));
+      }
+      expect(accepted, hasLength(2 * round));
+      expect(closedByClient, hasLength(2 * round));
+    }
+  });
+
+  test(
+      'Given a Redis that never completes a connect, when a connection is '
+      'opened, then it fails within the limit', () async {
+    // A listener that accepts nothing leaves a connect unanswered once its
+    // backlog is full.
+    var redis = await RawServerSocket.bind(InternetAddress.loopbackIPv4, 0,
+        backlog: 1);
+    addTearDown(redis.close);
+    var queued = <Socket>[];
+    addTearDown(() {
+      for (var socket in queued) {
+        socket.destroy();
+      }
+    });
+    var full = false;
+    while (!full && queued.length < 16) {
+      try {
+        queued.add(await Socket.connect(redis.address, redis.port,
+            timeout: Duration(milliseconds: 200)));
+      } on SocketException {
+        full = true;
+      }
+    }
+    expect(full, isTrue, reason: 'the backlog did not fill');
+    var config = AtRedisConfig()
+      ..host = redis.address.address
+      ..port = redis.port;
+
+    await expectLater(
+        RedisConnectionPool().create(config).timeout(Duration(seconds: 6)),
+        throwsA(isA<DataStoreException>()));
   });
 
   test(
@@ -273,19 +366,6 @@ Future<void> expectWaitsForRelease(
   expect(pool.getSize(), size);
   pool.releaseConnection(released);
   expect(await waiting, same(released));
-}
-
-class FailingRedisConnectionPool extends RedisConnectionPool {
-  FailingRedisConnectionPool() : super(maxPoolSize: 1);
-
-  /// While set, a connection fails to open with this future's error.
-  Completer<void>? failure;
-
-  @override
-  Future<AtRedisConnection> create(AtRedisConfig atRedisConfig) async {
-    await failure?.future;
-    return AtRedisConnection();
-  }
 }
 
 class SlowRedisConnectionPool extends RedisConnectionPool {

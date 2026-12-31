@@ -118,7 +118,7 @@ void main() {
 
     final held = servedOn.single as FakeConnection;
     expect(held.closed, isTrue);
-    // Closing a connection makes its unanswered command throw.
+    // The abandoned command's late error is consumed.
     reply.completeError('stream is closed');
     expect(await keystore.get('bob').timeout(patience), 'bob.example');
     expect(servedOn.last, isNot(same(held)));

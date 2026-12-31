@@ -34,7 +34,8 @@ class RedisConnectionManager {
     return result;
   }
 
-  Future<AtRedisConnection> getConnection({Duration? within}) async {
+  Future<AtRedisConnection> getConnection(
+      {Duration within = RedisConnectionPool.lookupLimit}) async {
     return await pool!.getConnection(within: within);
   }
 

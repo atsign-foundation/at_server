@@ -16,8 +16,10 @@ class RedisKeystore implements Keystore<String, String?> {
   @override
   Future<String?> get(String key) async {
     final spent = Stopwatch()..start();
+    // NOTE a fifth of the limit is kept for the command, so that a connection
+    // which comes free late is not closed for the command's want of time.
     var atRedisConnection = await RedisConnectionManager.getInstance()
-        .getConnection(within: _limit);
+        .getConnection(within: _limit - _limit ~/ 5);
     String? result;
     try {
       result = await atRedisConnection.command
