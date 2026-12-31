@@ -486,11 +486,11 @@ void main() {
           serverResponse = serverResponse.replaceAll('data:', '');
           serverResponse =
               serverResponse.substring(0, serverResponse.indexOf('\n'));
-          var cramSecret = AuthenticationUtils.getCRAMDigest(
-              firstAtSign, serverResponse.trim());
-          monitorSocket.write('cram:$cramSecret\n');
+          var digest = AuthenticationUtils.generatePKAMDigest(
+              at_demos.pkamPrivateKeyMap[firstAtSign]!, serverResponse.trim());
+          monitorSocket.write('pkam:$digest\n');
         }
-        // CRAM Response starts-with "data:success"
+        // The login is answered with "data:success"
         else if (serverResponse.startsWith('data:success')) {
           monitorSocket.write('monitor:selfNotifications:$timeStamp\n');
         }
@@ -515,7 +515,7 @@ void main() {
         /* Setting count to 4 to wait until server returns 4 responses
       1. On creating a connection, server returns "@"
       2. On sending from request, server returns from challenge
-      3. On sending a cram request, server returns "data:success"
+      3. On logging in, server returns "data:success"
       4. On sending monitor request, server returns enrollment request
         */
       }, count: 4));

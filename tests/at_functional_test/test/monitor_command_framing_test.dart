@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:at_demo_data/at_demo_data.dart';
 import 'package:at_functional_test/conf/config_util.dart';
 import 'package:at_functional_test/connection/outbound_connection_wrapper.dart';
 import 'package:at_functional_test/utils/auth_utils.dart';
@@ -52,7 +53,7 @@ void main() {
     StringBuffer received = StringBuffer();
     Completer<void> monitorAnswered = Completer<void>();
     SecureSocket socket = await SecureSocket.connect(host, port);
-    bool cramSent = false;
+    bool loginSent = false;
     bool monitorSent = false;
 
     // Chunks are accumulated and matched against the whole buffer: the '@'
@@ -61,15 +62,16 @@ void main() {
     socket.listen((data) {
       received.write(utf8.decode(data));
       String all = received.toString();
-      if (!cramSent && all.contains('data:_')) {
-        cramSent = true;
+      if (!loginSent && all.contains('data:_')) {
+        loginSent = true;
         int start = all.indexOf('data:_') + 'data:'.length;
         int end = all.indexOf('\n', start);
         String challenge =
             all.substring(start, end == -1 ? all.length : end).trim();
-        socket.write(
-            'cram:${AuthenticationUtils.getCRAMDigest(atSign, challenge)}\n');
-      } else if (cramSent && !monitorSent && all.contains('data:success')) {
+        String digest = AuthenticationUtils.generatePKAMDigest(
+            pkamPrivateKeyMap[atSign]!, challenge);
+        socket.write('pkam:$digest\n');
+      } else if (loginSent && !monitorSent && all.contains('data:success')) {
         monitorSent = true;
         // ONE write, so both commands reach the atServer in one read event.
         // Writing them separately, or flushing between them, would leave the
@@ -92,10 +94,10 @@ void main() {
     await owner.close();
 
     String delivered = received.toString();
-    // The control: the connection got as far as authenticating, so what
+    // The control: the connection got as far as logging in, so what
     // follows is about the framing and not about a socket that never worked.
     expect(delivered, contains('data:success'),
-        reason: 'the monitor connection must have CRAM-authenticated. '
+        reason: 'the monitor connection must have logged in. '
             'Received: $delivered');
     expect(delivered, contains('data:ok'),
         reason: 'the noop:0 that arrived in the same read event as the '

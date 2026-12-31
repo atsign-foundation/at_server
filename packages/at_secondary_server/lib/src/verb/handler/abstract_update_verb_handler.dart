@@ -27,6 +27,9 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   static const int maxKeyLength = 255;
   static const int maxKeyLengthWithoutCached = 248;
 
+  /// The most bytes of UTF-8 an update accepts as a record's value.
+  static const int maxValueBytes = 10230000;
+
   final String atSign;
 
   AbstractUpdateVerbHandler(
@@ -101,6 +104,9 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
           'A per-enrollment record may not be for another atSign');
     }
 
+    // NOTE ahead of getKeyType, whose patterns are slow on a long key that is
+    // not well formed.
+    _checkMaxLength(atKey);
     var keyType = AtKey.getKeyType(atKey, enforceNameSpace: false);
     switch (keyType) {
       case KeyType.selfKey:
@@ -138,7 +144,7 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
           'update verb but sharedBy ($sharedBy) is not current atSign ($atSign)');
     }
 
-    _checkMaxLength(atKey);
+    _checkValueSize(atData.data);
 
     atData.metaData =
         AtMetaData.fromCommonsMetadata(updateParams.metadata!, atSign);
@@ -316,9 +322,6 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
             (metadata.ttb == null || metadata.ttb == 0));
   }
 
-  /// The grammar's `value`: one character or more, none a line terminator.
-  static final RegExp _grammarValue = RegExp(r'^.+$');
-
   UpdateParams getUpdateParams(HashMap<String, String?> verbParams) {
     if (verbParams['json'] != null) {
       var jsonString = verbParams['json']!;
@@ -451,7 +454,9 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
           'invalid update:json document: atKey holds white space');
     }
     final dynamic value = updateParams.value;
-    if (value is! String || !_grammarValue.hasMatch(value)) {
+    if (value is! String ||
+        value.isEmpty ||
+        value.codeUnits.any(isLineTerminator)) {
       throw InvalidSyntaxException(
           'invalid value: update:json requires a non-empty, single-line'
           ' string, as the update grammar does');
@@ -620,6 +625,21 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     if (key.length > maxLength) {
       throw InvalidAtKeyException(
         'key length ${key.length} is greater than max allowed $maxLength chars',
+      );
+    }
+  }
+
+  /// Refuses, with [BufferOverFlowException], a [value] larger than
+  /// [maxValueBytes].
+  void _checkValueSize(String? value) {
+    // NOTE a code unit is at least one and at most three bytes of UTF-8.
+    if (value == null || value.length * 3 <= maxValueBytes) {
+      return;
+    }
+    if (value.length > maxValueBytes ||
+        utf8.encode(value).length > maxValueBytes) {
+      throw BufferOverFlowException(
+        'value is larger than the max allowed $maxValueBytes bytes',
       );
     }
   }
