@@ -57,6 +57,25 @@ void main() {
         await expectRefused('update:$unshared ${'a' * (bound + 1)}', unshared);
       });
 
+      test('A value over the bound in a batch refuses that entry only',
+          () async {
+        const String other = 'other.wavi@alice';
+        await send(
+            'batch:${jsonEncode([
+                  {'id': 1, 'command': 'update:$unshared ${'a' * (bound + 1)}'},
+                  {'id': 2, 'command': 'update:$other v'},
+                ])}',
+            client);
+
+        final List<dynamic> answers = jsonDecode(client.writes.single
+            .substring('data:'.length, client.writes.single.indexOf('\n')));
+        expect(answers[0]['response']['error_code'], 'AT0005');
+        expect(answers[1]['response']['data'], matches(RegExp(r'^\d+$')));
+        expect(client.closeCount, 0);
+        expect(await keyValueStore.exists(unshared), isFalse);
+        expect(await keyValueStore.exists(other), isTrue);
+      });
+
       final String multiByte = '${'€' * (bound ~/ 3)}a';
 
       for (final (String form, String command) in [
