@@ -32,6 +32,12 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: a command now has at most 262,144 characters before its value, or in
+  all when it carries none; a longer one answers AT0003.
+- fix: `update:` refuses a value of more than 10,230,000 bytes with AT0005
+  and closes the connection; as an entry of a `batch:` only that entry is
+  refused.
+- fix: `update:json:` reads a value of millions of characters.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
 
