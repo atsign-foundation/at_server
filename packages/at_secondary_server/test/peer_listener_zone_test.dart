@@ -37,10 +37,14 @@ void main() {
       'notify:id:$id:update:messageType:key:ttln:60000'
       ':@alice:phone.wavi${from ?? bob}:v';
 
+  late String everything;
+
   setUpAll(() async => await verbTestsSetUpAll());
 
   setUp(() async {
     await setUpAtSignBound();
+    everything =
+        await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     enableRecording(serverTelemetry, RecordingExporter());
     telemetry = _ReportTelemetry(serverTelemetry);
     manager = runZoned(
@@ -61,6 +65,7 @@ void main() {
   /// Runs `monitor` on [connection] in a zone of its own, named [owner], as
   /// its own listener would.
   Future<void> monitorOn(_Monitor connection, {String command = 'monitor'}) {
+    connection.metadata.enrollmentId = everything;
     final MonitorVerbHandler handler =
         MonitorVerbHandler(keyValueStore, manager);
     final Completer<void> done = Completer<void>();
@@ -368,13 +373,13 @@ Future<void> _serve(AbstractVerbHandler handler, String command,
   }
 }
 
-/// A CRAM monitor connection that records what it is written and the zone
+/// A monitor connection that records what it is written and the zone
 /// each write runs in.
 class _Monitor extends DummyInboundConnection {
   _Monitor(String session) {
     metadata
       ..isAuthenticated = true
-      ..authType = AuthType.cram
+      ..authType = AuthType.apkam
       ..sessionID = session;
   }
 

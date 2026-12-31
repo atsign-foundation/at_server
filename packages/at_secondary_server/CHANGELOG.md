@@ -32,6 +32,8 @@
   isEncrypted.
 - fix: a notification pushed to a monitoring client carries the expiry and
   start times its sender stated, also for the first cached copy of a record.
+- fix: `monitor` on a logged-in connection that carries no enrollment id answers
+  AT0009; the connection stays open.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

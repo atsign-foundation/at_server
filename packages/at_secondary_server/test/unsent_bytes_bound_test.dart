@@ -33,11 +33,14 @@ void main() {
   late List<String> warnings;
   AtSecondaryContext? priorContext;
   int sessions = 0;
+  late String everything;
 
   setUpAll(() async => await verbTestsSetUpAll());
 
   setUp(() async {
     await setUpAtSignBound();
+    everything =
+        await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     priorContext = AtSecondaryServerImpl.getInstance().serverContext;
     AtSecondaryServerImpl.getInstance().serverContext = AtSecondaryContext()
       ..inboundMaxUnsentBytes = limit;
@@ -93,6 +96,13 @@ void main() {
     pairs.add(pair);
     return pair;
   }
+
+  /// Logs [connection] in under an enrollment for every namespace.
+  void logIn(InboundConnectionImpl connection) =>
+      (connection.metaData as InboundConnectionMetadata)
+        ..isAuthenticated = true
+        ..authType = AuthType.apkam
+        ..enrollmentId = everything;
 
   Future<void> monitor(InboundConnectionImpl connection,
       [String command = 'monitor']) async {
@@ -190,9 +200,7 @@ void main() {
     final _Pair stalled = await connect();
     final _Pair reading = await connect();
     for (final _Pair pair in [stalled, reading]) {
-      pair.server.metaData
-        ..isAuthenticated = true
-        ..authType = AuthType.cram;
+      logIn(pair.server);
     }
     reading.read();
     final MonitorVerbHandler handler =
@@ -241,9 +249,7 @@ void main() {
 
   test('A client that reads slowly is not closed', () async {
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await monitor(pair.server);
     await fillTransport(pair);
 
@@ -271,9 +277,7 @@ void main() {
   test('One write larger than the limit onto an empty queue is taken',
       () async {
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await monitor(pair.server);
 
     final List<String> ids = <String>[];
@@ -311,9 +315,7 @@ void main() {
       await notificationManager.notify(n);
     }
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await fillTransport(pair);
 
     final Future<void> monitoring = monitor(pair.server, 'monitor:$t');
@@ -343,9 +345,7 @@ void main() {
       await notificationManager.notify(n);
     }
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await fillTransport(pair);
 
     final Future<void> monitoring = monitor(pair.server, 'monitor:$t');
@@ -385,9 +385,7 @@ void main() {
       await notificationManager.notify(notification('stored-$i'));
     }
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await fillTransport(pair);
 
     final Future<void> monitoring = monitor(pair.server, 'monitor:$t');
@@ -420,9 +418,7 @@ void main() {
       await notificationManager.notify(notification('stored-$i'));
     }
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await fillTransport(pair);
     final Future<void> monitoring = monitor(pair.server, 'monitor:$t wavi');
     await _until(
@@ -468,9 +464,7 @@ void main() {
 
   test('Stats notifications count toward the limit', () async {
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     atServer.inboundConnectionManager =
         InboundConnectionManager(serverAtSign: alice, poolSize: 3);
     atServer.inboundConnectionManager.pool.add(pair.server);
@@ -531,9 +525,7 @@ void main() {
 
   test('What the client sees when it is closed', () async {
     final _Pair pair = await connect(tls: true);
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await monitor(pair.server);
     await pushUntilClosed(pair.server);
 
@@ -557,9 +549,7 @@ void main() {
 
   test('A client closed at the limit resumes from its watermark', () async {
     final _Pair pair = await connect();
-    pair.server.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.cram;
+    logIn(pair.server);
     await monitor(pair.server);
     final List<AtNotification> stored =
         await pushUntilClosed(pair.server, store: true);
@@ -573,7 +563,8 @@ void main() {
 
     final _RecordingConnection resumed = _RecordingConnection()
       ..metadata.isAuthenticated = true
-      ..metadata.authType = AuthType.cram;
+      ..metadata.authType = AuthType.apkam
+      ..metadata.enrollmentId = everything;
     final MonitorVerbHandler handler =
         MonitorVerbHandler(keyValueStore, notificationManager);
     await handler.processVerb(Response(), handler.parse('monitor:$t'), resumed);

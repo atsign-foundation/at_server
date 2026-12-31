@@ -55,6 +55,12 @@ class MonitorVerbHandler extends AbstractVerbHandler {
       throw UnAuthenticatedException(
           'Failed to execute verb. monitor requires authentication');
     }
+    final AtConnectionMetaData metaData = atConnection.metaData;
+    if (metaData is InboundConnectionMetadata &&
+        metaData.enrollmentId == null) {
+      throw UnAuthorizedException(
+          'monitor requires a connection that carries an enrollment id');
+    }
     // If regex is not provided by user, set regex to ".*" to match all the possibilities
     // else set regex to the value given by the user.
     final RegExp regex;
@@ -72,7 +78,6 @@ class MonitorVerbHandler extends AbstractVerbHandler {
             AtConstants.monitorSelfNotifications);
     final MonitorSink? previous = notifMgr.addMonitor(feed);
     feed._replaced = previous;
-    final AtConnectionMetaData metaData = atConnection.metaData;
     if (previous == null && metaData is InboundConnectionMetadata) {
       unawaited(
           metaData.closed.then((_) => notifMgr.removeMonitor(atConnection)));

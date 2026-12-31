@@ -239,7 +239,6 @@ void main() {
         apkam(e1),
         apkam(e1),
         apkam(e2),
-        _cram(),
       ];
       for (final _MonitorConnection connection in connections) {
         await monitor(connection);
@@ -259,7 +258,7 @@ void main() {
       });
       for (final _MonitorConnection connection in connections) {
         expect(connection.ids, ['n-1'],
-            reason: 'all four were written it, CRAM included');
+            reason: 'all three were written it');
       }
     });
 
@@ -372,7 +371,7 @@ void main() {
     test(
         "Given a client's notify to its own atSign, when it is pushed to a monitor, then no notification.received is sent",
         () async {
-      final _MonitorConnection monitoring = _cram();
+      final _MonitorConnection monitoring = await _enrolled();
       await monitor(monitoring);
       final DummyInboundConnection client = DummyInboundConnection()
         ..metadata.isAuthenticated = true
@@ -512,7 +511,7 @@ void main() {
       });
 
       test('an authenticated connection runs monitor', () async {
-        await monitor(_cram());
+        await monitor(await _enrolled());
         await pumpEventQueue();
         expect(connectionEvents(), isEmpty);
       });
@@ -603,7 +602,7 @@ void main() {
   test('Nothing is sent while telemetry is off', () async {
     await verbTestsSetUp();
     addTearDown(verbTestsTearDown);
-    final _MonitorConnection monitoring = _cram();
+    final _MonitorConnection monitoring = await _enrolled();
     await MonitorVerbHandler(keyValueStore, notificationManager)
         .processVerb(Response(), HashMap<String, String?>(), monitoring);
     final DummyInboundConnection peer = DummyInboundConnection()
@@ -748,6 +747,16 @@ class _MonitorConnection extends DummyInboundConnection {
 String _keyOf(int length, {required Atsign forAtSign, required Atsign owner}) {
   final String name = 'k' * (length - '$forAtSign:.wavi$owner'.length);
   return '$forAtSign:$name.wavi$owner';
+}
+
+/// A connection logged in under an enrollment for every namespace.
+Future<_MonitorConnection> _enrolled() async {
+  final String enrollmentId =
+      await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
+  return _MonitorConnection()
+    ..metadata.isAuthenticated = true
+    ..metadata.authType = AuthType.apkam
+    ..metadata.enrollmentId = enrollmentId;
 }
 
 _MonitorConnection _cram() => _MonitorConnection()

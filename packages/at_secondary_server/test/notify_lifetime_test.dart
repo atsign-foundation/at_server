@@ -218,7 +218,9 @@ void main() {
         final monitorConnection = DummyInboundConnection();
         monitorConnection.metadata
           ..isAuthenticated = true
-          ..authType = AuthType.cram;
+          ..authType = AuthType.apkam
+          ..enrollmentId =
+              await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
         await MonitorVerbHandler(keyValueStore, notificationManager)
             .processVerb(
                 Response(),

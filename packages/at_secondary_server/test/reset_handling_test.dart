@@ -11,6 +11,7 @@ import 'package:at_server_spec/at_server_spec.dart';
 import 'package:crypton/crypton.dart';
 import 'package:test/test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'telemetry_test_support.dart';
 import 'test_utils.dart';
 
 void main() {
@@ -246,12 +247,10 @@ void main() {
     test('Self notification for PKChangedEvent', () async {
       var mvp = getVerbParam('monitor:selfNotifications');
 
-      // Make an inboundConnection without enrollmentId (i.e. legacy PKAM)
+      // Make a logged-in inboundConnection
       //    and issue monitor command with selfNotifications flag set
       DummyInboundConnection pkamMC = DummyInboundConnection();
-      pkamMC.metaData.authType = AuthType.pkamLegacy;
-      pkamMC.metaData.isAuthenticated = true;
-      pkamMC.metaData.authType = AuthType.cram;
+      await legacyPkam(pkamMC);
       pkamMC.metaData.sessionID = 'legacy_pkam_monitor_session';
       await MonitorVerbHandler(keyValueStore, notificationManager)
           .processVerb(Response(), mvp, pkamMC);
