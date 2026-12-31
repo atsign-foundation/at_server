@@ -1,4 +1,9 @@
 # 3.24.0
+- ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
+  failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
+  connection without one, is refused with AT0401 before its syntax is read.
+- fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
+  without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from
   `docs/command-grammar.abnf`. Reading a command takes time in proportion to
   its length.
@@ -19,10 +24,14 @@
   atServer is running is logged at warning, with its key and its recipient.
 - fix: a delete that arrives while an update of the same record is under way
   is no longer undone by that update.
+- fix: a `cram:` sent when the atSign's CRAM secret is gone answers AT0401,
+  as a wrong digest does; it answered AT0015.
 - fix: a shared record whose name begins with "public" is notified as a
   shared record: another atServer's notification of it changes the cached
   copy, and a client's `notify:` of it reaches its recipient and keeps its
   isEncrypted.
+- fix: a notification pushed to a monitoring client carries the expiry and
+  start times its sender stated, also for the first cached copy of a record.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

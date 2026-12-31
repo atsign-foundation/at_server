@@ -32,7 +32,7 @@ Feature: notify:all is retired
     When it sends notify:all:@bob:phone.wavi@alice:v
     Then the answer is error:AT0401, as for notify:@bob:phone.wavi@alice:v
     And nothing is stored or sent
-    And the connection stays open
+    And the connection is closed
 
   Scenario Outline: Only notify:all itself is retired
     Given a connection to @alice's atServer from @alice's authenticated client,

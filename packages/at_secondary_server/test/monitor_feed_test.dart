@@ -13,6 +13,7 @@ import 'package:at_secondary/src/notification/monitor_sink.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/verb/handler/monitor_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart'
     show AuthType, InboundConnection;
 import 'package:at_telemetry/at_telemetry.dart' show AtTelemetryLogRecord;
@@ -519,6 +520,38 @@ void main() {
         .writeStatsToMonitor(latestCommitID: '7', operationType: 'update');
 
     expect(connection.writes.single, contains('statsNotification.$alice'));
+  });
+
+  test('A pushed notification carries the times its sender stated', () async {
+    const String cached = 'cached:@alice:phone.wavi@bob';
+    final DateTime eAt = DateTime.utc(2030);
+    final DateTime aAt = DateTime.utc(2028);
+    final _RecordingConnection client = cramConnection();
+    await runMonitor(client);
+    expect(await keyValueStore.exists(cached), isFalse,
+        reason: 'precondition: no cached copy yet');
+    inboundConnection.metadata.isPolAuthenticated = true;
+    inboundConnection.metadata.fromAtSign = bob;
+
+    await NotifyVerbHandler(keyValueStore, notificationManager).process(
+        'notify:id:times:update:messageType:key:ttr:-1'
+        ':eAt:2030-01-01T00:00:00.000000Z:aAt:2028-01-01T00:00:00.000000Z'
+        ':@alice:phone.wavi@bob:value',
+        inboundConnection);
+    await notificationManager.monitorsIdle;
+
+    final Map<String, dynamic> pushed = jsonDecode(
+        client.writes.single.substring('notification: '.length))['metadata'];
+    expect([
+      DateTime.parse(pushed['expiresAt']),
+      DateTime.parse(pushed['availableAt']),
+    ], [
+      eAt,
+      aAt
+    ], reason: 'the pushed expiresAt and availableAt');
+    final AtMetaData copy = (await keyValueStore.getMeta(cached))!;
+    expect([copy.expiresAt!.toUtc(), copy.availableAt!.toUtc()], [eAt, aAt],
+        reason: "the cached copy's expiresAt and availableAt");
   });
 
   group('Given a monitor connection whose write fails', () {

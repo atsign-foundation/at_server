@@ -297,7 +297,7 @@ void main() {
       final _Client c = await there();
 
       await expectRefusedThenClosed(
-          c, await cramOf(c, atSignWithoutSecret), 'AT0015');
+          c, await cramOf(c, atSignWithoutSecret), 'AT0401');
     });
   });
 
@@ -338,17 +338,6 @@ void main() {
   test('A login that succeeds leaves the connection open', () async {
     final _Enrollment e1 = await enrollment('approved');
     final _Client c = await loggedInWithPkam(e1);
-
-    await expectOpen(c);
-  });
-
-  test(
-      'A refusal of any other verb for want of a login leaves the connection '
-      'open', () async {
-    final _Client c = await connect();
-
-    expect(await c.request('update:public:phone-${Uuid().v4()}.wavi$atSign 1'),
-        startsWith('error:AT0401'));
 
     await expectOpen(c);
   });

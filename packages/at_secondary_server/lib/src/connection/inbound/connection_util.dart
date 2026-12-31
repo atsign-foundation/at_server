@@ -242,6 +242,8 @@ class InboundCommandValidator {
           ? maxAuthenticatedCommandBytes
           : maxUnauthenticatedCommandBytes;
 
+  static final RegExp _leadingLetters = RegExp('^[a-z]+');
+
   static final Utf8Decoder _allowMalformedUtf8 =
       Utf8Decoder(allowMalformed: true);
 
@@ -339,12 +341,19 @@ class InboundCommandValidator {
     if (verb.hasSubcommands) {
       // Subcommand sits between the first and second colons.
       final secondColon = command.indexOf(':', firstColon + 1);
-      final String rawSubcommand = (secondColon == -1
+      String rawSubcommand = (secondColon == -1
               ? command.substring(firstColon + 1)
               : command.substring(firstColon + 1, secondColon))
           .trim();
+      // NOTE enroll's parameters may follow its operation with no colon.
+      if (verb == AtVerb.enroll) {
+        rawSubcommand = _leadingLetters.stringMatch(rawSubcommand) ?? '';
+      }
       final subcommand = Subcommand.tryParse(rawSubcommand);
-      requiresAuth = subcommand?.requiresAuth ?? verb.requiresAuth;
+      // NOTE enroll's only login-free operation is request.
+      requiresAuth = verb == AtVerb.enroll
+          ? subcommand != Subcommand.request
+          : subcommand?.requiresAuth ?? verb.requiresAuth;
     }
 
     if (requiresAuth && !hasLoggedIn(connection.metaData)) {

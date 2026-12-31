@@ -131,3 +131,10 @@ Feature: A connection has at most one monitor feed
     Given a connection running monitor
     When a key is updated
     Then the connection is written a statsNotification, whatever its regex
+
+  Scenario: A pushed notification carries the times its sender stated
+    Given @bob's client has a monitor feed open
+    And @bob's atServer holds no cached copy of @alice's record phone.wavi
+    When @alice's atServer delivers notify:update of that record with a ttr, an eAt and an aAt
+    Then the notification pushed to @bob's client has that eAt as its expiresAt and that aAt as its availableAt
+    And @bob's cached copy has the same expiresAt and availableAt
