@@ -1,6 +1,9 @@
 ## 2.1.0
 - feat: `RedisConnectionManager.init` and `RedisConnectionPool` take
   `maxPoolSize`, the most Redis connections the pool holds (15 when not given).
+- fix: the pool never holds more connections than its most, also when lookups arrive together; a lookup that finds every connection busy waits for one, where it was failed.
+- fix: a lookup's Redis work has 5 seconds in all. One that gets no reply in that time, or whose connection fails, is failed, and that connection and the idle ones are closed and opened again when needed. After a Redis restart every lookup failed until the atDirectory was restarted.
+- fix: an error raised on a Redis connection outside any command is logged, where it could end the process.
 ## 2.0.7
 - build[deps]: Upgraded the following package:
   - at_commons to v5.0.1
