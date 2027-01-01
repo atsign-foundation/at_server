@@ -1076,7 +1076,8 @@ class EnrollmentManager {
   /// inside [serialiseMutation].
   ///
   /// Throws [UnAuthorizedException], and runs nothing, when [enrollmentId]
-  /// is not approved at that moment.
+  /// is not approved at that moment. The mark is stored before [write] runs, so
+  /// a write the store refuses leaves it.
   Future<T> writeAsKeyHolder<T>(
           String enrollmentId, Future<T> Function() write) =>
       serialiseMutation(() async {
@@ -1102,7 +1103,7 @@ class EnrollmentManager {
               assertedTimestamps: storedExpiry == null
                   ? null
                   : AtAssertedTimestamps(expiresAt: storedExpiry));
-          logger.info('Enrollment $enrollmentId wrote a namespace-key '
+          logger.info('Enrollment $enrollmentId sent a namespace-key '
               'advertisement and is marked keyHolder');
         }
         return write();
