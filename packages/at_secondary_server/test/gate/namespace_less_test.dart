@@ -131,6 +131,19 @@ void main() {
     expect(await refusalTo(dave, 'lookup:location@alice'), 'AT0033');
   });
 
+  test('A cached shared key goes when its atSign is admitted nowhere any more',
+      () async {
+    await gate.close('chat', admit: dave);
+    await keyValueStore.put(
+        'cached:@alice:shared_key@dave',
+        AtData()
+          ..data = 'encrypted'
+          ..metaData = (AtMetaData()..ttr = -1));
+    await gate.remove('chat', dave);
+    expect(
+        await keyValueStore.exists('cached:@alice:shared_key@dave'), isFalse);
+  });
+
   test('Authentication is never gated', () async {
     const String challenge = 'the challenge';
     const String session = '_6b1d0c4e-7a2f-4c8e-9d35-2f1a8b4c6e90';

@@ -456,7 +456,8 @@ verbTestsSetUp(
   keyValueStore.preRemoveHooks.add(enMgr.preRemoveHook);
   keyValueStore.postRemoveHooks.add(enMgr.postRemoveHook);
 
-  AtSecondaryServerImpl.getInstance().gatekeeper = Gatekeeper();
+  AtSecondaryServerImpl.getInstance().gatekeeper = Gatekeeper()
+    ..onAdmissionLost = cacheManager.deleteCopiesNotReached;
 
   DateTime now = DateTime.now().toUtcMillisecondsPrecision();
   bobOriginalPublicKeyAtData = AtData();

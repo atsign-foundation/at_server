@@ -731,6 +731,56 @@ void main() {
     });
   });
 
+  group('Given work to run when an admission may have ended', () {
+    late Gatekeeper gate;
+    late int runs;
+    setUp(() {
+      gate = Gatekeeper();
+      runs = 0;
+      gate.onAdmissionLost = () async => runs++;
+    });
+
+    test(
+        'when the gate is changed, then it runs unless the change only admits'
+        ' or leaves nothing refused', () async {
+      for (final (String what, Future<void> Function() change, bool ends) in [
+        ('a recorded admission', () => gate.admit('photos', bob), false),
+        ('an atSign-wide one', () => gate.admitEverywhere(bob), false),
+        ('a rule', () => gate.close('chat'), true),
+        ('a rule that admits', () => gate.close('chat', admit: bob), true),
+        ('an admission', () => gate.admit('chat', dave), false),
+        ('a removal', () => gate.remove('chat', dave), true),
+        ('an atSign-wide removal', () => gate.removeEverywhere(bob), true),
+        ('the default', () => gate.setDefault(GateDefault.closed), true),
+        ('the rule removed', () => gate.removeRule('chat'), true),
+        (
+          'the default that refuses nothing',
+          () => gate.setDefault(GateDefault.ungated),
+          false
+        ),
+      ]) {
+        runs = 0;
+        await change();
+        expect(runs, ends ? 1 : 0, reason: what);
+      }
+    });
+
+    test(
+        'when an atSign is removed, then the removal is in effect as it runs,'
+        ' and completes after it', () async {
+      await gate.close('chat', admit: bob);
+      final List<String> order = [];
+      gate.onAdmissionLost = () async {
+        order.add('${gate.admits('msg.chat', bob)}');
+        await Future<void>.delayed(Duration.zero);
+        order.add('run');
+      };
+      await gate.remove('chat', bob);
+      order.add('completed');
+      expect(order, ['false', 'run', 'completed']);
+    });
+  });
+
   group('Given each kind of refused change', () {
     // NOTE a client tells these refusals, which share one error code, apart by
     // their messages.

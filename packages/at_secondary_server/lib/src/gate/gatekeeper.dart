@@ -109,6 +109,12 @@ class Gatekeeper {
   Set<Atsign> _admittedEverywhere = const {};
   final Mutex _writes = Mutex();
 
+  /// Removes what this atSign holds only while its exchanges reach the atSign it
+  /// is from. [removeNotReached] runs it, and so does a change that may have
+  /// ended an admission, once in effect and before it completes. It does not
+  /// throw, and makes no change to the gate.
+  Future<void> Function()? onAdmissionLost;
+
   /// A gate with no rule and nobody admitted, whose changes are held in memory
   /// only.
   Gatekeeper(
@@ -286,7 +292,8 @@ class Gatekeeper {
         await _putEntry(
             folded,
             entry._holding(_grown(entry.admitted, other, limits.maxAdmitted,
-                '$folded already admits')));
+                '$folded already admits')),
+            onlyAdmits: true);
       });
 
   /// Takes [other] out of [namespace]'s admitted set. A namespace with no rule
@@ -309,16 +316,23 @@ class Gatekeeper {
   /// Throws [IllegalArgumentException] when the set is full; nothing changes
   /// then.
   Future<void> admitEverywhere(Atsign other) =>
-      _writes.protect(() => _putAdmittedEverywhere(_grown(
-          _admittedEverywhere,
-          other,
-          limits.maxAdmittedEverywhere,
-          'The atSign-wide admitted set already holds')));
+      _writes.protect(() => _putAdmittedEverywhere(
+          _grown(_admittedEverywhere, other, limits.maxAdmittedEverywhere,
+              'The atSign-wide admitted set already holds'),
+          onlyAdmits: true));
 
   /// Takes [other] out of the atSign-wide admitted set. What a namespace admits
   /// stays.
   Future<void> removeEverywhere(Atsign other) => _writes.protect(() =>
       _putAdmittedEverywhere(_admittedEverywhere.where((a) => a != other)));
+
+  /// Has [onAdmissionLost] remove what the gate no longer reaches, unless the
+  /// gate refuses nothing.
+  Future<void> removeNotReached() async {
+    if (!refusesNothing) {
+      await onAdmissionLost?.call();
+    }
+  }
 
   /// Whether [atKey] is a shared encryption key, with or without the atSign it
   /// is shared with and its owner. One with any other scope is not.
@@ -423,28 +437,37 @@ class Gatekeeper {
 
   /// Puts [entry] in place for [namespace], or forgets the namespace when
   /// [entry] is no rule and admits nobody.
-  Future<void> _putEntry(String namespace, GateEntry entry) =>
+  Future<void> _putEntry(String namespace, GateEntry entry,
+          {bool onlyAdmits = false}) =>
       entry is RecordedAdmissions && entry.admitted.isEmpty
           ? _commit((store) => store.deleteEntry(namespace),
               () => _entries.remove(namespace))
           : _commit((store) => store.putEntry(namespace, entry),
-              () => _entries[namespace] = entry);
+              () => _entries[namespace] = entry,
+              onlyAdmits: onlyAdmits);
 
-  Future<void> _putAdmittedEverywhere(Iterable<Atsign> atSigns) {
+  Future<void> _putAdmittedEverywhere(Iterable<Atsign> atSigns,
+      {bool onlyAdmits = false}) {
     final Set<Atsign> admitted = Set.unmodifiable(atSigns);
     return _commit((store) => store.putAdmittedEverywhere(admitted),
-        () => _admittedEverywhere = admitted);
+        () => _admittedEverywhere = admitted,
+        onlyAdmits: onlyAdmits);
   }
 
   /// Writes a change to the store with [write], then puts it into effect with
   /// [apply]. Every change to the gate takes effect here, and none does when its
-  /// write fails.
-  Future<void> _commit(Future<void> Function(GateStore store) write,
-      void Function() apply) async {
+  /// write fails. Unless the change [onlyAdmits], what it leaves out of reach is
+  /// then removed.
+  Future<void> _commit(
+      Future<void> Function(GateStore store) write, void Function() apply,
+      {bool onlyAdmits = false}) async {
     final GateStore? store = _store;
     if (store != null) {
       await write(store);
     }
     apply();
+    if (!onlyAdmits) {
+      await removeNotReached();
+    }
   }
 }

@@ -133,7 +133,9 @@ class AtCacheManager {
   ///     (except for encryption public keys e.g. publickey@alice)
   ///   * If we get a NotAcceptedException, delete from the cache (with the same
   ///     exception)
-  ///   * If we get a valid response with a ttr, update the cache
+  ///   * If we get a valid response with a ttr, update the cache, unless this
+  ///     atSign's gate has stopped reaching the owner of a `cached:@myAtSign:`
+  ///     key there: then delete from the cache
   ///   * If we get a valid response with no ttr, or a ttr of 0, cache nothing and
   ///     delete any `cached:public:` copy (except for encryption public keys,
   ///     which are cached with a ttr of -1)
@@ -247,7 +249,8 @@ class AtCacheManager {
           shouldCache = true;
         }
         if (shouldCache) {
-          await put(cachedKeyName, atData);
+          await writeIfReached(
+              cachedKeyName, () => put(cachedKeyName, atData));
         }
       } else {
         logger.info(
@@ -260,8 +263,9 @@ class AtCacheManager {
 
   /// Brings the cached copy [cachedKeyName] up to date with the atServer it
   /// is from, or removes it when that atServer no longer has the record, when
-  /// it does not accept the lookup, or when [isCopyNotKept]. Returns null when
-  /// there is no copy.
+  /// it does not accept the lookup, when this atSign's gate no longer reaches
+  /// the copy's owner, or when [isCopyNotKept]. Returns null when there is no
+  /// copy.
   Future<CopyRefresh?> refresh(String cachedKeyName) async {
     final AtData? oldValue =
         await get(cachedKeyName, applyMetadataRules: false);
@@ -305,17 +309,83 @@ class AtCacheManager {
     if (unchanged && !_servable(newValue.metaData)) {
       return CopyRefresh.valueUnchanged;
     }
+    final bool kept;
     try {
-      await put(cachedKeyName, newValue);
+      kept = await writeIfReached(
+          cachedKeyName, () => put(cachedKeyName, newValue!));
     } catch (e) {
       logger.warning('Failed to write the refreshed $cachedKeyName : $e');
       return CopyRefresh.writeFailed;
+    }
+    if (!kept) {
+      return CopyRefresh.refusedDeleted;
     }
     if (unchanged) {
       return CopyRefresh.valueUnchanged;
     }
     logger.finer('Updated $cachedKeyName with $newValue');
     return CopyRefresh.valueChanged;
+  }
+
+  /// Has [write] store the cached copy [cachedKeyName], and returns whether the
+  /// copy is kept: while this atSign's gate does not reach its owner there,
+  /// nothing is written and any copy is deleted.
+  Future<bool> writeIfReached(
+      String cachedKeyName, Future<void> Function() write) async {
+    if (_reachesOwnerOf(cachedKeyName)) {
+      await write();
+      // NOTE asked again after the write: [deleteCopiesNotReached] has not seen
+      // a copy that is stored after it listed them.
+      if (_reachesOwnerOf(cachedKeyName)) {
+        return true;
+      }
+    }
+    logger.info("writeIfReached: this atSign's gate does not reach the owner of"
+        ' $cachedKeyName, so it is not cached');
+    await delete(cachedKeyName);
+    return false;
+  }
+
+  /// Deletes each cached copy whose owner this atSign's gate does not reach
+  /// there, whether or not the copy has expired or become available. A copy
+  /// that cannot be deleted is logged, and the others still are.
+  Future<void> deleteCopiesNotReached() async {
+    final List<String> names;
+    try {
+      names = await (await keyStore.scanKeys(const KeyPattern(),
+              includeExpired: true))
+          .where((name) => name.startsWith('cached:$atSign:'))
+          .toList();
+    } catch (e) {
+      logger.severe('Failed to list the cached copies, so those the gate no'
+          ' longer reaches stay : $e');
+      return;
+    }
+    for (final String name in names) {
+      try {
+        if (!_reachesOwnerOf(name)) {
+          await delete(name);
+          // NOTE a keystore may delete without giving way to other exchanges,
+          // and there may be thousands of copies.
+          await Future<void>.delayed(Duration.zero);
+        }
+      } catch (e) {
+        logger.warning('Failed to delete $name, a copy the gate may no longer'
+            ' reach : $e');
+      }
+    }
+  }
+
+  /// Whether this atSign's gate reaches the owner of the copy [cachedKeyName]
+  /// where it lives. A `cached:public:` copy is outside the gate.
+  bool _reachesOwnerOf(String cachedKeyName) {
+    final String name = canonicalAtKey(cachedKeyName);
+    if (!name.startsWith('cached:$atSign:')) {
+      return true;
+    }
+    final String keyName = name.substring('cached:$atSign:'.length);
+    return AtSecondaryServerImpl.getInstance().gatekeeper.admits(
+        keyName, keyName.substring(keyName.indexOf('@')).toAtsign());
   }
 
   /// Whether a copy with [metaData] is ever served: only one whose ttr is -1,

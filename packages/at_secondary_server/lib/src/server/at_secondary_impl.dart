@@ -272,6 +272,10 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
 
     cacheManager = AtCacheManager(serverContext!.currentAtSign!, keyValueStore,
         outboundClientManager, notificationManager);
+    gatekeeper.onAdmissionLost = cacheManager.deleteCopiesNotReached;
+    // NOTE before any connection is accepted: a stop can cut a removal short,
+    // and a copy that is never refreshed would stay until the gate changes.
+    await gatekeeper.removeNotReached();
 
     final int runRefreshJobHour = AtCacheRefreshJob.runJobHourFrom(
         AtSecondaryConfig.runRefreshJobHour,

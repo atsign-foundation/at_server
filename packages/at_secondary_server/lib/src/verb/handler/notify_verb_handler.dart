@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/caching/cache_manager.dart';
 import 'package:at_secondary/src/connection/inbound/connection_util.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/constants/wire_param_names.dart';
@@ -235,6 +236,8 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     // not yet have serialised the notification's, so the cache write has its own.
     final AtMetaData cacheMetadata =
         _metadataFromParams(verbParams, isPublic: _isPublic(atKey));
+    final AtCacheManager cacheManager =
+        AtSecondaryServerImpl.getInstance().cacheManager;
     var isKeyPresent = await keyStore.exists(cachedNotificationKey);
     AtMetaData? atMetadata;
     // If atValue is not null, store a cached key
@@ -249,8 +252,12 @@ class NotifyVerbHandler extends AbstractVerbHandler {
               newAtMetaData: cacheMetadata,
               existingMetaData: atMetadata)
           .build();
-      cachedKeyCommitId = await _storeCachedKey(cachedNotificationKey, metadata,
-          atValue: atNotificationBuilder.atValue, assertedTimestamps: asserted);
+      await cacheManager.writeIfReached(
+          cachedNotificationKey,
+          () async => cachedKeyCommitId = await _storeCachedKey(
+              cachedNotificationKey, metadata,
+              atValue: atNotificationBuilder.atValue,
+              assertedTimestamps: asserted));
       //write the latest commit id to the StatsNotificationService
       _writeStats(cachedKeyCommitId, operationType.name);
       response.data = 'data:success';
@@ -259,9 +266,11 @@ class NotifyVerbHandler extends AbstractVerbHandler {
     // The updateMetadata gets invoked via the update_meta verb to update the
     // cached key metadata.
     else if (isKeyPresent) {
-      cachedKeyCommitId = await _updateMetadata(
-          cachedNotificationKey, cacheMetadata,
-          assertedTimestamps: asserted);
+      await cacheManager.writeIfReached(
+          cachedNotificationKey,
+          () async => cachedKeyCommitId = await _updateMetadata(
+              cachedNotificationKey, cacheMetadata,
+              assertedTimestamps: asserted));
       //write the latest commit id to the StatsNotificationService
       _writeStats(cachedKeyCommitId, operationType.name);
       response.data = 'data:success';

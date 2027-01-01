@@ -6,6 +6,7 @@ import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/delete_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/notify_fetch_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_list_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_status_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
@@ -51,6 +52,9 @@ class RecordingConnection extends DummyInboundConnection {
 AbstractVerbHandler _handlerOf(String command) {
   if (command.startsWith('notify:list')) {
     return NotifyListVerbHandler(keyValueStore, notificationManager);
+  }
+  if (command.startsWith('notify:fetch')) {
+    return NotifyFetchVerbHandler(keyValueStore, notificationManager);
   }
   if (command.startsWith('notify:status')) {
     return NotifyStatusVerbHandler(keyValueStore, notificationManager);
