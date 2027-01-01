@@ -1,5 +1,7 @@
 ## 5.5.0
 
+- feat: `ConditionalPut.putExpecting` stores a record only if none is
+  stored, or only if the stored record is at an expected version.
 - feat: a pre-remove hook that has dealt with its key itself throws
   `KeyRemovalSettled`; the remove is aborted, and `deleteExpiredKeys`
   on the Hive and SQLite key-value stores goes on to its next key.

@@ -173,6 +173,9 @@ sync-coupled surface: the nullable `commitLog`, the `putMeta` /
 `putAll` / `getMeta` metadata triplet, and `queryByPath` /
 `supportsPathQueries`. The notification queue implements plain
 `KeyValueStore` — notifications have no commit log.
+The Hive, SQLite and dual-write key-value stores also implement
+`ConditionalPut`, whose `putExpecting` stores a record only if none is
+stored, or only if the stored record is at an expected version.
 
 ### Concrete classes (Hive)
 
