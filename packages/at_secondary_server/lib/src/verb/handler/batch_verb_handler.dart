@@ -48,7 +48,7 @@ class BatchVerbHandler extends AbstractVerbHandler {
   CommandVerb get commandVerb => CommandVerb.batch;
 
   @override
-  String get syntaxRefusal => 'a batch is a list of entries';
+  String get syntaxRefusalText => 'a batch is a list of entries';
 
   // Method to return Instance of verb belongs to this VerbHandler
   @override
@@ -70,7 +70,7 @@ class BatchVerbHandler extends AbstractVerbHandler {
     try {
       batchJson = jsonDecode(batchCommand);
     } on FormatException {
-      throw InvalidSyntaxException(syntaxRefusal);
+      throw InvalidSyntaxException(syntaxRefusalText);
     }
     final List<_Entry> entries = [];
     for (final (int index, Object? value) in batchJson.indexed) {

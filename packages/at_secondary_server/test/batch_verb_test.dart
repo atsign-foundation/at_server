@@ -510,6 +510,31 @@ void main() {
       }
     });
 
+    test('when a delete names a key with no record, then the batch goes on',
+        () async {
+      final Connection connection = client(AuthType.pkamLegacy);
+      expect(await keyValueStore.exists('public:missing$alice'), isFalse);
+
+      await send(
+          abortingBatchOf([
+            'delete:public:missing$alice',
+            'update:public:phone$alice 1',
+          ]),
+          connection);
+
+      expect(entriesOf(connection), [
+        {
+          'id': 1,
+          'response': {'data': isNotNull}
+        },
+        {
+          'id': 2,
+          'response': {'data': isNotNull}
+        },
+      ]);
+      expect((await keyValueStore.get('public:phone$alice'))?.data, '1');
+    });
+
     test('when the flag is in another letter case, then the rest are skipped',
         () async {
       final Connection connection = client(AuthType.pkamLegacy);

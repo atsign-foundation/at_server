@@ -3,12 +3,13 @@
   it is, and no longer follows it to another key. The
   `lookup: depth_of_resolution` setting (environment:
   `lookup_depth_of_resolution`) is gone; one still set is ignored.
-- feat: `batch:abortOnFailure:` stops a batch at its first failure and
-  answers each later entry as skipped; `info` lists `batch.abortOnFailure`.
-  Requires at_commons 5.28.0.
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
+- feat: `batch:abortOnFailure:` stops a batch at its first failure and
+  answers each later entry as skipped; `info` lists `batch.abortOnFailure`.
+- fix: a `batch:` that is not a JSON list answers AT0003 with the text
+  `a batch is a list of entries`.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from
