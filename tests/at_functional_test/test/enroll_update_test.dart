@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:at_chops/at_chops.dart';
 import 'package:at_demo_data/at_demo_data.dart';
@@ -7,6 +8,7 @@ import 'package:at_functional_test/connection/outbound_connection_wrapper.dart';
 import 'package:at_functional_test/utils/apkam_keys.dart';
 import 'package:at_functional_test/utils/auth_utils.dart';
 import 'package:at_functional_test/utils/encryption_util.dart';
+import 'package:at_functional_test/utils/ml_dsa_login.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -58,8 +60,12 @@ void main() {
   /// Run-unique app/device names: an approved `(appName, deviceName)` pair
   /// cannot be re-used, so fixed names pass once and collide on the next run
   /// against the same virtualenv.
+  ///
+  /// Its client authentication signing key is an RSA one recorded in
+  /// [keysOf], or the ML-DSA-65 [mlDsaPublicKey] when given.
   Future<String> createApprovedEnrollment(OutboundConnectionFactory owner,
-      {required Map<String, String> namespaces}) async {
+      {required Map<String, String> namespaces,
+      Uint8List? mlDsaPublicKey}) async {
     String otp = (await owner.sendRequestToServer('otp:get'))
         .replaceFirst('data:', '')
         .trim();
@@ -67,12 +73,16 @@ void main() {
     String deviceName = 'upd-dev-${Uuid().v4().hashCode}';
     // One enroll:request per connection: the rate limiter is per-connection.
     OutboundConnectionFactory requester = await newConnection();
-    ApkamKeys keys = mintApkamKeys();
+    ApkamKeys? keys = mlDsaPublicKey == null ? mintApkamKeys() : null;
+    String keyFields = keys == null
+        ? '"apkamPublicKey":"${base64Encode(mlDsaPublicKey!)}",'
+            '"signingAlgo":"mldsa65"'
+        : '"apkamPublicKey":"${keys.publicKey}"';
     String response = await requester.sendRequestToServer(
-        'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');
+        'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp",$keyFields,"encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"}');
     String enrollmentId =
         jsonDecode(response.replaceFirst('data:', ''))['enrollmentId'];
-    keysOf[enrollmentId] = keys;
+    if (keys != null) keysOf[enrollmentId] = keys;
     String approval = await owner.sendRequestToServer(
         'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"$encryptedPrivateKey","encryptedDefaultSelfEncryptionKey":"$encryptedSelfKey"}');
     expect(jsonDecode(approval.replaceFirst('data:', ''))['status'], 'approved');
@@ -202,6 +212,44 @@ void main() {
       expect(
           await canAuthenticate(enId, newPair.atPrivateKey.privateKey), false,
           reason: 'the refused key must not have been installed');
+    });
+
+    /// Scenario: features/enrollment/update_authentication_key.feature
+    test('An enrollment may not move from a post-quantum key to a legacy one',
+        () async {
+      final owner = await ownerConnection();
+      final held = await MlDsa65PureDartAlgo().generateKeyPair();
+      final enId = await createApprovedEnrollment(owner,
+          namespaces: {'buzz': 'rw'}, mlDsaPublicKey: held.publicKey);
+      final self = await newConnection();
+      expect(await authenticateWithMlDsa(self, enId, held.secretKey),
+          'data:success');
+
+      final newPair = AtChopsUtil.generateAtPkamKeyPair();
+      final response = (await self.sendRequestToServer(
+              'enroll:update:{"enrollmentId":"$enId",'
+              '"apkamPublicKey":"${newPair.atPublicKey.publicKey}",'
+              '"signingAlgo":"rsa2048","apkamPublicKeySignature":'
+              '"${popSignature(newPair, enId, 'rsa2048')}"}'))
+          .trim();
+
+      expect(response, startsWith('error:'), reason: response);
+      final Map error = jsonDecode(response.replaceFirst('error:', ''));
+      expect(error['errorCode'], 'AT0022');
+      expect(
+          error['errorDescription'],
+          contains('enroll:update cannot change a post-quantum apkamPublicKey '
+              'to a legacy one'));
+      expect(await self.sendRequestToServer('scan'), startsWith('data:'),
+          reason: 'the connection stays open');
+      expect(
+          await authenticateWithMlDsa(
+              await newConnection(), enId, held.secretKey),
+          'data:success',
+          reason: 'the ML-DSA-65 key still authenticates');
+      expect(
+          await canAuthenticate(enId, newPair.atPrivateKey.privateKey), false,
+          reason: 'the RSA key was not installed');
     });
 
     test('one enrollment cannot update another', () async {

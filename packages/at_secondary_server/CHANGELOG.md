@@ -1,4 +1,8 @@
 # 3.24.0
+- fix: `enroll:request` on an enrollment's own connection answers AT0009 when
+  that enrollment's `signingAlgo` is `mldsa65`, or when the request's is not.
+- fix: `enroll:update` answers AT0022 when it would change an `apkamPublicKey`
+  whose `signingAlgo` is `mldsa65` to an RSA or ECC one.
 - ⚠️ BREAKING: `lookup:` answers a stored value that contains `atsign://` as
   it is, and no longer follows it to another key. The
   `lookup: depth_of_resolution` setting (environment:

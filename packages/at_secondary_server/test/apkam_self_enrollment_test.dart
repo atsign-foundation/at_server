@@ -199,7 +199,10 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: predecessorId, namespaces: {'test': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having(
+            (e) => e.message,
+            'message',
+            contains('"test:rw" exceeds the predecessor'))),
         reason: 'r under rw fits; rw under r is an escalation — per letter, '
             'not merely per namespace');
   });
@@ -210,7 +213,10 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: predecessorId, namespaces: {'__manage': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having(
+            (e) => e.message,
+            'message',
+            contains('"__manage:rw" exceeds the predecessor'))),
         reason: '__manage must be held literally — * does not imply it '
             'anywhere else in the server, and must not here');
   });
@@ -583,7 +589,8 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: pendingId, namespaces: {'app_x': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having((e) => e.message,
+            'message', contains('$pendingId is not approved'))),
         reason: 'a pending enrollment cannot vouch for anything — only an '
             'approved predecessor is an authority');
   });
@@ -622,7 +629,8 @@ void main() {
           () => selfEnroll(
               predecessorId: predecessorId,
               namespaces: {'app_1': 'r', 'test': 'r'}),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<UnAuthorizedException>().having(
+              (e) => e.message, 'message', contains('carries its grants'))),
           reason: 'equality is per letter, not merely per namespace — app_1 '
               'drops from rw to r here while the namespace set matches');
     });

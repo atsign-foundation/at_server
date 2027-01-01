@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/enroll/enrollment_revocation_event.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
+import 'package:at_secondary/src/verb/handler/enroll_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:test/test.dart';
 
@@ -72,6 +77,37 @@ void main() {
         reason: 'a retrofit is approved on the spot');
     return (body['enrollmentId'] as String, key);
   }
+
+  Future<int> storedCount() async =>
+      (await enMgr.getAllEnrollmentKeys(includeExpired: true)).length;
+
+  /// Sends [command], an `enroll:request`, over [connection], authenticated
+  /// as [predecessorId], and expects it refused with AT0009 and a description
+  /// ending [message], nothing stored, [predecessorId] approved and
+  /// [connection] still answering it.
+  Future<void> expectRetrofitRefused(ClientConnection connection,
+      String predecessorId, String command, String message) async {
+    await keyValueStore.put('phone.wavi$alice', AtData()..data = '123');
+    final int stored = await storedCount();
+
+    final error = errorIn(await sendOver(etu.evh, command, connection));
+
+    expect(error.code, 'AT0009');
+    expect(error.description, endsWith(message));
+    expect(await storedCount(), stored, reason: 'no enrollment is stored');
+    expect(await stateOf(predecessorId), EnrollmentStatus.approved.name);
+    expect(connection.isInValid(), isFalse,
+        reason: 'the connection stays open');
+    expect(await sendOver(etu.llvh, 'llookup:phone.wavi$alice', connection),
+        startsWith('data:123'));
+  }
+
+  const String heldKeyIsPostQuantum =
+      'authenticates with a post-quantum key, and only an enrollment with a '
+      'legacy key may be replaced without an approver';
+
+  const String requestedKeyIsLegacy =
+      'a replacement without an approver must enrol a post-quantum key';
 
   /// [predecessorId] retrofitted as one successor on each of [devices]
   /// devices, none of which has authenticated.
@@ -271,4 +307,162 @@ void main() {
         (await enMgr.getEnrollmentById(s2)).retrofitPredecessorEnrollmentId, e1,
         reason: 'the new successor replaces E1');
   });
+
+  group('An enrollment with a legacy key may be retrofitted', () {
+    for (final (row, mint, recorded) in [
+      ('rsa2048', ClientAuthKey.rsa, 'rsa2048'),
+      ('ecc_secp256r1', ClientAuthKey.ecc, 'ecc_secp256r1'),
+      ('absent', ClientAuthKey.rsa, null),
+    ]) {
+      test(row, () async {
+        final e1Key = await mint();
+        final String e1 =
+            await enrolledWith(etu, e1Key, recordedAlgo: recorded);
+        expect((await enMgr.getEnrollmentById(e1)).signingAlgo, recorded,
+            reason: 'precondition: what E1\'s record names');
+
+        final (s, sKey) = await retrofitOver(await connectionAs(e1, e1Key));
+
+        final successor = await enMgr.getEnrollmentById(s);
+        expect(successor.approval?.state, EnrollmentStatus.approved.name);
+        expect(successor.retrofitPredecessorEnrollmentId, e1);
+        expect(successor.namespaces, {'wavi': 'rw'});
+        await connectionAs(s, sKey);
+      });
+    }
+  });
+
+  group('An enrollment with a post-quantum key may not be retrofitted', () {
+    for (final (row, mint, withOtp) in [
+      ('mldsa65, and no OTP', ClientAuthKey.mlDsa65, false),
+      ('rsa2048, and no OTP', ClientAuthKey.rsa, false),
+      ('mldsa65, and an unspent OTP', ClientAuthKey.mlDsa65, true),
+    ]) {
+      test(row, () async {
+        final e2Key = await ClientAuthKey.mlDsa65();
+        final String e2 =
+            await enrolledWith(etu, e2Key, recordedAlgo: e2Key.algo);
+        final String? otp = withOtp ? await etu.getOtp() : null;
+
+        await expectRetrofitRefused(
+            await connectionAs(e2, e2Key),
+            e2,
+            requestCommand(await mint(), otp: otp),
+            'Enrollment $e2 $heldKeyIsPostQuantum');
+      });
+    }
+  });
+
+  test(
+      'An enrollment moved to a post-quantum key may no longer be retrofitted, '
+      'on a connection opened before the move too', () async {
+    final (e1, e1Key) = await enrolledWithKey('wavi-app', {'wavi': 'rw'});
+    final ClientConnection c = await connectionAs(e1, e1Key);
+    final ClientConnection d = await connectionAs(e1, e1Key);
+    final moved = await ClientAuthKey.mlDsa65();
+    final String update = await updateCommand(e1, moved);
+    dataIn(await sendOver(etu.evh, update, d));
+    expect((await enMgr.getEnrollmentById(e1)).signingAlgo, 'mldsa65',
+        reason: 'precondition: E1 has moved itself');
+
+    await expectRetrofitRefused(
+        c,
+        e1,
+        requestCommand(await ClientAuthKey.mlDsa65()),
+        'Enrollment $e1 $heldKeyIsPostQuantum');
+  });
+
+  test(
+      'a retrofit waiting on the enrollment-mutation section is judged by the '
+      'key an enroll:update ahead of it stored', () async {
+    final (e1, e1Key) = await enrolledWithKey('wavi-app', {'wavi': 'rw'});
+    final ClientConnection c = await connectionAs(e1, e1Key);
+    final ClientConnection d = await connectionAs(e1, e1Key);
+    final String update =
+        await updateCommand(e1, await ClientAuthKey.mlDsa65());
+    final String request = requestCommand(await ClientAuthKey.mlDsa65());
+
+    final manager = _HoldsFirstMutation();
+    AtSecondaryServerImpl.getInstance().enrollmentManager = manager;
+    final evh = EnrollVerbHandler(keyValueStore, manager, notificationManager);
+
+    final updating = sendOver(evh, update, d);
+    await manager.firstInside.future;
+    final requesting = sendOver(evh, request, c);
+    await manager.secondWaiting.future;
+    expect((await manager.getEnrollmentById(e1)).signingAlgo, 'rsa2048',
+        reason: 'precondition: E1 holds its legacy key until the '
+            'enroll:update, held inside the section, goes on');
+    manager.release.complete();
+
+    dataIn(await updating);
+    final error = errorIn(await requesting);
+    expect(error.code, 'AT0009');
+    expect(error.description, endsWith('Enrollment $e1 $heldKeyIsPostQuantum'));
+  });
+
+  group('A retrofit that asks for a legacy key is refused', () {
+    for (final (row, mint, signingAlgo) in [
+      ('rsa2048', ClientAuthKey.rsa, 'rsa2048'),
+      ('ecc_secp256r1', ClientAuthKey.ecc, 'ecc_secp256r1'),
+      (
+        'RSA, under a signingAlgo the atServer does not know',
+        ClientAuthKey.rsa,
+        'an-unknown-algorithm'
+      ),
+    ]) {
+      test(row, () async {
+        final (e1, e1Key) = await enrolledWithKey('wavi-app', {'wavi': 'rw'});
+
+        await expectRetrofitRefused(
+            await connectionAs(e1, e1Key),
+            e1,
+            requestCommand(await mint(), signingAlgo: signingAlgo),
+            requestedKeyIsLegacy);
+      });
+    }
+  });
+
+  test('a retrofit that names no signingAlgo asks for a legacy key', () async {
+    final (e1, e1Key) = await enrolledWithKey('wavi-app', {'wavi': 'rw'});
+    final requested = await ClientAuthKey.rsa();
+
+    await expectRetrofitRefused(
+        await connectionAs(e1, e1Key),
+        e1,
+        'enroll:request:{"appName":"rf-app","deviceName":"rf-device",'
+        '"apkamPublicKey":"${requested.publicKey}"}',
+        requestedKeyIsLegacy);
+  });
+}
+
+/// An [EnrollmentManager] over the shared store which holds the first
+/// mutation inside the enrollment-mutation section until [release].
+class _HoldsFirstMutation extends EnrollmentManager {
+  _HoldsFirstMutation() : super(keyValueStore, alice);
+
+  /// Completes when the first mutation is inside the section.
+  final Completer<void> firstInside = Completer<void>();
+
+  /// Completes when a second mutation has asked for the section.
+  final Completer<void> secondWaiting = Completer<void>();
+
+  final Completer<void> release = Completer<void>();
+
+  bool _first = true;
+
+  @override
+  Future<T> serialiseMutation<T>(Future<T> Function() action) {
+    if (_first) {
+      _first = false;
+      return super.serialiseMutation(() async {
+        firstInside.complete();
+        await release.future;
+        return action();
+      });
+    }
+    final Future<T> result = super.serialiseMutation(action);
+    if (!secondWaiting.isCompleted) secondWaiting.complete();
+    return result;
+  }
 }

@@ -277,7 +277,10 @@ void main() {
   });
 
   group('a legacy connection carrying primary', () {
-    test('sends enroll:request as a retrofit of primary', () async {
+    /// Scenario: features/enrollment/retrofit_predecessor.feature
+    test(
+        'primary, minted from the atSign\'s legacy pkam key, may be '
+        'retrofitted', () async {
       final ClientAuthKey flatKey = await ClientAuthKey.rsa();
       await installFlatKey(flatKey.publicKey);
       expect((await legacyLogin('first', key: flatKey)).data, 'success');

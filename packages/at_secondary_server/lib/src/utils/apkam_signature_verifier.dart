@@ -52,6 +52,14 @@ class ApkamSignatureVerifier {
         _ => SigningAlgoType.rsa2048,
       };
 
+  /// True when [signingAlgo] is `rsa2048` or `ecc_secp256r1`, or is absent or
+  /// unrecognised.
+  static bool isLegacyAlgo(String? signingAlgo) =>
+      switch (signingAlgoTypeOf(signingAlgo)) {
+        SigningAlgoType.rsa2048 || SigningAlgoType.ecc_secp256r1 => true,
+        _ => false,
+      };
+
   /// The [HashingAlgoType] a `hashingAlgo` token names; SHA-256 by default.
   static HashingAlgoType hashingAlgoTypeOf(String? hashingAlgo) =>
       switch (hashingAlgo) {

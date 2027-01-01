@@ -441,8 +441,9 @@ class EnrollVerbHandler extends AbstractVerbHandler {
 
     // A connection already holding an enrollment retrofits itself: a FRESH
     // enrollment that REPLACES the one it authenticated as, auto-approved
-    // with no OTP, holding exactly the predecessor's grants. The predecessor
-    // stays approved, and each copy of its keyfile may retrofit it.
+    // with no OTP, holding exactly the predecessor's grants. It moves a
+    // legacy key to a post-quantum one. The predecessor stays approved, and
+    // each copy of its keyfile may retrofit it.
     //
     // ⚠️ Keyed on the enrollment the connection carries rather than on the
     // auth type, and placed AFTER the CRAM auto-approve.
@@ -472,6 +473,20 @@ class EnrollVerbHandler extends AbstractVerbHandler {
         throw UnAuthorizedException(
             'Enrollment $predecessorId is itself a replacement, and a '
             'replacement may not be replaced without an approver');
+      }
+      // NOTE judged by the algorithm the record names now, not by the one the
+      // connection logged in with.
+      if (!ApkamSignatureVerifier.isLegacyAlgo(predecessor.signingAlgo)) {
+        throw UnAuthorizedException(
+            'Enrollment $predecessorId authenticates with a post-quantum key, '
+            'and only an enrollment with a legacy key may be replaced without '
+            'an approver');
+      }
+      if (ApkamSignatureVerifier.isLegacyAlgo(enrollParams.signingAlgo)) {
+        throw UnAuthorizedException(
+            'Enrollment $predecessorId asked to be replaced by one with a '
+            'legacy key, and a replacement without an approver must enrol a '
+            'post-quantum key');
       }
       // Escalation first, so a request naming MORE keeps its own diagnosis.
       verifyNoEscalation(predecessor.namespaces, enrollNamespaces);
@@ -956,7 +971,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
   ///
   /// Reaches `apkamPublicKey`, `signingAlgo`, `apsk` and `metadata`, and
   /// nothing else: `namespaces` and the approval state are permanently out of
-  /// reach. Metadata is a per-key set, never a whole-map replace.
+  /// reach. A key recorded as `mldsa65` is replaced only by another.
+  /// Metadata is a per-key set, never a whole-map replace.
   Future<void> _handleEnrollmentUpdate(
     EnrollmentManager enMgr,
     InboundConnectionMetadata connectionMetadata,
@@ -1003,6 +1019,12 @@ class EnrollVerbHandler extends AbstractVerbHandler {
 
     if (enrollParams.apkamPublicKey != null) {
       final newSigningAlgo = enrollParams.signingAlgo ?? enVal.signingAlgo;
+      if (!ApkamSignatureVerifier.isLegacyAlgo(enVal.signingAlgo) &&
+          ApkamSignatureVerifier.isLegacyAlgo(newSigningAlgo)) {
+        throw IllegalArgumentException(
+            'enroll:update cannot change a post-quantum apkamPublicKey to a '
+            'legacy one');
+      }
       await _verifyApkamPublicKeyPossession(
         enrollmentId: enId,
         apkamPublicKey: enrollParams.apkamPublicKey!,
