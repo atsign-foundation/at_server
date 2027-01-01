@@ -59,6 +59,9 @@ final Map statsMap = {
 };
 
 class StatsVerbHandler extends AbstractVerbHandler {
+  /// The stats an enrollment that does not hold `*` may read.
+  static const Set<String> _statsForEveryEnrollment = {'3', '7'};
+
   AtSecondaryServerImpl atServer = AtSecondaryServerImpl.getInstance();
   static Stats stats = Stats();
 
@@ -146,14 +149,6 @@ class StatsVerbHandler extends AbstractVerbHandler {
     var statID = verbParams[AtConstants.statId];
     final String? regex = verbParams[AtConstants.regex];
     logger.finer('In statsVerbHandler statID : $statID, regex : $regex');
-    Set statsList;
-    if (statID != null) {
-      //If user provides stats ID's create set out of it
-      statsList = getStatsIDSet(statID);
-    } else {
-      // if user send only stats verb get list of all the stat ID's
-      statsList = statsMap.keys.toSet();
-    }
     var result = [];
     final metadata = atConnection.metaData as InboundConnectionMetadata;
     final String? enrollmentId = metadata.enrollmentId;
@@ -161,10 +156,25 @@ class StatsVerbHandler extends AbstractVerbHandler {
     final EnrollDataStoreValue? enroll = (cram || enrollmentId == null)
         ? null
         : await resolveEnrollment(enrollmentId);
+    final bool readsEveryStat = cram ||
+        (enroll?.namespaces.containsKey(EnrollmentConstants.allNamespaces) ??
+            false);
+    final Set<String> statsList = statID != null
+        ? getStatsIDSet(statID)
+        : readsEveryStat
+            ? {...statsMap.keys}
+            : _statsForEveryEnrollment;
+    // NOTE every id is looked up before the grants are applied, so an id that
+    // is not a stat answers AT0003 on any connection.
+    statsList.forEach(metricById);
+    if (!readsEveryStat && !_statsForEveryEnrollment.containsAll(statsList)) {
+      throw UnAuthorizedException('Connection with enrollment ID $enrollmentId'
+          ' is not authorized to read stats other than 3 and 7');
+    }
     final sync =
         SyncProgressiveVerbHandler(keyStore, commitLog: atServer.commitLog);
     final bool Function(String atKey)? admits =
-        _filtersNothing(regex, cram: cram, enroll: enroll)
+        _filtersNothing(regex, readsEveryStat: readsEveryStat)
             ? null
             : (atKey) => sync.admits(atKey,
                 regex: regex,
@@ -182,15 +192,11 @@ class StatsVerbHandler extends AbstractVerbHandler {
   }
 
   /// Whether a request with [regex], on a CRAM connection or an enrollment
-  /// holding `*`, lets every key through. `stats:3` then answers the commit
+  /// holding `*` ([readsEveryStat]), lets every key through. `stats:3` then answers the commit
   /// log's own last commit id, which purging the newest entry does not
   /// lower, rather than the highest id still present.
-  static bool _filtersNothing(String? regex,
-          {required bool cram, EnrollDataStoreValue? enroll}) =>
-      (regex == null || regex.isEmpty || regex == '.*') &&
-      (cram ||
-          (enroll?.namespaces.containsKey(EnrollmentConstants.allNamespaces) ??
-              false));
+  static bool _filtersNothing(String? regex, {required bool readsEveryStat}) =>
+      readsEveryStat && (regex == null || regex.isEmpty || regex == '.*');
 
   // get Metric based on ID
   Metric metricById(String key) {
@@ -204,7 +210,7 @@ class StatsVerbHandler extends AbstractVerbHandler {
 
   // Method to get stat ID set form input
   // create set using comma separated ID's. duplicates not allowed
-  Set getStatsIDSet(String statID) {
+  Set<String> getStatsIDSet(String statID) {
     var statIDList = statID.split(',');
     var statIDSet = statIDList.toSet();
     return statIDSet;
