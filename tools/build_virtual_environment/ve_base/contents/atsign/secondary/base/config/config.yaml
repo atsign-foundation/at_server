@@ -87,11 +87,6 @@ notification_keystore_compaction:
   expiryInDays: 1
   sizeInKB: -1
 
-# The @Protocol key lookup configurations.
-lookup:
-  # The number of iterations to resolve the atSign value references.
-  depth_of_resolution: 3
-
 # The configurations for @Protocol statistics
 stats:
   # Return the other atSign users who visited the current atSign for maximum number of times in the descending order.
