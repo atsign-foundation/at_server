@@ -1,4 +1,8 @@
 # 3.24.0
+- ⚠️ BREAKING: `lookup:` answers a stored value that contains `atsign://` as
+  it is, and no longer follows it to another key. The
+  `lookup: depth_of_resolution` setting (environment:
+  `lookup_depth_of_resolution`) is gone; one still set is ignored.
 - feat: `batch:abortOnFailure:` stops a batch at its first failure and
   answers each later entry as skipped; `info` lists `batch.abortOnFailure`.
   Requires at_commons 5.28.0.

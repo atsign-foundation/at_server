@@ -8,7 +8,6 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
-import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
@@ -18,7 +17,6 @@ import 'package:at_server_spec/at_verb_spec.dart';
 
 class LookupVerbHandler extends AbstractVerbHandler {
   static Lookup lookup = Lookup();
-  static final depthOfResolution = AtSecondaryConfig.lookup_depth_of_resolution;
   final OutboundClientManager outboundClientManager;
   final AtCacheManager cacheManager;
   final EnrollmentManager enMgr;
@@ -244,12 +242,6 @@ class LookupVerbHandler extends AbstractVerbHandler {
       return;
     }
     response.data = SecondaryUtil.prepareResponseData(operation, lookupData);
-    //Resolving value references to correct values
-    if (response.data != null &&
-        response.data!.contains(AtConstants.atValueReference)) {
-      response.data = await resolveValueReference(
-          response.data!, atConnectionMetadata.fromAtSign!);
-    }
     //Omit all keys starting with '_' to record in access log
     if (!keyAtAtSign.startsWith('_')) {
       try {
@@ -282,11 +274,6 @@ class LookupVerbHandler extends AbstractVerbHandler {
       return;
     }
     response.data = SecondaryUtil.prepareResponseData(operation, lookupData);
-    //Resolving value references to correct values
-    if (response.data != null &&
-        response.data!.contains(AtConstants.atValueReference)) {
-      response.data = await resolveValueReference(response.data!, 'public:');
-    }
     //Omit all keys starting with '_' to record in access log
     if (!keyAtAtSign.startsWith('_')) {
       try {
@@ -354,12 +341,6 @@ class LookupVerbHandler extends AbstractVerbHandler {
     await enMgr.refuseLapsedApprovedData(lookupKey);
     var lookupValue = await keyStore.get(lookupKey);
     response.data = SecondaryUtil.prepareResponseData(operation, lookupValue);
-    //Resolving value references to correct value
-    if (response.data != null &&
-        response.data!.contains(AtConstants.atValueReference)) {
-      response.data = await resolveValueReference(
-          response.data.toString(), thisServersAtSign);
-    }
     try {
       await accessLog.insert(keyOwnersAtSign, lookup.name(),
           lookupKey: keyAtAtSign);
@@ -378,40 +359,5 @@ class LookupVerbHandler extends AbstractVerbHandler {
     return await super.isAuthorized(
         atConnection.metaData as InboundConnectionMetadata,
         atKey: lookupKey);
-  }
-
-  /// Resolves the value references and returns correct value if value is resolved with in depth of resolution.
-  /// else null is returned.
-  /// @param - value : The reference value to be resolved.
-  /// @param - keyPrefix : The prefix for the key: `<atsign>` or `public`.
-  Future<String?> resolveValueReference(String value, String keyPrefix) async {
-    var resolutionCount = 1;
-
-    // TODO Is this feature used anywhere?
-    // TODO Pre-existing bug: the public-namespace re-lookup below
-    // (the `keyToResolve.replaceAll(keyPrefix, 'public:')` block) runs
-    // unconditionally and overwrites `value` even when the private-key
-    // lookup already succeeded. The comment says "if the value is null
-    // for a private key, search public" but the code never checks that
-    // the private lookup failed. Left as-is here (out of scope for the
-    // keystore-typing change).
-    // Iterates for DEPTH_OF_RESOLUTION times to resolve the value reference.If value is still a reference, returns null.
-    while (value.contains(AtConstants.atValueReference) &&
-        resolutionCount <= depthOfResolution!) {
-      var index = value.indexOf('/');
-      var keyToResolve = value.substring(index + 2, value.length);
-      if (!keyPrefix.endsWith(':')) {
-        keyPrefix = '$keyPrefix:';
-      }
-      keyToResolve = keyPrefix + keyToResolve;
-      var lookupValue = await keyStore.get(keyToResolve);
-      value = lookupValue?.data ?? value;
-      // If the value is null for a private key, searches on public namespace.
-      keyToResolve = keyToResolve.replaceAll(keyPrefix, 'public:');
-      lookupValue = await keyStore.get(keyToResolve);
-      value = lookupValue?.data ?? value;
-      resolutionCount++;
-    }
-    return value.contains(AtConstants.atValueReference) ? null : value;
   }
 }

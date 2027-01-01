@@ -37,7 +37,7 @@ void main() {
   // 1. update a public key with a value
   // 2. update a public reference key with ref to the above public key
   // 3. llookup of the reference key should display the value of the reference key
-  // 4. lookup of the reference key without auth should display the value of the public key
+  // 4. lookup of the reference key without auth should display the same value
   test('update and lookup of a public reference key', () async {
     var updateKey = 'update:public:landline$firstAtSign';
     var updateValue = '040-27502234';
@@ -60,14 +60,13 @@ void main() {
     expect(llookupResponse, contains(updaterefValue));
     await firstAtSignConnection.close();
 
-    // lookup of reference key should display the updatevalue
-    // lookup of reference key without auth
+    // lookup of reference key without auth should display the updaterefValue
     // looking up from a new socket connection without authentication
     await firstAtSignConnection.initiateConnectionWithListener(
         firstAtSign, firstAtSignHost, firstAtSignPort);
     String lookupResponse = await firstAtSignConnection
         .sendRequestToServer('lookup:landlineref$firstAtSign');
-    expect(lookupResponse, contains(updateValue));
+    expect(lookupResponse, contains(updaterefValue));
   });
 
   tearDownAll(() async {

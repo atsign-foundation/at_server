@@ -84,9 +84,6 @@ class AtSecondaryConfig {
   static const int _authenticatedOutboundIdleTimeMillis =
       _authenticatedInboundIdleTimeMillis - 1000;
 
-  //Lookup
-  static const int _lookupDepthOfResolution = 3;
-
   //Stats
   static const int _statsTopKeys = 5;
   static const int _statsTopVisits = 5;
@@ -506,19 +503,6 @@ class AtSecondaryConfig {
       return getConfigFromYaml(['connection', 'http_max_limit']);
     } on ElementNotFoundException {
       return _httpMaxLimit;
-    }
-  }
-
-  // ignore: non_constant_identifier_names
-  static int? get lookup_depth_of_resolution {
-    var result = _getIntEnvVar('lookup_depth_of_resolution');
-    if (result != null) {
-      return result;
-    }
-    try {
-      return getConfigFromYaml(['lookup', 'depth_of_resolution']);
-    } on ElementNotFoundException {
-      return _lookupDepthOfResolution;
     }
   }
 
