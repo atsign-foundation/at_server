@@ -6,6 +6,11 @@
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
+- ⚠️ BREAKING: `stats` answers an enrollment that does not hold `*` only stats
+  3 and 7: naming any other stat answers AT0009, and `stats` with no id lists
+  those two. A CRAM connection and an enrollment holding `*` read every stat.
+- ⚠️ BREAKING: stat 15 is removed: `stats:15` answers AT0003. `scan:cl` lists
+  the commit log.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from
