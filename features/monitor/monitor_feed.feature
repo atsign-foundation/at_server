@@ -38,19 +38,23 @@ Feature: A connection has at most one monitor feed
   costs one feed, not K subscriptions that outlive the connection.
   Outside a replay the regex is matched in the feed's own turn, after the
   call that queued the notification has returned, so queueing never waits
-  on a regex. During a replay it is matched when the notification is
-  queued, so a push the feed would not write is not held. A costly regex
-  holds the atServer's isolate while it runs, either way. The replay
-  de-duplication set holds at most the backlog and is dropped once the
-  pushes queued during replay have been written. The pushes held during
-  a replay count toward the unsent bytes bound with the bytes waiting to
-  be sent, so a client that stops reading mid-replay is closed at the
-  limit.
+  on a regex. During a replay the regex is matched when the notification
+  is queued, and then the connection's enrollment, as read when monitor
+  ran, is checked for the right to read the key; a push that fails either
+  check is not held. A costly regex holds the atServer's isolate while it
+  runs, either way. The replay de-duplication set holds at most the
+  backlog and is dropped once the pushes queued during replay have been
+  written. The pushes held during a replay count toward the unsent bytes
+  bound with the bytes waiting to be sent, so a client that stops reading
+  mid-replay is closed at the limit.
   Forgery: a warning names the key through the existing log sanitiser,
   so a peer-chosen key cannot start a new log record.
   Impersonation: a feed exists only on an authenticated connection, and
   every write is authorized for the enrollment the connection stands on
-  when it is written, never for the one it stood on when monitor ran.
+  when it is written, never for the one it stood on when monitor ran. A
+  push held during a replay is authorized again when it is written, so one
+  held for an enrollment that is revoked before the replay ends is not
+  written.
 
   Scenario: A second monitor on a connection replaces the first
     Given @alice's authenticated client has run monitor on a connection
@@ -120,6 +124,13 @@ Feature: A connection has at most one monitor feed
     When a notification for phone.wavi is queued
     Then the connection is not written it
     And a warning names the notification's id and key, the session and the enrollment, and says it is not authorized
+
+  Scenario: A notification the connection's enrollment may not read is not held while a replay runs
+    Given a client whose enrollment holds only wavi has run monitor:<t>, and the replay is still running
+    When a notification for phone.buzz is queued
+    Then it is not held for the connection, and counts nothing toward the unsent bytes bound
+    And a warning names the notification's id and key, the session and the enrollment, and says it is not authorized
+    And a notification for phone.wavi queued after it is held, and written once the replay is done
 
   Scenario: A push after the client re-authenticates is checked against the new enrollment
     Given a connection that ran monitor as enrollment e1, which holds wavi

@@ -29,8 +29,9 @@ Feature: A connection that leaves too many bytes unsent is closed
   authorized again for the enrollment the connection stands on.
   DoS: the limit covers the bytes waiting in the queue together with the
   live pushes a monitor's replay holds back, each counted as the line it
-  would write; a push the feed's regex does not match is not held. So
-  what an atServer holds for one connection is bounded by the limit plus
+  would write; a push the feed's regex does not match, or the connection's
+  enrollment may not read, is not held. So what an atServer holds for one
+  connection is bounded by the limit plus
   one write or held push plus what the transport itself buffers, which
   the operating system bounds (measured on loopback: about 0.6 MB plain,
   WebSocket or TLS on macOS; about 2.6 MB plain, 2.7 MB WebSocket and
@@ -93,7 +94,7 @@ Feature: A connection that leaves too many bytes unsent is closed
     Given a client that runs monitor:<t> and stops reading
     When live notifications arrive during the stalled replay
     Then no more than one notification is waiting in the queue
-    And only the live pushes its regex matches are held, counted toward the limit with the bytes waiting
+    And only the live pushes its regex matches and its enrollment may read are held, counted toward the limit with the bytes waiting
     And once those pass the limit, the atServer closes the connection and logs one warning
     And otherwise the live pushes are written, after the replay, once the client reads
 

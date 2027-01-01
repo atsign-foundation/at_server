@@ -6,6 +6,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_write_queue.dart';
+import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/exception/global_exception_handler.dart';
 import 'package:at_secondary/src/notification/monitor_sink.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
@@ -73,7 +74,12 @@ class MonitorVerbHandler extends AbstractVerbHandler {
     final String? epoch = verbParams[AtConstants.epochMilliseconds];
     final int? sinceMillis = epoch == null ? null : int.parse(epoch);
 
-    final _MonitorFeed feed = _MonitorFeed(this, atConnection, regex,
+    final EnrollDataStoreValue? enrollment =
+        metaData is InboundConnectionMetadata
+            ? await resolveEnrollment(metaData.enrollmentId!)
+            : null;
+    final _MonitorFeed feed = _MonitorFeed(
+        this, atConnection, regex, enrollment,
         withSelf: verbParams[AtConstants.monitorSelfNotifications] ==
             AtConstants.monitorSelfNotifications);
     final MonitorSink? previous = notifMgr.addMonitor(feed);
@@ -104,16 +110,21 @@ class MonitorVerbHandler extends AbstractVerbHandler {
 /// connection stands on when it is written.
 ///
 /// While the replay runs, a live push is held only when the feed's regex
-/// matches it, and is counted against the connection's unsent-bytes limit
-/// as the UTF-8 length of the exact line it would write.
+/// matches it and the connection's enrollment may read it, and is counted
+/// against the connection's unsent-bytes limit as the UTF-8 length of the
+/// exact line it would write.
 class _MonitorFeed implements MonitorSink {
-  _MonitorFeed(this._handler, this.connection, this._regex,
+  _MonitorFeed(this._handler, this.connection, this._regex, this._enrollment,
       {required bool withSelf})
       : _withSelf = withSelf;
 
   final MonitorVerbHandler _handler;
   final RegExp _regex;
   final bool _withSelf;
+
+  /// The connection's enrollment as read when `monitor` ran, which decides
+  /// only what a replay holds.
+  final EnrollDataStoreValue? _enrollment;
 
   /// The zone of the monitor connection the feed was created on, where it
   /// drains, whichever connection queued the notification.
@@ -161,6 +172,12 @@ class _MonitorFeed implements MonitorSink {
     int held = 0;
     if (duringReplay) {
       if (!_takes(n)) {
+        return;
+      }
+      // NOTE before hold, so a push the connection is never written does not
+      // count toward its limit.
+      if (!_mayRead(n)) {
+        _dropped(n, _notAuthorizedReason);
         return;
       }
       line = _line(n);
@@ -320,6 +337,15 @@ class _MonitorFeed implements MonitorSink {
       ((n.notification?.contains(_regex) ?? false) ||
           (n.fromAtSign?.replaceAll('@', '').contains(_regex) ?? false));
 
+  /// Whether [_enrollment] may read [n], as [_write] asks of the stored one.
+  bool _mayRead(AtNotification n) {
+    final InboundConnectionMetadata metaData =
+        connection.metaData as InboundConnectionMetadata;
+    return _handler.isAuthorizedSync(_enrollment, metaData.enrollmentId,
+        cram: AbstractVerbHandler.isCramConnection(metaData),
+        atKey: n.notification);
+  }
+
   /// Writes [n], as [line] when given, if the connection may have it,
   /// returning the push, or null after logging why it was not written. Closes
   /// the connection when its enrollment is no longer approved.
@@ -361,7 +387,7 @@ class _MonitorFeed implements MonitorSink {
         return null;
       }
       if (!authorized) {
-        _dropped(n, 'not authorized for that key');
+        _dropped(n, _notAuthorizedReason);
         return null;
       }
       if (_closed || connection.isInValid()) {
@@ -387,6 +413,8 @@ class _MonitorFeed implements MonitorSink {
 
   String _line(AtNotification n) =>
       'notification: ${jsonEncode(n.mapForClient)}\n';
+
+  static const String _notAuthorizedReason = 'not authorized for that key';
 
   String get _invalidReason => _closed || connection.metaData.isClosed
       ? 'the connection is closed'
