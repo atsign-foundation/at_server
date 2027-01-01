@@ -157,13 +157,7 @@ class FromVerbHandler extends AbstractVerbHandler {
     var keyPrefix = (fromAtSign == currentAtSign) ? 'private:' : 'public:';
     var responsePrefix = (fromAtSign == currentAtSign) ? 'data:' : 'proof:';
 
-    var inBlockList = await atConfigInstance.checkInBlockList(fromAtSign);
-
-    if (inBlockList) {
-      logger.severe('$fromAtSign is in blocklist of $currentAtSign');
-      throw BlockedConnectionException('Unable to connect');
-    }
-
+    // NOTE the certificate is checked before the block list is read.
     if (fromAtSign != AtSecondaryServerImpl.getInstance().currentAtSign &&
         AtSecondaryConfig.clientCertificateRequired) {
       var result = await _verifyFromAtSign(fromAtSign, atConnection);
@@ -171,6 +165,13 @@ class FromVerbHandler extends AbstractVerbHandler {
       if (!result) {
         throw UnAuthenticatedException('Certificate Verification Failed');
       }
+    }
+
+    var inBlockList = await atConfigInstance.checkInBlockList(fromAtSign);
+
+    if (inBlockList) {
+      logger.severe('$fromAtSign is in blocklist of $currentAtSign');
+      throw BlockedConnectionException('Unable to connect');
     }
 
     //store key with private/public prefix, sessionId and fromAtSign

@@ -1,14 +1,18 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:at_commons/at_commons.dart';
+import 'package:at_lookup/at_lookup.dart' as at_lookup;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/config/at_config.dart';
+import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/server/bootstrapper.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 import 'atsign_bound_harness.dart';
+import 'certificate_test_utils.dart';
 import 'test_utils.dart';
 
 void main() {
@@ -256,28 +260,34 @@ void main() {
   /// with.
   const String blocked = 'error:AT0013-Exception: Unable to connect\n@';
 
+  /// A connection presenting the certificate of @dave's atServer, whose
+  /// address the atDirectory holds.
+  Connection davesAtServer() {
+    when(() => atDirectory.findSecondary('@dave')).thenAnswer(
+        (_) async => at_lookup.SecondaryAddress('dave.example.com', 1234));
+    return _PresentingConnection(socketPresenting(sans: ['dave.example.com']));
+  }
+
   test('config:block takes each atSign in its canonical form', () async {
     final connection = aliceClient();
     await send('config:block:add:@Dave', connection);
     await send('config:block:show', connection);
     expect(connection.writes.last, 'data:["@dave"]\n@alice@');
 
-    final dave = unauthenticated();
+    final dave = davesAtServer();
     await send('from:@dave', dave);
     expect(dave.writes, [blocked]);
     expect(dave.closeCount, 1);
-    verifyNever(() => atDirectory.findSecondary(any()));
   });
 
   test(
       'A blocklist entry stored before this release blocks its canonical atSign',
       () async {
     await AtConfig(keyValueStore, alice).addToBlockList({'@Dave'});
-    final dave = unauthenticated();
+    final dave = davesAtServer();
     await send('from:@dave', dave);
     expect(dave.writes, [blocked]);
     expect(dave.closeCount, 1);
-    verifyNever(() => atDirectory.findSecondary(any()));
   });
 
   test(
@@ -289,12 +299,10 @@ void main() {
     await send('config:block:show', connection);
     expect(connection.writes.last, 'data:["@carol"]\n@alice@');
 
-    final dave = unauthenticated();
+    final dave = davesAtServer();
     await send('from:@dave', dave);
-    expect(dave.writes,
-        ['error:AT0007-Exception: No entry in atDirectory for @dave\n@'],
-        reason: 'past the blocklist, from: checks @dave\'s certificate');
-    verify(() => atDirectory.findSecondary('@dave')).called(1);
+    expect(dave.writes.single, startsWith('data:proof:'));
+    expect(dave.closeCount, 0);
   });
 
   test('A blocklist entry for this atServer\'s own atSign blocks nothing',
@@ -314,4 +322,12 @@ void main() {
     ]);
     expect(connection.closeCount, 1);
   });
+}
+
+/// A [Connection] over the socket [underlying].
+class _PresentingConnection extends Connection {
+  _PresentingConnection(this.underlying) : super(InboundConnectionMetadata());
+
+  @override
+  final SecureSocket underlying;
 }

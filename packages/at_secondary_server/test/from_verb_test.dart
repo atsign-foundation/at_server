@@ -10,6 +10,7 @@ import 'package:at_secondary/src/config/at_config.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
+import 'package:at_secondary/src/exception/global_exception_handler.dart';
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
@@ -19,9 +20,9 @@ import 'package:at_secondary/src/verb/handler/from_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:at_utils/at_logger.dart';
-import 'package:basic_utils/basic_utils.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
+import 'certificate_test_utils.dart';
 import 'test_storage.dart';
 import 'test_utils.dart';
 
@@ -282,9 +283,9 @@ void main() async {
 
     const host = 'nairobi.example.com';
     final presenting = <String, SecureSocket Function()>{
-      'subject': () => _socketPresenting(subject: host),
-      'common name': () => _socketPresenting(commonName: host),
-      'subjectAlternativeName': () => _socketPresenting(sans: [host]),
+      'subject': () => socketPresenting(subject: host),
+      'common name': () => socketPresenting(commonName: host),
+      'subjectAlternativeName': () => socketPresenting(sans: [host]),
     };
     for (final MapEntry(key: field, value: socket) in presenting.entries) {
       test(
@@ -306,7 +307,7 @@ void main() async {
         'sent, then it is refused with Certificate Verification Failed',
         () async {
       const elsewhere = 'elsewhere.example.com';
-      final connection = _PeerConnection(_socketPresenting(
+      final connection = _PeerConnection(socketPresenting(
           subject: elsewhere, commonName: elsewhere, sans: [elsewhere]));
 
       await expectLater(
@@ -316,6 +317,77 @@ void main() async {
 
       verify(() => atDirectory.findSecondary(nairobi)).called(1);
       expect(connection.lastWrittenData, isNull);
+      expect(connection.metaData.fromAtSign, isNull);
+    });
+  });
+
+  // Catalogue: features/authentication/from_certificate_first.feature
+  group(
+      'A from: naming another atSign proves its certificate before the block '
+      'list is read', () {
+    const bobsHost = 'bob.example.com';
+    late FromVerbHandler verbHandler;
+
+    setUp(() {
+      expect(AtSecondaryConfig.clientCertificateRequired, isTrue);
+      AtSecondaryServerImpl.getInstance().currentAtSign = alice;
+      final atDirectory = MockSecondaryAddressFinder();
+      when(() => atDirectory.findSecondary(bob))
+          .thenAnswer((_) async => at_lookup.SecondaryAddress(bobsHost, 1234));
+      verbHandler = FromVerbHandler(keyValueStore,
+          commitLog: atCommitLog,
+          accessLog: atAccessLog,
+          secondaryAddressFinder: atDirectory);
+    });
+
+    /// What [connection] is sent for `from:@bob`, a refusal being written as
+    /// the atServer's exception handling writes it.
+    Future<String?> answerTo(_PeerConnection connection) async {
+      try {
+        await verbHandler.process('from:$bob', connection);
+      } on Exception catch (e) {
+        await GlobalExceptionHandler.getInstance()
+            .handle(e, atConnection: connection);
+      }
+      return connection.lastWrittenData;
+    }
+
+    test(
+        'A from: with no acceptable certificate is answered the same, blocked '
+        'or not', () async {
+      final blockList = AtConfig(keyValueStore, alice);
+      final unacceptable = <String, SecureSocket Function()>{
+        'no certificate': socketPresentingNone,
+        'a certificate for another host': () =>
+            socketPresenting(sans: ['elsewhere.example.com']),
+      };
+      for (final MapEntry(key: presented, value: socket)
+          in unacceptable.entries) {
+        await blockList.removeFromBlockList({bob});
+        final unlisted = _PeerConnection(socket());
+        final unlistedAnswer = await answerTo(unlisted);
+
+        await blockList.addToBlockList({bob});
+        final listed = _PeerConnection(socket());
+        final listedAnswer = await answerTo(listed);
+
+        expect(listedAnswer,
+            'error:AT0401-Exception: Certificate Verification Failed\n@',
+            reason: presented);
+        expect(listedAnswer, unlistedAnswer, reason: presented);
+        expect(listed.closed, isTrue, reason: presented);
+        expect(unlisted.closed, isTrue, reason: presented);
+      }
+    });
+
+    test('A blocked atSign that proves its certificate is refused as blocked',
+        () async {
+      await AtConfig(keyValueStore, alice).addToBlockList({bob});
+      final connection = _PeerConnection(socketPresenting(sans: [bobsHost]));
+
+      expect(await answerTo(connection),
+          'error:AT0013-Exception: Unable to connect\n@');
+      expect(connection.closed, isTrue);
       expect(connection.metaData.fromAtSign, isNull);
     });
   });
@@ -430,16 +502,19 @@ void main() async {
     });
 
     test('test from verb handler to block fromAtSign ', () async {
+      final atDirectory = MockSecondaryAddressFinder();
+      when(() => atDirectory.findSecondary(bob)).thenAnswer(
+          (_) async => at_lookup.SecondaryAddress('bob.example.com', 1234));
       var verbHandler = FromVerbHandler(keyValueStore,
           commitLog: atCommitLog,
           accessLog: atAccessLog,
-          secondaryAddressFinder: RefusingSecondaryAddressFinder());
+          secondaryAddressFinder: atDirectory);
       await AtConfig(
               keyValueStore, AtSecondaryServerImpl.getInstance().currentAtSign)
           .addToBlockList({'@bob'});
       AtSecondaryServerImpl.getInstance().currentAtSign = alice;
-      var inBoundSessionId = '123';
-      var atConnection = InboundConnectionImpl(mockSocket, inBoundSessionId);
+      var atConnection =
+          _PeerConnection(socketPresenting(sans: ['bob.example.com']));
       var verbParams = HashMap<String, String>();
       verbParams.putIfAbsent('atSign', () => '@bob');
       var response = Response();
@@ -467,37 +542,20 @@ class _ClosableConnection extends DummyInboundConnection {
   }
 }
 
-/// A [DummyInboundConnection] over the socket [underlying].
+/// A [DummyInboundConnection] over the socket [underlying], recording whether
+/// it was closed.
 class _PeerConnection extends DummyInboundConnection {
   _PeerConnection(this.underlying);
 
   @override
   final SecureSocket underlying;
-}
 
-class _MockX509Certificate extends Mock implements X509Certificate {}
+  bool closed = false;
 
-/// A socket whose peer presented a certificate with the mocked [subject],
-/// and with [commonName] and [sans] in its PEM.
-SecureSocket _socketPresenting(
-    {String subject = 'peer.test',
-    String commonName = 'peer.test',
-    List<String> sans = const []}) {
-  final keyPair = CryptoUtils.generateEcKeyPair();
-  final privateKey = keyPair.privateKey as ECPrivateKey;
-  final csr = X509Utils.generateEccCsrPem(
-      {'CN': commonName}, privateKey, keyPair.publicKey as ECPublicKey);
-  final pem = X509Utils.generateSelfSignedCertificate(privateKey, csr, 1,
-      sans: sans);
-  final certificate = _MockX509Certificate();
-  when(() => certificate.pem).thenReturn(pem);
-  when(() => certificate.subject).thenReturn('/CN=$subject');
-  when(() => certificate.issuer).thenReturn('/CN=$subject');
-  when(() => certificate.startValidity).thenReturn(DateTime.timestamp());
-  when(() => certificate.endValidity).thenReturn(DateTime.timestamp());
-  final socket = MockSecureSocket();
-  when(() => socket.peerCertificate).thenReturn(certificate);
-  return socket;
+  @override
+  Future<void> close() async {
+    closed = true;
+  }
 }
 
 final String _storageDir = testStoragePath('test/hive');

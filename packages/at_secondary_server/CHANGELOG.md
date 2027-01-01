@@ -45,6 +45,8 @@
 - fix: monitoring clients hear of a batch's writes as soon as the batch is
   answered, not at the next stats interval. A refused write no longer
   announces the previous write again.
+- fix: a `from:` naming another atSign has its certificate checked before
+  the block list is read.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

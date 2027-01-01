@@ -148,18 +148,18 @@ Feature: An atSign has at most 55 characters
     Given @alice's authenticated client
     When it sends config:block:add:@Dave
     Then config:block:show lists @dave
-    And a connection that sends from:@dave is refused as blocked
+    And @dave's atServer, presenting its certificate, sends from:@dave and is refused as blocked
 
   Scenario: A blocklist entry stored before this release blocks its canonical atSign
     Given @alice's blocklist already holds @Dave as it was typed
-    When a connection sends from:@dave
+    When @dave's atServer, presenting its certificate, sends from:@dave
     Then it is refused as blocked
 
   Scenario: config:block:remove removes a blocklist entry stored before this release
     Given @alice's blocklist already holds @Dave as it was typed
     When @alice's authenticated client sends config:block:remove:@dave
     Then config:block:show does not list @Dave
-    And a connection that sends from:@dave is not refused as blocked
+    And @dave's atServer, presenting its certificate, sends from:@dave and is not refused as blocked
 
   Scenario: A blocklist entry for this atServer's own atSign blocks nothing
     Given @alice's blocklist already holds @Alice as it was typed
