@@ -32,6 +32,7 @@ Feature: A refusal for want of a login closes the connection
       | delete:bad                          |
       | sync:bad                            |
       | notify:bad                          |
+      | notify:status:abc123                |
       | monitor:bad                         |
       | monitor bad bad bad                 |
       | otp:list                            |
