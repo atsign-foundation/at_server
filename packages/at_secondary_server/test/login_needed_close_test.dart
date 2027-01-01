@@ -145,6 +145,7 @@ void main() {
       'delete:bad',
       'sync:bad',
       'notify:bad',
+      'notify:status:abc123',
       'monitor:bad',
       'monitor bad bad bad',
       'otp:list',

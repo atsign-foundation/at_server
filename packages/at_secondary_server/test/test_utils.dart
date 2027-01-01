@@ -681,11 +681,11 @@ const List<String> authenticatedTopLevelCommands = [
 ];
 
 const List<String> subcommandsAllowedWithoutAuth = [
-  'notify:status:abc123\n',
   'enroll:request:{"appName":"wavi"}\n',
 ];
 
 const List<String> subcommandsRequiringAuth = [
+  'notify:status:abc123\n',
   'keys:get:public:publickey@alice\n',
   'keys:put:public:publickey@alice\n',
   'keys:unknown:anything\n',

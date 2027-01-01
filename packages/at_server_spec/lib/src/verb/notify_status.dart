@@ -4,7 +4,8 @@ import 'package:at_server_spec/src/verb/verb.dart';
 /// The “notify:status” is used to get the notification status using notificationId
 /// The notification status can be either delivered, errored, queued or expired.
 /// The @sign should be authenticated using the cram/pkam verb prior to use the notify:status verb.
-/// A malformed request does not close the @sign client connection.
+/// A connection which has not authenticated is answered AT0401 and closed.
+/// A malformed request from an authenticated connection does not close it.
 ///
 /// Syntax: notify:status:<notification-id>
 class NotifyStatus extends Verb {
@@ -26,6 +27,6 @@ class NotifyStatus extends Verb {
 
   @override
   bool requiresAuth() {
-    return false;
+    return true;
   }
 }

@@ -68,7 +68,7 @@ enum Subcommand {
   fetch,
   //notify
   remove,
-  status(requiresAuth: false),
+  status,
   update,
   //keys
   put,
