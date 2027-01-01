@@ -102,13 +102,16 @@ void main() {
       final (InboundConnectionImpl second, List<int> secondReceived) =
           await monitorConnection(reading: true);
       int i = 0;
-      while (first.unsentBytes == 0) {
-        await first.write(line('fill-${i++}', 8 * 1024));
-        await pumpEventQueue(times: 2);
-      }
-      while (limit - first.unsentBytes > 10 * 1024) {
-        await first.write(line('fill-${i++}', 8 * 1024));
-      }
+      // NOTE the client's buffers can go on taking bytes for a while after
+      // they first fill, so the fill is repeated until nothing more drains.
+      int settled;
+      do {
+        while (limit - first.unsentBytes > 10 * 1024) {
+          await first.write(line('fill-${i++}', 8 * 1024));
+        }
+        settled = first.unsentBytes;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      } while (first.unsentBytes != settled);
       final int overhead = utf8.encode(line('top-up', 0)).length;
       await first
           .write(line('top-up', limit - first.unsentBytes - 100 - overhead));
