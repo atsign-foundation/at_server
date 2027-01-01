@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_pool.dart';
 import 'package:at_secondary/src/notification/stats_notification_service.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
@@ -61,6 +62,8 @@ void main() {
       inboundConn2Written = true;
     });
 
+    when(() => mockInboundConnection1.metaData)
+        .thenReturn(InboundConnectionMetadata());
     when(() => mockInboundConnection1.isMonitor).thenAnswer((_) => true);
     when(() => mockInboundConnection2.isMonitor).thenAnswer((_) => false);
 
