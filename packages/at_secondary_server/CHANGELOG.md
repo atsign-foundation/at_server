@@ -42,6 +42,9 @@
   seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 - fix: `monitor` on a logged-in connection that carries no enrollment id answers
   AT0009; the connection stays open.
+- fix: monitoring clients hear of a batch's writes as soon as the batch is
+  answered, not at the next stats interval. A refused write no longer
+  announces the previous write again.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
