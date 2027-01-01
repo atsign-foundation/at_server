@@ -3,6 +3,8 @@
 - feat: a pre-remove hook that has dealt with its key itself throws
   `KeyRemovalSettled`; the remove is aborted, and `deleteExpiredKeys`
   on the Hive and SQLite key-value stores goes on to its next key.
+- fix: SQLite reads a record restored with no version as having none, as
+  Hive does; it read version 0.
 - fix: `deleteExpiredKeys` removes a key it listed only if it is still
   expired when its turn comes, on Hive and on SQLite: a record written
   over it, or the commit entry of a removal of it, is left in place. A
