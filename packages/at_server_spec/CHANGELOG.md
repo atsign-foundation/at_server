@@ -8,6 +8,8 @@
   correctly.
 - fix: the `Otp` verb's `usage()` lists `otp:get`, `otp:put`, `otp:list` and
   `otp:delete`; it named `otp:validate`, which does not exist.
+- docs: the `Stats` dartdoc lists stats 12 to 14, 16 and 17, and says which
+  stats an enrollment that does not hold `*` may read.
 - docs: every form of `info`, `info:brief` included, lists `features`. The
   `Info` dartdoc points at at_commons' `InfoFeature`, `InfoFeatureStatus` and
   `InfoFeatures` for their names, statuses and how to read them. The `Notify`
