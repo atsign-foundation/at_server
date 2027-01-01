@@ -72,8 +72,8 @@ class ScanVerbHandler extends AbstractVerbHandler {
           throw UnAuthenticatedException(
               'Scan to another atSign cannot be performed without auth');
         }
-        response.data =
-            await _getExternalKeys(forAtSign, scanRegex, atConnection);
+        response.data = jsonEncode(await _getExternalKeys(
+            forAtSign, scanRegex, atConnection, currentAtSign));
       } else {
         response.data = jsonEncode(await getLocalKeys(
             atConnectionMetadata, scanRegex, showHiddenKeys, currentAtSign));
@@ -85,10 +85,11 @@ class ScanVerbHandler extends AbstractVerbHandler {
     }
   }
 
-  /// The keys [forAtSign] shares with this atSign, matching [scanRegex],
-  /// fetched over an outbound connection. Null when there are none.
-  Future<String?> _getExternalKeys(String forAtSign, String? scanRegex,
-      InboundConnection atConnection) async {
+  /// The names of the keys [forAtSign] shares with [currentAtSign], matching
+  /// [scanRegex], that [atConnection] is authorised to look up. Throws
+  /// [AtConnectException] when the answer is not a list of names.
+  Future<List<String>> _getExternalKeys(String forAtSign, String? scanRegex,
+      InboundConnection atConnection, String currentAtSign) async {
     final OutboundClient outBoundClient = await outboundClientManager
         .getClient(forAtSign, atConnection, handshakeRequired: true);
     var handShake = false;
@@ -96,9 +97,39 @@ class ScanVerbHandler extends AbstractVerbHandler {
       await outBoundClient.connect();
       handShake = true;
     }
-    var scanResult =
+    final String? answer =
         await outBoundClient.scan(handshake: handShake, regex: scanRegex);
-    return scanResult;
+    final List<String>? names = _namesIn(answer!);
+    if (names == null) {
+      throw AtConnectException("$forAtSign's atServer answered a scan with "
+          'something other than a list of names');
+    }
+
+    final md = atConnection.metaData as InboundConnectionMetadata;
+    final bool cram = AbstractVerbHandler.isCramConnection(md);
+    final String? enrollmentId = md.enrollmentId;
+    // NOTE read after the answer has arrived, so the grants are those held now.
+    final EnrollDataStoreValue? enrollment = cram || enrollmentId == null
+        ? null
+        : await resolveEnrollment(enrollmentId);
+    return names
+        .where((name) => isAuthorizedSync(enrollment, enrollmentId,
+            cram: cram, atKey: '$currentAtSign:$name'))
+        .toList();
+  }
+
+  /// The names in [answer], a `data:` line, or null when it holds anything
+  /// other than a JSON list of strings.
+  List<String>? _namesIn(String answer) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(answer.replaceFirst('data:', ''));
+    } on FormatException {
+      return null;
+    }
+    return decoded is List && decoded.every((name) => name is String)
+        ? decoded.cast<String>()
+        : null;
   }
 
   @visibleForTesting
