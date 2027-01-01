@@ -154,7 +154,7 @@ class AtNotification {
   }
 }
 
-enum NotificationStatus { delivered, errored, queued, expired }
+enum NotificationStatus { delivered, errored, queued, expired, refused }
 
 enum NotificationType { sent, received, self }
 

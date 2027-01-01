@@ -92,7 +92,8 @@ class SqliteNotificationCodec {
   /// The `type` extract (`sent` / `received` / `self`).
   static String typeExtract(AtNotification n) => n.type?.name ?? '';
 
-  /// The `status` extract (`delivered` / `errored` / `queued` / `expired`).
+  /// The `status` extract (`delivered` / `errored` / `queued` / `expired` /
+  /// `refused`).
   static String statusExtract(AtNotification n) =>
       n.notificationStatus?.name ?? '';
 
