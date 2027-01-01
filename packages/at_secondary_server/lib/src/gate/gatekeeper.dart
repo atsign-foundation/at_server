@@ -1,7 +1,10 @@
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/gate/gate_store.dart';
+import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/verb/syntax/characters.dart';
+import 'package:at_utils/at_logger.dart';
+import 'package:meta/meta.dart';
 import 'package:mutex/mutex.dart';
 
 /// How an atSign's gate treats a namespace that no rule covers: every atSign is
@@ -89,6 +92,12 @@ class Gatekeeper {
   /// cannot store its server authentication signing key there.
   static const int maxNamespaceLength = 112;
 
+  /// The one key with no namespace that admission anywhere lets through.
+  static const String _sharedKeyName = 'shared_key';
+
+  @visibleForTesting
+  static final AtSignLogger logger = AtSignLogger('Gatekeeper');
+
   /// What [canonicalAtKey] takes out of a key wherever it stands.
   static const int _space = 0x20;
 
@@ -159,27 +168,19 @@ class Gatekeeper {
   /// [atKey], which may carry its scope and its owner.
   ///
   /// The namespace of [atKey] decides, as [check] says. Where it has none, the
-  /// ungated default admits every atSign, and the closed default admits [other]
-  /// only when the exchange is [onShortList] and [other] is admitted somewhere
-  /// the admission takes effect: by a rule, among admissions recorded where no
-  /// rule covers them, or atSign-wide.
-  ///
-  /// A caller passes [onShortList] true for two exchanges and no other:
-  ///
-  /// - a lookup of `shared_key` in any form, in either direction, including the
-  ///   cache refresh's `lookup:all:shared_key@<them>`;
-  /// - an update or delete notification of the legacy copy
-  ///   `@<them>:shared_key@<me>`.
-  ///
-  /// It changes nothing for a key with a namespace, or under the ungated
-  /// default.
-  GateVerdict checkKey(String atKey, Atsign other, {bool onShortList = false}) {
+  /// ungated default admits every atSign. The closed default admits [other] only
+  /// to an exchange about a shared encryption key: a lookup or a notification of
+  /// `shared_key`, with or without the atSign it is shared with and its owner,
+  /// or its place in what a scan or `notify:list` answers. [other] must then be
+  /// admitted somewhere the admission takes effect: by a rule, among admissions
+  /// recorded where no rule covers them, or atSign-wide.
+  GateVerdict checkKey(String atKey, Atsign other) {
     final String? namespace = _namespaceOf(atKey);
     if (namespace != null) {
       return check(namespace, other);
     }
     return _default == GateDefault.ungated ||
-            onShortList && _isAdmittedSomewhere(other)
+            _isSharedKey(atKey) && _isAdmittedSomewhere(other)
         ? GateVerdict.admitted
         : GateVerdict.notAccepted;
   }
@@ -200,6 +201,21 @@ class Gatekeeper {
             _covering(namespace)
                 .any((n) => _entries[n]!.admitted.contains(other));
     return admitted ? GateVerdict.admitted : GateVerdict.notAccepted;
+  }
+
+  /// Whether [other] is admitted to an exchange about [atKey], as [checkKey]
+  /// decides it.
+  bool admits(String atKey, Atsign other) =>
+      checkKey(atKey, other) == GateVerdict.admitted;
+
+  /// Lets an exchange from [other] about [atKey] go ahead, or logs that it is
+  /// refused and throws [NotAcceptedException], which names neither.
+  void requireAccepted(String atKey, Atsign other) {
+    if (!admits(atKey, other)) {
+      logger.info('Not accepting an exchange from $other about'
+          ' ${sanitiseForLogging(atKey)}');
+      throw NotAcceptedException('This atServer does not accept the exchange');
+    }
   }
 
   /// Switches the default.
@@ -283,6 +299,16 @@ class Gatekeeper {
   /// stays.
   Future<void> removeEverywhere(Atsign other) => _writes.protect(() =>
       _putAdmittedEverywhere(_admittedEverywhere.where((a) => a != other)));
+
+  /// Whether [atKey] is a shared encryption key, with or without the atSign it
+  /// is shared with and its owner. One with any other scope is not.
+  static bool _isSharedKey(String atKey) {
+    final String key = canonicalAtKey(atKey);
+    final int name = key.startsWith('@') ? key.indexOf(':') + 1 : 0;
+    final int owner = key.lastIndexOf('@');
+    return key.substring(name, owner > name ? owner : key.length) ==
+        _sharedKeyName;
+  }
 
   /// What follows the first dot of [atKey]'s name, its scope and owner left
   /// out, or null when its name has no dot.

@@ -160,6 +160,11 @@ class NotifyVerbHandler extends AbstractVerbHandler {
       response.data = 'data:success';
       return;
     }
+    // NOTE ahead of the duplicate check below, whose answer would tell a
+    // refused atSign whether a notification id is held here.
+    AtSecondaryServerImpl.getInstance()
+        .gatekeeper
+        .requireAccepted(atKey, polConnectionMetadata.fromAtSign!);
 
     var atNotificationBuilder = _populateNotificationBuilder(verbParams,
         fromAtSign: polConnectionMetadata.fromAtSign!.toAtsign(),

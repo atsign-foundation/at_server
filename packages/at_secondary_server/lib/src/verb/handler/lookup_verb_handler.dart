@@ -8,6 +8,7 @@ import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
@@ -229,6 +230,12 @@ class LookupVerbHandler extends AbstractVerbHandler {
         atConnectionMetadata.fromAtSign!.isEmpty) {
       throw AtLookUpException('AT0013', 'fromAtSign cannot be null or empty');
     }
+    final Atsign from = atConnectionMetadata.fromAtSign!;
+    // NOTE ahead of every read of the keystore, so a refused atSign is answered
+    // the same whether or not the key is held here.
+    AtSecondaryServerImpl.getInstance()
+        .gatekeeper
+        .requireAccepted(keyAtAtSign, from);
     // In case of a pol authenticated connection, the request originates from a different
     // 'atSign'. In this scenario, set the lookupKey prefix to the requesting 'atSign'.
     var lookupKey = '${atConnectionMetadata.fromAtSign}:$keyAtAtSign';

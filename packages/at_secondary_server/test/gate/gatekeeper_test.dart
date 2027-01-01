@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/gate/gatekeeper.dart';
+import 'package:logging/logging.dart';
 import 'package:test/test.dart';
 
 /// The gate's verdicts, and the changes that lead to them.
@@ -32,7 +34,7 @@ void main() {
         'when an atSign admitted somewhere sends a namespace-less exchange on'
         ' the short list, then it is admitted', () async {
       await gate.close('chat', admit: dave);
-      expect(gate.checkKey('shared_key', dave, onShortList: true),
+      expect(gate.checkKey('shared_key', dave),
           GateVerdict.admitted);
     });
 
@@ -47,7 +49,7 @@ void main() {
         'when an atSign admitted only atSign-wide sends a namespace-less'
         ' exchange on the short list, then it is admitted', () async {
       await gate.admitEverywhere(dave);
-      expect(gate.checkKey('shared_key', dave, onShortList: true),
+      expect(gate.checkKey('shared_key', dave),
           GateVerdict.admitted);
     });
   });
@@ -212,7 +214,7 @@ void main() {
     test(
         'when an atSign recorded there sends a namespace-less exchange on the'
         ' short list, then it is admitted', () {
-      expect(gate.checkKey('shared_key', bob, onShortList: true),
+      expect(gate.checkKey('shared_key', bob),
           GateVerdict.admitted);
     });
 
@@ -221,7 +223,7 @@ void main() {
         ' exchange on the short list, then it is not accepted', () async {
       await gate.close('sshnp');
       await gate.admit('device.sshnp', dave);
-      expect(gate.checkKey('shared_key', dave, onShortList: true),
+      expect(gate.checkKey('shared_key', dave),
           GateVerdict.notAccepted);
     });
   });
@@ -396,19 +398,19 @@ void main() {
 
   group('Given a key with no namespace', () {
     for (final String key in [
-      'location',
       'location@al.ice',
-      'public:location@alice',
+      'public:location@al.ice',
       '@b.ob:location@al.ice',
-      'cached:@b.ob:location@alice',
+      'cached:@b.ob:location@al.ice',
     ]) {
       test(
-          'when $key is reached under the closed default, then a dot in an'
-          ' atSign is not taken for a namespace', () async {
-        final Gatekeeper gate = Gatekeeper(defaultMode: GateDefault.closed);
+          'when $key is reached, then a dot in an atSign is not taken for a'
+          ' namespace', () async {
+        final Gatekeeper gate = Gatekeeper();
+        await gate.close('ice');
+        expect(gate.checkKey(key, bob), GateVerdict.admitted);
+        await gate.setDefault(GateDefault.closed);
         await gate.admit('chat', bob);
-        expect(
-            gate.checkKey(key, bob, onShortList: true), GateVerdict.admitted);
         expect(gate.checkKey(key, bob), GateVerdict.notAccepted);
       });
     }
@@ -489,15 +491,19 @@ void main() {
           }
         }
         for (int i = 0; i < 20; i++) {
-          final String name =
-              any(['k', 'k.${namespace(4)}', 'k..${namespace(2)}', 'k.chat.']);
-          final String key = '${any(['', 'public:', '@b.ob:', 'cached:@bob:'])}'
-              '${inAnyCase(name)}${any(['', '@al.ice'])}';
+          final String name = any([
+            'k', 'shared_key', 'k.${namespace(4)}', 'k..${namespace(2)}', //
+            'k.chat.',
+          ]);
+          final String scope = any(['', 'public:', '@b.ob:', 'cached:@bob:']);
+          final String key =
+              '$scope${inAnyCase(name)}${any(['', '@al.ice'])}';
           final Atsign who = inAnyCase(atSign()).toAtsign();
-          final bool onShortList = random.nextBool();
           expect(
-              gate.checkKey(key, who, onShortList: onShortList),
-              expected.admits(name, who, onShortList: onShortList)
+              gate.checkKey(key, who),
+              expected.admits(name, who,
+                      onShortList: name == 'shared_key' &&
+                          const ['', '@b.ob:'].contains(scope))
                   ? GateVerdict.admitted
                   : GateVerdict.notAccepted,
               reason: 'seed $seed: $who reaches $key');
@@ -613,6 +619,64 @@ void main() {
       final ClosedRule rule = ClosedRule(atSigns);
       atSigns.add(chuck);
       expect(rule.admitted, {bob});
+    });
+  });
+
+  group('Given exchanges with other atSigns', () {
+    test(
+        'when an atSign is admitted somewhere, then it is admitted to an'
+        ' exchange about the shared key and no other with no namespace',
+        () async {
+      final Gatekeeper gate = Gatekeeper(defaultMode: GateDefault.closed);
+      await gate.close('chat', admit: bob);
+      for (final (String key, bool admitted) in [
+        ('shared_key', true),
+        ('shared_key@al.ice', true),
+        ('@b.ob:shared_key', true),
+        ('@b.ob:shared_key@al.ice', true),
+        ('@bob:Shared_KEY@alice', true),
+        ('public:shared_key@alice', false),
+        ('cached:@alice:shared_key@bob', false),
+        ('shared_key_2@alice', false),
+        ('location@alice', false),
+        ('', false),
+      ]) {
+        expect(gate.admits(key, bob), admitted, reason: key);
+        expect(gate.admits(key, chuck), isFalse, reason: key);
+      }
+    });
+
+    test(
+        'when one is required to be accepted, then it goes ahead only for an'
+        ' atSign admitted there', () async {
+      final Gatekeeper gate = Gatekeeper();
+      await gate.close('chat', admit: bob);
+      gate.requireAccepted('@alice:msg.chat@bob', bob);
+      expect(() => gate.requireAccepted('@alice:msg.chat@chuck', chuck),
+          throwsA(isA<NotAcceptedException>()));
+    });
+
+    test(
+        'when one is refused, then the log names the atSign and the key on one'
+        ' line, at info', () async {
+      final Gatekeeper gate = Gatekeeper();
+      await gate.close('chat', admit: bob);
+      final Logger logger = Gatekeeper.logger.logger;
+      final Level prior = logger.level;
+      final List<LogRecord> logged = [];
+      logger.level = Level.INFO;
+      final StreamSubscription<LogRecord> logs =
+          logger.onRecord.listen(logged.add);
+      addTearDown(() async {
+        logger.level = prior;
+        await logs.cancel();
+      });
+      gate.requireAccepted('msg.chat@alice', bob);
+      expect(() => gate.requireAccepted('a\nb.chat@alice', chuck),
+          throwsA(isA<NotAcceptedException>()));
+      expect(logged.single.level, Level.INFO);
+      expect(logged.single.message,
+          r'Not accepting an exchange from @chuck about a\nb.chat@alice');
     });
   });
 
