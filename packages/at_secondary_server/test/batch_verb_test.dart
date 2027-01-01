@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:at_commons/at_commons.dart' show EnrollmentStatus, Response;
+import 'package:at_commons/at_commons.dart'
+    show EnrollmentStatus, InfoFeatures, Response;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart'
     show AtData;
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
@@ -15,6 +16,7 @@ import 'atsign_bound_harness.dart';
 import 'test_utils.dart';
 
 /// Catalogue: features/batch/batch_verbs.feature
+/// Catalogue: features/batch/batch_abort_on_failure.feature
 void main() {
   setUpAll(() async => await verbTestsSetUpAll());
   setUp(() async {
@@ -339,7 +341,9 @@ void main() {
     await send(
         'batch:{"id":1,"command":"update:public:phone$alice 1"}', connection);
 
-    expect(connection.writes.single, startsWith('error:AT0003'));
+    expect(connection.writes, [
+      'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
+    ]);
     expect(await keyValueStore.exists('public:phone$alice'), isFalse);
   });
 
@@ -467,6 +471,64 @@ void main() {
       // connection, so one close means one such command ran.
       expect(connection.closeCount, 1);
     });
+
+    test('when a lookup is answered with no data, then the batch goes on',
+        () async {
+      final Connection connection = client(AuthType.pkamLegacy);
+      await send('update:ttb:60000:public:unborn$alice v', connection);
+      await send('update:ttl:1:public:expired$alice v', connection);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final DateTime now = DateTime.now().toUtc();
+      final AtData? unborn = await keyValueStore.get('public:unborn$alice');
+      expect(unborn?.metaData?.availableAt?.isAfter(now), isTrue,
+          reason: 'public:unborn$alice is stored, its ttb still to pass');
+      final AtData? expired = await keyValueStore.get('public:expired$alice');
+      expect(expired?.metaData?.expiresAt?.isBefore(now), isTrue,
+          reason: 'public:expired$alice is stored, its ttl passed');
+
+      for (final (String looked, String written) in [
+        ('public:unborn$alice', 'public:after.unborn$alice'),
+        ('public:expired$alice', 'public:after.expired$alice'),
+      ]) {
+        await send(
+            'batch:abortOnFailure:[{"id":1,"command":"llookup:$looked"},'
+            '{"id":2,"command":"update:$written 1"}]',
+            connection);
+
+        expect(
+            entriesOf(connection),
+            [
+              {'id': 1, 'response': {}},
+              {
+                'id': 2,
+                'response': {'data': isNotNull}
+              },
+            ],
+            reason: 'llookup:$looked answers neither data nor an error, and the'
+                ' update after it runs');
+        expect((await keyValueStore.get(written))?.data, '1');
+      }
+    });
+
+    test('when the flag is in another letter case, then the rest are skipped',
+        () async {
+      final Connection connection = client(AuthType.pkamLegacy);
+
+      await send(
+          'batch:ABORTONFAILURE:'
+          '[{"id":1,"command":"llookup:public:missing$alice"},'
+          '{"id":2,"command":"update:public:phone$alice 1"}]',
+          connection);
+
+      expect(entriesOf(connection), [
+        {
+          'id': 1,
+          'response': {'error_code': 'AT0015', 'error_message': 'key not found'}
+        },
+        {'id': 2, 'skipped': true},
+      ]);
+      expect(await keyValueStore.exists('public:phone$alice'), isFalse);
+    });
   });
 
   group('Given a batch that is not a list', () {
@@ -480,6 +542,22 @@ void main() {
       expect(connection.writes, [
         'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
       ]);
+    });
+
+    test(
+        'when another word stands where the flag would, then it is refused with'
+        ' a batch is a list of entries', () async {
+      final Connection connection = client(AuthType.cram);
+
+      await send(
+          'batch:stopOnFailure:'
+          '[{"id":1,"command":"update:public:phone$alice 1"}]',
+          connection);
+
+      expect(connection.writes, [
+        'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
+      ]);
+      expect(await keyValueStore.exists('public:phone$alice'), isFalse);
     });
   });
 
@@ -504,6 +582,19 @@ void main() {
       }
       expect((await keyValueStore.get('public:other$alice'))?.data?.length,
           2500000);
+    });
+  });
+
+  group('Given info', () {
+    test('when it lists its features, then batch.abortOnFailure is GA',
+        () async {
+      final Connection connection = client(AuthType.cram);
+
+      await send('info', connection);
+
+      final InfoFeatures features =
+          InfoFeatures.parse(connection.writes.single.split('\n').first)!;
+      expect(features.statusOf('batch.abortOnFailure'), 'GA');
     });
   });
 }
