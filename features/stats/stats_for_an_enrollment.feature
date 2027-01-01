@@ -8,9 +8,6 @@ Feature: stats answers an enrollment without * only stats 3 and 7
   the stats the connection may read. An id that is not a stat answers AT0003
   on any connection that has logged in; 15 is one of those.
 
-  A monitor connection's stats notifications are not answers to stats and are
-  the same for every monitor connection (features/monitor/monitor_feed.feature).
-
   Races: the grants that decide a request are read once, before any stat is
   computed, and stats writes nothing.
   Replay: none arises; stats carries nothing that proves anything.
