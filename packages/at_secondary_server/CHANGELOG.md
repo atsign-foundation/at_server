@@ -47,6 +47,8 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- fix: `config:block:add` now closes the connections the blocked atSign's
+  atServer holds to this atServer, so a block takes effect at once.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
