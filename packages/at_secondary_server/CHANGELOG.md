@@ -60,6 +60,9 @@
 - feat: a notification that the recipient's atServer refuses with AT0033,
   AT0034 or AT0035 is not sent again: `notify:status` answers `refused`, and
   telemetry reports `notification.refused`.
+- feat: a cached copy is removed when its owner's atServer answers a lookup or
+  a cache refresh of it with AT0033. A lookup leaves a cached copy of that
+  atSign's `publickey` in place.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
