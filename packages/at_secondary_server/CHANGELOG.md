@@ -54,6 +54,9 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- fix: an HTTP GET whose `at_ct` is not one well-formed media type is answered
+  400. In a query string a `+` stands for a space, so `image/svg+xml` is sent
+  as `at_ct=image/svg%2Bxml`.
 - feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0

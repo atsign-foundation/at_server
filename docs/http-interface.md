@@ -129,7 +129,9 @@ file path, names a `.json` file.
 `at_ct` is one media type, `type/subtype` with any parameters, as
 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-8.3.1) writes it. In
 a query string a `+` stands for a space, so `image/svg+xml` is sent as
-`at_ct=image/svg%2Bxml`. The answer's charset is always `utf-8`.
+`at_ct=image/svg%2Bxml`. An empty `at_ct=` is not a media type, and a
+malformed one answers `400` with `at_rt=meta` too. The answer's charset is
+always `utf-8`.
 
 A binary value is returned as its decoded bytes, and `at_rt=all` returns those
 bytes too, not JSON. Ask for its metadata separately with `at_rt=meta`.

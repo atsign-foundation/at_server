@@ -405,6 +405,21 @@ void main() {
     verifyZeroInteractions(store);
   });
 
+  test(
+      'An HTTP request naming a content type of many empty parameters that '
+      'ends outside a media type is answered 400', () async {
+    final _Store store = _Store();
+    AtSecondaryServerImpl.getInstance().keyValueStore = store;
+    await serve(httpMaxLimit: AtSecondaryConfig.http_max_limit);
+    final _Client client = await connect('http/1.1');
+
+    final _Answer answer =
+        await client.get('/hello?at_ct=a/a${';%20%20%20%20' * 12}(');
+
+    expect(answer.status, 400, reason: answer.raw);
+    verifyZeroInteractions(store);
+  });
+
   test('An HTTP request the atServer cannot answer is answered 500', () async {
     final _Store store = _Store();
     when(() => store.get(any())).thenAnswer((_) async => _UnreadableData());

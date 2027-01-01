@@ -21,8 +21,9 @@ Feature: The atServer bounds the HTTP connections it holds
   at_ct: one media type, written as RFC 9110 section 8.3.1 has it, with any
   spaces or tabs around it ignored. The answer carries it, with its charset
   always utf-8; an answer of metadata alone is always application/json. A GET
-  whose at_ct is anything else is answered 400 before any record is read,
-  whatever its at_rt.
+  whose at_ct is anything else, an empty one included, is answered 400 before
+  any record is read, whatever its at_rt. Of two at_ct in one query the last
+  is the one read.
 
   Races: each connection's protocol is fixed by its own TLS handshake, and
   the count of HTTP connections changes only on the atServer's event loop,
@@ -134,6 +135,10 @@ Feature: The atServer bounds the HTTP connections it holds
       | at_ct=text/plain;a=%22b%0D%22   |
       | at_ct=text/plain;a=%22%C4%8A%22 |
       | at_rt=meta&at_ct=x              |
+
+  Scenario: An HTTP request naming a content type of many empty parameters that ends outside a media type is answered 400
+    When a client that negotiated http/1.1 sends GET /hello?at_ct=a/a, then ;%20%20%20%20 twelve times, then (
+    Then it is answered 400, and no record is read
 
   Scenario: An HTTP request the atServer cannot answer is answered 500
     Given the atServer fails unexpectedly while answering GET /hello
