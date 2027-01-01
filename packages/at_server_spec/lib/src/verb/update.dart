@@ -41,6 +41,18 @@ import 'package:at_commons/at_commons.dart';
 ///   Performs the update as usual (auto-notification included) but writes no
 ///   commit log entry AND removes the key's existing entry; the response is
 ///   data:-1. Example: update:nc:phone@alice +1 123
+/// expect:
+///   Stores the update only when the record is as its sender expects: `none`
+///   when no record is stored under the key, or the version the record is at.
+///   A record whose expiry has passed counts as no record. A key's version
+///   starts again at 0 when its record is removed and stored again, so a
+///   version read before that can match the new record. Otherwise the
+///   update leaves the record as it was and the reply is error AT0036, unless
+///   the update is refused for another reason, which is then the reply.
+///   `expect` comes straight after `update:` or `update:nc:`. `update:json:`
+///   does not take it, and neither does `privatekey:at_pkam_publickey`. An
+///   atServer that honours it lists `update.expect` in `info`. [syntax] does
+///   not read it. Example: update:expect:3:phone@alice +1 123
 class Update extends Verb {
   @override
   String name() => 'update';
