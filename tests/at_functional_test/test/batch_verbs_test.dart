@@ -8,6 +8,8 @@ import 'package:at_functional_test/utils/auth_utils.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
+import 'batch_harness.dart';
+
 /// Catalogue: features/batch/batch_verbs.feature
 void main() {
   final String atSign =
@@ -18,18 +20,7 @@ void main() {
       ConfigUtil.getYaml()!['firstAtSignServer']['firstAtSignPort'];
 
   /// Connections opened by a test, closed in tearDown.
-  final List<OutboundConnectionFactory> open = [];
-
-  tearDown(() async {
-    for (final c in open) {
-      try {
-        await c.close();
-      } on Exception {
-        // The atServer may have closed it already.
-      }
-    }
-    open.clear();
-  });
+  final List<OutboundConnectionFactory> open = closedInTearDown();
 
   /// A connection to [atSign]'s atServer that has authenticated with
   /// [authType].
@@ -79,12 +70,6 @@ void main() {
   }
 
   String batchOf(List<Object?> entries) => 'batch:${jsonEncode(entries)}';
-
-  /// The entries of the batch [answer].
-  List<dynamic> entriesOf(String answer) {
-    expect(answer, startsWith('data:['));
-    return jsonDecode(answer.substring('data:'.length));
-  }
 
   /// The code and description of the error [answer], in either form the
   /// atServer writes one: JSON for a client that declared a version above
