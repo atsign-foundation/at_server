@@ -528,20 +528,15 @@ with @cicd6 on the branch (`tools/cicd1x64/update_image.sh`,
 unit test only: an e2e test of the tail would stop meaning anything once
 `:prod` itself carries D18.
 
-## D23 A value reference resolves only into an admitted namespace
+## D23 Value references (withdrawn)
 
-*2026-10-10, gkc.*
+*2026-10-10, gkc. Withdrawn 2027-01-01.*
 
-When a lookup from another atSign answers a value holding an `atsign://`
-reference, the reference resolves only to a key in a namespace where that
-atSign is admitted. A reference into any other namespace is treated as a key
-that is not there, so an unresolved reference is answered null, as it is today.
-Nothing is counted across namespaces (as D14). References to `public:` keys are
-unchanged, since public data is outside the gate (D1).
-
-**Why:** `resolveValueReference` looks a reference up in any namespace, so
-without this an atSign admitted in one namespace could read a key shared with
-it in another.
+It ruled that a value reference, a stored value of the form `atsign://<key>`,
+resolved for another atSign's lookup only into a namespace where that atSign is
+admitted, and was answered null otherwise. It no longer applies: a lookup
+answers the stored value as it is, so no exchange resolves through a reference,
+and the gate decides on the key named in the command.
 
 ## D24 The gate verb's answers, reads and bounds
 
@@ -589,6 +584,16 @@ the same day under Q32 (D25) and by D26.*
   message (design section 5.2): 10,000 admitted and 10,000 denied atSigns per
   namespace, 10,000 in the atSign-wide admitted set, and 1,000 namespaces with
   a rule or recorded admissions.
+
+*Amended 2027-01-01, because a key in the keystore has a longest length:* a
+namespace with a rule or recorded admissions has at most 112 characters: what a
+key's longest length leaves beside the record's own parts, for the longest
+atSign an atServer can run as, on either store, and for the longest of the
+gate's records. It is one figure for every atSign and every store. A rule, a
+recorded admission or a setting on a longer namespace is refused with AT0022
+before anything is written; a rule on a broader namespace still covers it. The
+operator does not set this bound. As first ruled, the gate set no length of its
+own.
 
 **Why:** a reopened namespace must not let back in what it denied; an
 application must be able to record an admission before it claims a namespace,
@@ -665,20 +670,13 @@ that answered a passing limit would be stale at once. Switching the default to
 closed should cut off strangers, not the owner's trusted contacts. And a
 namespace written two ways must not become two rules.
 
-## D27 The value-reference resolver is fixed with the gate
+## D27 The value-reference resolver (withdrawn)
 
-*2026-10-11, gkc. Q33, raised when D23's second scenario failed against the
-resolver.*
+*2026-10-11, gkc. Q33. Withdrawn 2027-01-01.*
 
-A lookup resolving an `atsign://` reference takes the copy shared with the
-asker, falls back to the public copy only when the shared one is missing, and
-answers `data:null` when neither is held. Without the fix it always goes on to
-the public copy, so it fails when that is missing and prefers it when both are
-held, and D23's "resolves as today" scenario cannot hold. The fix ships with
-the gate rather than as a change of its own.
-
-**Why:** the agreed scenario says what a reference should do, and the
-resolver does not do it.
+It ruled which copy of a key a lookup resolving an `atsign://` value reference
+answered with, and that this shipped with the gate. It no longer applies: a
+lookup answers the stored value as it is, so there is nothing to resolve (D23).
 
 ## D28 Quarantined bytes count while they are in the window
 

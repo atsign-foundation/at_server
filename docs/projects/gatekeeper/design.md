@@ -32,7 +32,7 @@ Inbound, on a pol-authenticated connection:
 | Path | What it asks |
 |---|---|
 | `NotifyVerbHandler._handlePolAuthenticatedConnection` | admit, count and cap the notification, and suppress ttr effects when quarantined (D7.6) |
-| `LookupVerbHandler._handlePolAuthConnection` | admit or count the lookup (D8), apply D4 to `shared_key`, and resolve a value reference only into a namespace where the asker is admitted (D23), since `resolveValueReference` looks up `@<from>:<ref>` in any namespace |
+| `LookupVerbHandler._handlePolAuthConnection` | admit or count the lookup (D8), and apply D4 to `shared_key` |
 | `ScanVerbHandler`, pol branch | filter entries to namespaces where the atSign is admitted (D14) |
 | `NotifyListVerbHandler`, pol branch | the same filter (D14) |
 
@@ -194,6 +194,7 @@ the value in force:
 | a full admitted set | `<ns> already admits <n> atSigns, the most it may` |
 | a full denied set | `<ns> already denies <n> atSigns, the most it may` |
 | a full atSign-wide admitted set | `The atSign-wide admitted set already holds <n> atSigns, the most it may` |
+| a namespace too long for a rule or recorded admissions (D24) | `A namespace with a rule or recorded admissions may have at most 112 characters` |
 | `deny` where the namespace is not open, or `*` | `Only an open namespace denies; <ns> is not open` |
 
 On an authenticated connection they reach the client as
@@ -277,6 +278,12 @@ environment variable named after its path (`gateLimitMax`,
 a `min`, and the shipped file states D20's values. A default outside its own
 bounds is refused when the limits are read, and a recorded setting beyond a
 bound the operator has since tightened counts as the bound (D30).
+
+The operator does not set the longest namespace with a rule or recorded
+admissions, 112 characters (D24). Since no entry is longer, a decision starts at
+the longest suffix of a namespace that could have one, so a decision about a key
+from another atServer costs the same whatever the key's length, apart from
+copying the key.
 
 ## 9. Performance
 

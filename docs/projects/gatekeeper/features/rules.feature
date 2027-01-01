@@ -41,7 +41,8 @@ Feature: Namespace rules, and who sets them
   DoS: a refusal stores nothing and opens no connection (refusals.feature), and
   the operator caps how many open namespaces an atSign may have, how many
   namespaces have a rule or recorded admissions, and how many atSigns each set
-  holds, which bounds every answer too.
+  holds, which bounds every answer too; a namespace with a rule or recorded
+  admissions also has a longest length.
   Forgery: the gate takes the other atSign from the one pol authenticated,
   never from one named inside a command, and gate state changes only through
   the gate verb (the scenarios tagged @forgery).
@@ -70,20 +71,6 @@ Feature: Namespace rules, and who sets them
     Given namespace "chat" on @alice's atServer is closed, admitting only @bob
     When @bob's atServer sends "notify:id:2:@alice:msg.chat@bob"
     Then @alice's atServer answers "data:success"
-
-  Scenario: A value reference resolves only into a namespace where the atSign is admitted
-    Given @bob is admitted in "chat" and in no other namespace on @alice's atServer
-    And @alice's atServer holds "@bob:card.chat@alice" with the value "atsign://photo.photos@alice"
-    And @alice's atServer holds "@bob:photo.photos@alice"
-    When @bob's atServer sends "lookup:card.chat@alice"
-    Then @alice's atServer answers "data:null"
-
-  Scenario: A value reference into a namespace where the atSign is admitted resolves as today
-    Given @bob is admitted in "chat" and in "photos" on @alice's atServer
-    And @alice's atServer holds "@bob:card.chat@alice" with the value "atsign://photo.photos@alice"
-    And @alice's atServer holds "@bob:photo.photos@alice"
-    When @bob's atServer sends "lookup:card.chat@alice"
-    Then @alice's atServer answers with the value of "@bob:photo.photos@alice"
 
   Scenario: An open namespace refuses an atSign denied there
     Given namespace "photos" on @alice's atServer is open, with @chuck denied
@@ -548,6 +535,15 @@ Feature: Namespace rules, and who sets them
     And "chat" has 10,000 admitted, @bob among them
     When @alice's chat client sends "gate:admit:chat:@bob"
     Then @alice's atServer answers "data:success"
+
+  @dos
+  Scenario: A namespace with a rule has at most 112 characters
+    Given @alice's client holds a root enrollment
+    When the client sends "gate:rule:<a namespace of 112 characters>:closed"
+    Then @alice's atServer answers "data:success"
+    When the client sends "gate:rule:<a namespace of 113 characters>:closed"
+    Then @alice's atServer answers with the illegal-argument error, AT0022, "A namespace with a rule or recorded admissions may have at most 112 characters"
+    And @alice's gate is unchanged
 
   @race
   Scenario: Two admissions in one namespace at once both take effect
