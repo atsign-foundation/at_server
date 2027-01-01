@@ -4,6 +4,8 @@
 - ⚠️ BREAKING: the stream verb is removed, with `StreamVerb` and
   `AtConnectionMetaData.isStream` and `streamId`; `acceptRequests` no longer
   takes a stream callback.
+- fix: `NotifyStatus.requiresAuth()` returns true, and `Subcommand.status`
+  requires authentication.
 - fix: the `Batch` verb's `usage()` example spells each entry's `command` key
   correctly.
 - fix: the `Otp` verb's `usage()` lists `otp:get`, `otp:put`, `otp:list` and

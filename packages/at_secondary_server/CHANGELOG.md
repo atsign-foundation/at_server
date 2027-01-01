@@ -54,6 +54,10 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- fix: `notify:status` needs a login: a connection that has not logged in, or
+  that a `pol` has proved, is answered AT0401 and closed. An AT0009 from
+  `notify:status`, `notify:fetch` or `notify:remove` names the notification by
+  its id.
 - feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0
