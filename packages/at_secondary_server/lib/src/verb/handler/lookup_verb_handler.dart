@@ -125,7 +125,7 @@ class LookupVerbHandler extends AbstractVerbHandler {
       ..errorMessage = refusal;
     await responseManager
         .getResponseHandler(getVerb())
-        .process(atConnection, response);
+        .process(atConnection, response, getVerb());
     await atConnection.close();
   }
 

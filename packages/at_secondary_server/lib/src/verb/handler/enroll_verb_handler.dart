@@ -1370,8 +1370,8 @@ class EnrollVerbHandler extends AbstractVerbHandler {
         assertedTimestamps: asserted);
   }
 
-  /// Refuses a request carrying both `_apsk` shapes, and refuses one whose
-  /// payload cannot fit in an enrollment record.
+  /// Refuses a request carrying both `_apsk` shapes, one whose apskLegacy is
+  /// not one line, and one whose payload cannot fit in an enrollment record.
   ///
   /// The size check here is a pre-filter, run before the OTP is spent;
   /// [_validateRecordSize] holds the bound.
@@ -1380,6 +1380,10 @@ class EnrollVerbHandler extends AbstractVerbHandler {
       throw IllegalArgumentException(
           'apsk and apskLegacy are mutually exclusive: one enrollment '
           'publishes one _apsk value');
+    }
+
+    if (enrollParams.apskLegacy?.contains(RegExp(r'[\r\n]')) ?? false) {
+      throw IllegalArgumentException('apskLegacy must be one line');
     }
 
     final length = utf8.encode(jsonEncode(enrollParams.toJson())).length;
