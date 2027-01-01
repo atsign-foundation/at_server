@@ -39,7 +39,8 @@ there to limit how far such an application's mistakes can spread.
 
 ## Out of scope
 
-- **Public data.** `plookup` reads of `public:` keys stay outside the gate
+- **Reading public data.** `plookup`, and a `lookup` answered from `public:`
+  records, stay outside the gate; a notification of a `public:` key does not
   (decision D1).
 - **Values.** The gate decides on what the atServer can see in plaintext: the
   other atSign and the atKey's namespace. Values are end-to-end encrypted, and

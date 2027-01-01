@@ -39,6 +39,13 @@ Feature: @alice's own outbound exchanges
     Then @alice's atServer answers with a notification id
     And delivers it to @bob's atServer
 
+  Scenario: A notification of a public key to an atSign a closed namespace has not admitted is never sent
+    Given namespace "chat" on @alice's atServer is closed, admitting only @bob
+    When @alice's client sends "notify:@chuck:public:news.chat@alice"
+    Then @alice's atServer answers with the not-accepted error
+    And @alice's atServer holds no notification for @chuck
+    And no connection is made to @chuck's atServer
+
   Scenario: A lookup in a closed namespace of an atSign it has not admitted is never sent
     Given namespace "chat" on @alice's atServer is closed, admitting only @bob
     When @alice's client sends "lookup:status.chat@chuck"
@@ -86,6 +93,13 @@ Feature: @alice's own outbound exchanges
     And @chuck's atServer answers a scan from @alice with ["msg.chat@bob", "pic.photos@chuck"]
     When @alice's client sends "scan:@chuck"
     Then @alice's atServer answers ["pic.photos@chuck"]
+
+  Scenario: A remote scan of an atSign @alice may reach in no namespace is never sent
+    Given namespace "chat" on @alice's atServer is closed, admitting only @bob
+    And @chuck is admitted nowhere on @alice's atServer
+    When @alice's client sends "scan:@chuck"
+    Then @alice's atServer answers with the not-accepted error
+    And no connection is made to @chuck's atServer
 
   @forgery
   Scenario: The reply to an invitation arrives in quarantine

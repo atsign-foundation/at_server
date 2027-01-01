@@ -52,8 +52,10 @@ Every outbound path asks the gatekeeper's `reaches`, which also answers no for
 an atSign on the blocklist (D31). The gatekeeper holds the blocklist in memory,
 loaded at start-up and updated by `config:block`.
 
-Never consulted: `PolVerbHandler`'s verification lookups (D1), `plookup` and
-other public reads (D1), and notifications whose type is `self`.
+Never consulted: `PolVerbHandler`'s verification lookups (D1), `plookup` and a
+`lookup` answered from `public:` records (D1), and notifications whose type is
+`self`. A notification of a `public:` key is not a public read: inbound and
+outbound, it is decided like any other (D1).
 
 To the owner's own clients, quarantined notifications are filtered by
 `MonitorVerbHandler`, `NotifyListVerbHandler` and `NotifyFetchVerbHandler`
@@ -144,15 +146,18 @@ default and for the atSign-wide admitted set. Any authenticated enrollment
 reads the default (D26). The atServer lower-cases each namespace the verb names
 (D26). `gate` joins `at_server_spec`'s `AtVerb`
 with `requiresAuth: true`, since `InboundCommandValidator.validate` refuses any
-verb the enum does not list before a handler sees it.
+verb the enum does not list before a handler sees it. `gate:admit:*:<atSign>`
+puts an atSign in the atSign-wide admitted set and `gate:remove:*:<atSign>`
+takes it out (D3).
 
-Its answers, reads and bounds are D24's, as D25 and D26 amend them. An open
-namespace's `gate:show`
-answer, for example:
+Its answers, reads and bounds are D24's, as D25 and D26 amend them. From the
+second release (D33), an open namespace's `gate:show`
+answer is, for example:
 `{"namespace":"invitations.chat","mode":"open","settings":{"limit":10,"window":86400,"size":15360,"maxQuarantined":100,"maxQuarantinedBytes":1048576},"admitted":["@bob"],"denied":["@chuck"],"quarantined":[{"atSign":"@dave","counted":3,"bytes":2048,"firstContact":"2026-10-11T09:30:00.000Z"}]}`.
-A closed namespace answers its mode, settings, admitted set and the denied set
-it keeps for reopening (D25), and one with no rule its mode `none`, the default
-and its recorded admissions:
+A closed namespace answers its mode and admitted set, and from the second
+release also its settings and the denied set it keeps for reopening (D25, D33).
+One with no rule answers its mode `none`, the default and its recorded
+admissions:
 `{"namespace":"invitations.chat","mode":"none","default":"closed","admitted":[],"governedBy":"chat"}`,
 `governedBy` appearing only when a rule on a broader namespace decides it
 (D26). `gate:check` answers
@@ -195,7 +200,7 @@ the value in force:
 | a full denied set | `<ns> already denies <n> atSigns, the most it may` |
 | a full atSign-wide admitted set | `The atSign-wide admitted set already holds <n> atSigns, the most it may` |
 | a namespace too long for a rule or recorded admissions (D24) | `A namespace with a rule or recorded admissions may have at most 112 characters` |
-| `deny` where the namespace is not open, or `*` | `Only an open namespace denies; <ns> is not open` |
+| `deny` where the namespace is not open, or `*`, from the second release (D33) | `Only an open namespace denies; <ns> is not open` |
 
 On an authenticated connection they reach the client as
 `error:AT0022-Illegal arguments : <message>`, or the JSON form a newer client
@@ -208,21 +213,24 @@ asks for.
 ### 5.4 Asking for quarantined notifications
 
 By the precedent of monitor's `strict`, `selfNotifications` and `multiplexed`
-flags, `monitor` gains a `:quarantined` flag, and so do
-`notify:list` and `notify:fetch`. Without it, a quarantined notification is
-left out, or for `notify:fetch` answered as for no such notification
+flags, `monitor` gains a `:quarantined` flag in the second release (D33), and
+so do `notify:list` and `notify:fetch`. Without it, a quarantined notification
+is left out, or for `notify:fetch` answered as for no such notification
 (`quarantine.feature`). The flag widens what is returned only within the
-namespaces the enrollment may already read. An atServer without the gate may
-not refuse the flag: `notify:list:quarantined` takes `quarantined` as the regex,
+namespaces the enrollment may already read. An atServer without the
+quarantine, one on the first release included, may not refuse the flag:
+`notify:list:quarantined` takes `quarantined` as the regex,
 `monitor:quarantined` is invalid syntax, and `notify:fetch:<id>:quarantined` is
 invalid syntax or, on an earlier release, read as part of the id. So a client
-sends it only when `info` lists `gate`.
+sends it only when `info` lists `gate.quarantine`.
 
 ### 5.5 Advertising the gate
 
 By the precedent of `InfoFeature.notifyEph` and `InfoFeature.notifyEAtn`,
-`info` lists a `gate` feature, so a client can tell
-whether its atServer enforces the gate before it sets rules.
+`info` lists a `gate` feature from the first release and a `gate.quarantine`
+feature from the second (D33). `gate` tells a client whether its atServer
+enforces the gate before it sets rules; `gate.quarantine` tells it whether the
+atServer takes the second release's commands and the `:quarantined` flag.
 
 ### 5.6 The notification mark
 

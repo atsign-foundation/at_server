@@ -14,8 +14,15 @@ took out of scope on 2026-10-10. Amended 2027-01-01, because trunk changed: the
 atServer has no stream verb, and refuses every `stream:` command with AT0003.)
 Outbound, @alice's atServer applies @alice's
 rules to notification delivery (explicit notifies and auto-notify), remote
-lookup and scan, and cache refresh. Public data (`plookup`) stays outside the
-gate.
+lookup and scan, and cache refresh. Reading public data, by `plookup` or by a
+`lookup` answered from `public:` records, stays outside the gate. A
+notification of a `public:` key is decided like any other notification, in both
+directions.
+
+*Amended 2027-01-01, because "public data" did not say whether a notification
+of a `public:` key was outside the gate:* it is inside, and only reading is
+outside. As first ruled, D1 said only that public data (`plookup`) stays
+outside the gate.
 
 **Why:** a badly written application that shares a key with the wrong atSign
 exposes it through lookup, not notify. Gating notifications alone would leave
@@ -49,8 +56,13 @@ outbound connection that verifies the caller.
   admitting @bob in `chat` admits nothing in `photos`.
 - One atSign-wide admitted set sits beside them. An atSign in it is admitted in
   every **open** namespace and wherever the closed default decides, and in no
-  closed one. Changing it needs a root connection. As first ruled, it reached
-  open namespaces only.
+  closed one. Changing it needs a root connection: `gate:admit:*:<atSign>` puts
+  an atSign in it and `gate:remove:*:<atSign>` takes it out. As first ruled, it
+  reached open namespaces only.
+
+*Amended 2027-01-01, because the ruling named no command that takes an atSign
+out of the set:* `gate:remove:*:<atSign>` does. As first ruled, D3 said only
+that changing the set needs a root connection.
 
 **Why:** an application touches only the sets of the namespaces it holds,
 while the owner can still admit a trusted atSign everywhere open with one
@@ -152,6 +164,13 @@ widened D4 with no admit call at all.
 **Example:** with `chat` closed and `invitations.chat` open on both atServers,
 @alice invites @dave in `invitations.chat`, @dave's reply arrives in
 quarantine, and accepting means the chat application admits @dave in `chat`.
+
+*Amended 2027-01-01, because a remote scan names no namespace to decide it by:*
+a client's `scan:@<atSign>` is refused with the not-accepted error, before any
+connection is made, when the gate reaches that atSign in no namespace. When it
+reaches it somewhere, the scan is made and the answer filtered to the
+namespaces where it does. A remote scan is not one of D4's exchanges. As first
+ruled, D6 did not say how a remote scan is decided.
 
 ## D7 Quarantine limits
 
@@ -546,9 +565,10 @@ the same day under Q32 (D25) and by D26.*
 
 - `gate:show:<ns>` answers `data:` and a JSON object, every key of its mode
   always present and an empty set as `[]`:
-  - a namespace with a rule: its mode (`open` or `closed`), its settings in
-    force (defaults included, `window` in seconds), and its sorted admitted
-    and denied sets; an open one also its quarantined set, each entry with the
+  - a namespace with a rule: its mode (`open` or `closed`), its sorted
+    admitted set and, from the second release (D33), its settings in force
+    (defaults included, `window` in seconds) and its sorted denied set; an
+    open one also its quarantined set, each entry with the
     exchanges `counted` in the current window, the quarantined notification
     `bytes` accepted in the window (D28) and its `firstContact` (UTC, ISO 8601, to the millisecond),
     ordered by first contact;
@@ -595,6 +615,11 @@ before anything is written; a rule on a broader namespace still covers it. The
 operator does not set this bound. As first ruled, the gate set no length of its
 own.
 
+*Amended 2027-01-01, because the gate is released in two steps (D33):* until
+the second release, `gate:show` answers a closed namespace without `settings`
+and `denied`. As first ruled, the answer to a namespace with a rule named no
+release, and so carried both from the start.
+
 **Why:** a reopened namespace must not let back in what it denied; an
 application must be able to record an admission before it claims a namespace,
 or switching the default to closed cuts off its contacts; an application can ask
@@ -614,11 +639,16 @@ the same day by D26.*
   by P1's suffix match, and the atSign-wide admitted set (D26). As first ruled,
   only the set recorded on the most specific such namespace counted, so that
   it behaved as the closed rule it would become.
-- A closed namespace's `gate:show` answer includes its sorted denied set, kept
-  for when it reopens (D24). `deny` still needs an open namespace.
+- From the second release (D33), a closed namespace's `gate:show` answer
+  includes its sorted denied set, kept for when it reopens (D24). `deny` still
+  needs an open namespace.
 - Admissions recorded in a namespace with no rule are kept in its
   `local:<ns>.rule.gate` record with the mode `none`, and the record goes when
   the last of them is removed.
+
+*Amended 2027-01-01, because the gate is released in two steps (D33):* the
+denied set joins a closed namespace's `gate:show` answer in the second release.
+As first ruled, the ruling named no release.
 
 **Why:** letting the most specific namespace decide, whether it holds a rule
 or only admissions, would make one recorded admission ungate everything beneath
@@ -794,10 +824,20 @@ admissions, the atSign-wide admitted set, the default, the blocklist on the way
 out and the final refusal, in both directions. The second adds open
 namespaces, the denied set, the settings, the quarantine and the
 `:quarantined` flag. `info` lists `gate` from the first and `gate.quarantine`
-from the second, and a client sends the second step's commands only to an
-atServer that lists `gate.quarantine`. Until the second step, `gate:show`
-answers a closed namespace without `settings` and `denied`; their arrival is an
-addition.
+from the second, and a client sends the second step's commands, and the
+`:quarantined` flag, only to an atServer that lists `gate.quarantine`. Until
+the second step, `gate:show` answers a closed namespace without `settings` and
+`denied`; their arrival is an addition.
+
+*Amended 2027-01-01, because the ruling did not say how the first release
+answers what it leaves out:* in the first release `gate:deny` is not in the
+grammar, so it is answered with the invalid-syntax error, AT0003, like any
+unknown form; the AT0022 answers to a `deny` arrive with the second release.
+In [features/](features/), a scenario or Examples block tagged
+`@second-release` holds only from the second release, and so does any scenario
+that uses an open namespace, a denied atSign or a quarantine setting, tagged or
+not. As first ruled, D33 listed what the second release adds and not how the
+first answers it.
 
 Releasing everything together was considered, and so was building in this
 order without releasing until the second step is on trunk.

@@ -21,7 +21,8 @@ Feature: Namespace rules, and who sets them
                                              atSign-wide admitted set
     gate:deny:<ns>:<atSign>                  deny in an open <ns>
     gate:remove:<ns>:<atSign>                take out of <ns>'s admitted or
-                                             denied set
+                                             denied set; <ns> "*" means the
+                                             atSign-wide admitted set
     gate:show:<ns>                           <ns>'s rule and sets; "*" the
                                              atSign-wide admitted set
     gate:check:<ns>:<atSign>                 the verdict <atSign> gets in <ns>
@@ -31,6 +32,11 @@ Feature: Namespace rules, and who sets them
   empty, and the atServer lower-cases it. Notify commands between atServers are
   abbreviated to the fields a scenario turns on. A root enrollment holds
   "*:rw" and "__manage:rw".
+
+  The gate is released in two steps (decisions D33). A scenario or Examples
+  block tagged @second-release holds only from the second release, and so does
+  any scenario that uses an open namespace, a denied atSign or a quarantine
+  setting, tagged or not.
 
   Race: a rule or set change applies from the next exchange, on a connection
   already open too, two changes to one namespace's sets at once both take
@@ -71,6 +77,11 @@ Feature: Namespace rules, and who sets them
     Given namespace "chat" on @alice's atServer is closed, admitting only @bob
     When @bob's atServer sends "notify:id:2:@alice:msg.chat@bob"
     Then @alice's atServer answers "data:success"
+
+  Scenario: A notification of a public key from an atSign a closed namespace has not admitted is refused
+    Given namespace "chat" on @alice's atServer is closed, admitting only @bob
+    When @chuck's atServer sends "notify:id:25:@alice:public:news.chat@chuck"
+    Then @alice's atServer answers with the not-accepted error
 
   Scenario: An open namespace refuses an atSign denied there
     Given namespace "photos" on @alice's atServer is open, with @chuck denied
@@ -171,6 +182,7 @@ Feature: Namespace rules, and who sets them
     When the client sends "gate:show:chat"
     Then @alice's atServer answers with the rule and sets of "chat"
 
+  @second-release
   Scenario: A closed namespace answers its settings and both its sets
     Given namespace "photos" on @alice's atServer is open, with the limit 3, @bob admitted and @chuck denied
     And @alice's photos client has since sent "gate:rule:photos:closed"
@@ -311,6 +323,23 @@ Feature: Namespace rules, and who sets them
     When the client sends "gate:admit:*:@dave"
     Then @alice's atServer answers "data:success"
     And @dave is in @alice's atSign-wide admitted set
+
+  Scenario: A root enrollment takes an atSign out of the atSign-wide admitted set
+    Given @alice's client holds a root enrollment
+    And the client has sent "gate:admit:*:@dave"
+    And no rule covers "photos" on @alice's atServer, and no admissions are recorded on it
+    When the client sends "gate:remove:*:@dave"
+    Then @alice's atServer answers "data:success"
+    And @dave is not in @alice's atSign-wide admitted set
+    And "notify:id:26:@alice:pic.photos@dave" from @dave's atServer is answered with the not-accepted error
+
+  @impersonation
+  Scenario: An enrollment holding "*" without "__manage" may not take an atSign out of the atSign-wide admitted set
+    Given @alice's client is enrolled with "*:rw" only
+    And @dave is in @alice's atSign-wide admitted set
+    When the client sends "gate:remove:*:@dave"
+    Then @alice's atServer answers with the unauthorized error, AT0009
+    And @dave is still in @alice's atSign-wide admitted set
 
   Scenario: Under the ungated default, a namespace without a rule passes as today
     Given @alice's atSign has the ungated default
@@ -477,6 +506,7 @@ Feature: Namespace rules, and who sets them
     Then @alice's atServer answers "data:success"
     And @chuck is denied nowhere on @alice's atServer
 
+  @second-release
   Scenario Outline: Denying in a namespace that is not open is refused
     Given namespace "chat" on @alice's atServer is closed, admitting only @bob
     And namespace "photos" on @alice's atServer has no rule
@@ -525,10 +555,14 @@ Feature: Namespace rules, and who sets them
     Examples:
       | cap                                                 | full                                                | command                     | message                                                                                          |
       | 10,000 admitted atSigns in a namespace              | "chat" has 10,000 admitted                          | gate:admit:chat:@dave       | chat already admits 10000 atSigns, the most it may                                               |
-      | 10,000 denied atSigns in a namespace                | "photos" is open, with 10,000 denied                | gate:deny:photos:@dave      | photos already denies 10000 atSigns, the most it may                                             |
       | 10,000 atSigns in the atSign-wide admitted set      | @alice's atSign-wide admitted set holds 10,000      | gate:admit:*:@dave          | The atSign-wide admitted set already holds 10000 atSigns, the most it may                        |
       | 1,000 namespaces with a rule or recorded admissions | 1,000 namespaces have a rule or recorded admissions | gate:admit:x1001.chat:@dave | This atSign already has 1000 namespaces with a rule or recorded admissions, the most it may have |
       | 1,000 namespaces with a rule or recorded admissions | 1,000 namespaces have a rule or recorded admissions | gate:rule:x1001.chat:closed | This atSign already has 1000 namespaces with a rule or recorded admissions, the most it may have |
+
+    @second-release
+    Examples:
+      | cap                                  | full                                 | command                | message                                              |
+      | 10,000 denied atSigns in a namespace | "photos" is open, with 10,000 denied | gate:deny:photos:@dave | photos already denies 10000 atSigns, the most it may |
 
   Scenario: Admitting an atSign already admitted in a full namespace succeeds
     Given @alice's atServer allows 10,000 admitted atSigns in a namespace
