@@ -12,6 +12,17 @@ import 'package:at_base2e15/at_base2e15.dart';
 const String paramNameAtRequestType = 'at_rt';
 const String paramNameContentType = 'at_ct';
 
+const String _token = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+";
+const String _quotedString =
+    r'"(?:[\t \x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\t \x21-\x7e\x80-\xff])*"';
+
+/// One media type as RFC 9110 section 8.3.1 writes it, with any spaces or
+/// tabs around it.
+// NOTE spaces after a ';' are read only before a parameter, so that matching
+// takes time in proportion to the length.
+final RegExp _mediaType = RegExp('^[ \\t]*$_token/$_token'
+    '(?:[ \\t]*;(?:[ \\t]*$_token=(?:$_token|$_quotedString))?)*[ \\t]*\$');
+
 class AtServerHttpRequestHandler {
   final String currentAtSign;
   final AtKeyValueStore<String, AtData, AtMetaData?> keyValueStore;
@@ -48,7 +59,9 @@ class AtServerHttpRequestHandler {
             'Ignoring ${request.method} ${decodedPath ?? request.uri.path}'));
         request.response.statusCode = HttpStatus.methodNotAllowed;
         await request.response.close();
-      } else if (decodedPath == null || queryParameters == null) {
+      } else if (decodedPath == null ||
+          queryParameters == null ||
+          !_namesOneContentType(queryParameters)) {
         request.response.statusCode = HttpStatus.badRequest;
         await request.response.close();
       } else {
@@ -124,6 +137,12 @@ class AtServerHttpRequestHandler {
         await request.response.close();
       } catch (_) {}
     }
+  }
+
+  /// Whether the content type [queryParams] names, if any, is one media type.
+  bool _namesOneContentType(Map<String, String> queryParams) {
+    final String? named = queryParams[paramNameContentType];
+    return named == null || _mediaType.hasMatch(named);
   }
 
   /// Answers [request] as one for a record that is not stored.

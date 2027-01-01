@@ -100,8 +100,9 @@ ttl has passed, or that holds an expired enrollment's per-enrollment data
 answers `404`. Setting a ttb on a record that is already served therefore
 withholds it until the ttb has passed. A URI longer than 1000 characters
 answers `400`; otherwise a method other than `GET` answers `405`. A `GET` whose
-path or query does not decode answers `400`, and one the atServer fails to
-answer, its record unreadable among them, answers `500`.
+path or query does not decode, or whose `at_ct` is not one well-formed media
+type, answers `400`, and one the atServer fails to answer, its record
+unreadable among them, answers `500`.
 
 The path `/ws` is not a key: a request for it is upgraded to a WebSocket.
 
@@ -124,6 +125,11 @@ the key's name implies when read as a file path (`index.html.demo` is
 `application/octet-stream` for a binary value. So an `all` response is labelled
 JSON only when it passes `at_ct=application/json` or its key's name, read as a
 file path, names a `.json` file.
+
+`at_ct` is one media type, `type/subtype` with any parameters, as
+[RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#section-8.3.1) writes it. In
+a query string a `+` stands for a space, so `image/svg+xml` is sent as
+`at_ct=image/svg%2Bxml`. The answer's charset is always `utf-8`.
 
 A binary value is returned as its decoded bytes, and `at_rt=all` returns those
 bytes too, not JSON. Ask for its metadata separately with `at_rt=meta`.

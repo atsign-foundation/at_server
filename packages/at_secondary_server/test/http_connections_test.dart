@@ -341,6 +341,70 @@ void main() {
     expect(answer.status, 405, reason: answer.raw);
   });
 
+  test(
+      'An HTTP request naming a well-formed content type is answered with it',
+      () async {
+    await serve(httpMaxLimit: AtSecondaryConfig.http_max_limit);
+    final _Client client = await connect('http/1.1');
+    final _Answer unnamed = await client.get('/hello');
+    expect(
+        unnamed.raw, contains('\r\ncontent-type: text/plain; charset=utf-8'));
+
+    for (final (String atCt, String contentType) in [
+      ('image/png', 'image/png; charset=utf-8'),
+      ('application/ld%2Bjson', 'application/ld+json; charset=utf-8'),
+      ('text/html;%20charset=utf-8', 'text/html; charset=utf-8'),
+      ('text/plain;format=flowed', 'text/plain; format=flowed; charset=utf-8'),
+      ('text/plain;a=%22b%20c%22', 'text/plain; a="b c"; charset=utf-8'),
+      ('text/plain;a=%22b%5C%22%22', r'text/plain; a="b\""; charset=utf-8'),
+      ('text/plain;', 'text/plain; charset=utf-8'),
+      ('text/plain%20', 'text/plain; charset=utf-8'),
+    ]) {
+      final _Answer answer = await client.get('/hello?at_ct=$atCt');
+
+      expect([answer.status, answer.body], [200, 'hello'], reason: atCt);
+      expect(
+          answer.raw,
+          unnamed.raw.replaceFirst('content-type: text/plain; charset=utf-8',
+              'content-type: $contentType'),
+          reason: '$atCt sets the Content-Type and nothing else');
+    }
+  });
+
+  test(
+      'An HTTP request naming a content type that is not one well-formed media '
+      'type is answered 400', () async {
+    final _Store store = _Store();
+    AtSecondaryServerImpl.getInstance().keyValueStore = store;
+    await serve(httpMaxLimit: AtSecondaryConfig.http_max_limit);
+    final _Client client = await connect('http/1.1');
+
+    final List<String> answeredOtherwise = [];
+    for (final String query in [
+      'at_ct=',
+      'at_ct=x',
+      'at_ct=text/plain,text/html',
+      'at_ct=image/svg+xml',
+      'at_ct=text/plain;a',
+      'at_ct=text/plain;a=%22b',
+      'at_ct=text/pl%00ain',
+      'at_ct=text/plain%0A',
+      'at_ct=text/plain%0D',
+      'at_ct=text/plain;a=%22b%0A%22',
+      'at_ct=text/plain;a=%22b%0D%22',
+      'at_ct=text/plain;a=%22%C4%8A%22',
+      'at_rt=meta&at_ct=x',
+    ]) {
+      final _Answer answer = await client.get('/hello?$query');
+
+      if (answer.status != 400 || answer.body.isNotEmpty) {
+        answeredOtherwise.add(query);
+      }
+    }
+    expect(answeredOtherwise, isEmpty);
+    verifyZeroInteractions(store);
+  });
+
   test('An HTTP request the atServer cannot answer is answered 500', () async {
     final _Store store = _Store();
     when(() => store.get(any())).thenAnswer((_) async => _UnreadableData());
