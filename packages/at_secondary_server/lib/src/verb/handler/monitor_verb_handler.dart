@@ -174,8 +174,8 @@ class _MonitorFeed implements MonitorSink {
       if (!_takes(n)) {
         return;
       }
-      // NOTE before hold, so a push the connection is never written does not
-      // count toward its limit.
+      // NOTE before hold, so a push the enrollment may not read does not count
+      // toward the connection's limit.
       if (!_mayRead(n)) {
         _dropped(n, _notAuthorizedReason);
         return;
