@@ -14,6 +14,7 @@
   while it waited, and counts only the keys it removed.
 - fix: on Hive, when a write throws, the key's expiry is that of the
   record the box then holds, which can be the new one.
+- feat: `NotificationStatus` has a new value, `refused`.
 
 ## 5.4.0
 
