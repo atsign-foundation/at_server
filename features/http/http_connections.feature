@@ -133,7 +133,7 @@ Feature: The atServer bounds the HTTP connections it holds
       | at_ct=text/plain%0D             |
       | at_ct=text/plain;a=%22b%0A%22   |
       | at_ct=text/plain;a=%22b%0D%22   |
-      | at_ct=text/plain;a=%22%C4%8A%22 |
+      | at_ct=text/plain;a=%22%C5%81%22 |
       | at_rt=meta&at_ct=x              |
 
   Scenario: An HTTP request naming a content type of many empty parameters that ends outside a media type is answered 400

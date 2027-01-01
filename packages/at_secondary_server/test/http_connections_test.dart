@@ -392,7 +392,7 @@ void main() {
       'at_ct=text/plain%0D',
       'at_ct=text/plain;a=%22b%0A%22',
       'at_ct=text/plain;a=%22b%0D%22',
-      'at_ct=text/plain;a=%22%C4%8A%22',
+      'at_ct=text/plain;a=%22%C5%81%22',
       'at_rt=meta&at_ct=x',
     ]) {
       final _Answer answer = await client.get('/hello?$query');
