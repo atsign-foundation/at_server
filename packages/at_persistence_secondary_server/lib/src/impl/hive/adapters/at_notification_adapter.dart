@@ -166,6 +166,8 @@ class NotificationStatusAdapter extends TypeAdapter<NotificationStatus?> {
         return NotificationStatus.queued;
       case 3:
         return NotificationStatus.expired;
+      case 4:
+        return NotificationStatus.refused;
       default:
         return null;
     }
@@ -185,6 +187,9 @@ class NotificationStatusAdapter extends TypeAdapter<NotificationStatus?> {
         break;
       case NotificationStatus.expired:
         writer.writeByte(3);
+        break;
+      case NotificationStatus.refused:
+        writer.writeByte(4);
         break;
       default:
         break;

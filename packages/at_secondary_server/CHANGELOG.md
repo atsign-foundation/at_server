@@ -47,6 +47,7 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
