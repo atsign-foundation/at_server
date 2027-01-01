@@ -1,4 +1,8 @@
 # 3.24.0
+- ⚠️ BREAKING: `lookup:` answers a stored value that contains `atsign://` as
+  it is, and no longer follows it to another key. The
+  `lookup: depth_of_resolution` setting (environment:
+  `lookup_depth_of_resolution`) is gone; one still set is ignored.
 - fix: keys beginning `local:` are the atServer's own: `llookup:`, `lookup:`
   and `update:json` naming one answer AT0009, and `scan` lists none.
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
@@ -49,6 +53,7 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
