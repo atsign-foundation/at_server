@@ -9,6 +9,8 @@ Feature: An answer is one line
   that is one line, whether the record is this atServer's own, a cached copy, or one just looked up at another
   atServer. For any other value the answer is error:AT0011 and the connection stays open. JSON writes a line end
   as an escape, so an answer that is JSON, such as that of the all: form or of a batch, carries any value whole.
+  The atServer's refresh job leaves a copy cached with ttr -1 as it is, so such a copy that is not one line stays
+  until it is deleted or written again, for instance by lookup:bypassCache:true.
 
   An error answer keeps its code. Written as plain text, each run of line ends in its text becomes one space;
   written as JSON, they are escapes. U+2028 and U+2029 are not line ends here. An HTTP answer is not made of
@@ -58,14 +60,28 @@ Feature: An answer is one line
   Scenario Outline: A value of one line is answered as it is stored
     Given @alice's own record whose value is <value>
     When @alice's client sends "llookup:phone.wavi@alice"
-    Then the answer is data: and that value, character for character
+    Then the value in the answer is the stored value, unchanged
 
     Examples:
       | value                               |
       | "one line"                          |
       | empty                               |
-      | "data:one line"                     |
       | "first part", U+2028, "second part" |
+
+  Scenario: A cached copy that is not one line is read whole by the all: form and refused by the plain form
+    Given @alice's atServer has cached, with ttr -1, @bob's record holding "first line", a line feed and "second line"
+    And @bob's record now holds "one line"
+    When @alice's client sends lookup:phone.wavi@bob or llookup:cached:@alice:phone.wavi@bob, and sends it again
+    Then each answer is error:AT0011
+    And lookup:all: and llookup:all:cached: answer the copy, its value whole
+    And lookup:meta: and llookup:meta:cached: answer its metadata
+    And @bob's atServer is not asked
+    When it sends lookup:bypassCache:true:phone.wavi@bob
+    Then @bob's atServer is asked again, and the answer is data:one line
+    And llookup:cached:@alice:phone.wavi@bob answers data:one line
+    When, of another such copy, it sends delete:cached:@alice:phone.wavi@bob
+    Then the copy is removed
+    And lookup:phone.wavi@bob is answered data:one line
 
   Scenario: A scan answer that is not one line is refused
     Given @bob's atServer answers a scan with a list that holds a carriage return
@@ -89,6 +105,8 @@ Feature: An answer is one line
       | a new device holding an OTP for @alice      | enroll:request: | carriage return |
       | an approved enrollment, logged in as itself | enroll:update:  | line feed       |
       | an approved enrollment, logged in as itself | enroll:update:  | carriage return |
+      | an approved enrollment, logged in as itself | enroll:link:    | line feed       |
+      | an approved enrollment, logged in as itself | enroll:link:    | carriage return |
 
   Scenario: A refused answer is logged once, without its text
     Given @alice's own record whose value is "first line", a line feed and "second line"

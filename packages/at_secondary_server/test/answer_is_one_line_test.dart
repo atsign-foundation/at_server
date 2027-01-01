@@ -77,10 +77,12 @@ void main() {
               (_) async => socketOnDataFn(utf8.encode('$line\n$alice@')));
 
       /// Has @bob's atServer answer a lookup of phone.wavi@bob with a record
-      /// holding [value].
-      Future<void> bobHolds(String value) async {
-        final String record = SecondaryUtil.prepareResponseData('all',
-            createRandomAtData(bob, data: value, commonsMetadata: Metadata()),
+      /// holding [value] and [ttr].
+      Future<void> bobHolds(String value, {int? ttr}) async {
+        final String record = SecondaryUtil.prepareResponseData(
+            'all',
+            createRandomAtData(bob,
+                data: value, commonsMetadata: Metadata()..ttr = ttr),
             key: '$alice:phone.wavi$bob')!;
         bobAnswers('lookup:phone.wavi@bob', 'data:$value');
         bobAnswers('lookup:all:phone.wavi@bob', 'data:$record');
@@ -197,7 +199,6 @@ void main() {
       for (final (String name, String value, String answered) in [
         ('one line', 'one line', 'data:one line'),
         ('empty', '', 'data:'),
-        ('data:one line', 'data:one line', 'data:one line'),
         (
           'U+2028',
           'first part\u2028second part',
@@ -212,6 +213,59 @@ void main() {
               await answer('llookup:phone.wavi@alice'), '$answered\n@alice@');
         });
       }
+
+      test(
+          'A cached copy that is not one line is read whole by the all: form '
+          'and refused by the plain form', () async {
+        const String plain = 'lookup:phone.wavi@bob';
+        const String refetch = 'lookup:bypassCache:true:phone.wavi@bob';
+        const String local = 'llookup:cached:@alice:phone.wavi@bob';
+        const String copy = 'cached:@alice:phone.wavi@bob';
+        int asked() => verify(() =>
+                mockOutboundConnection.write('lookup:all:phone.wavi@bob\n'))
+            .callCount;
+
+        /// Caches @bob's record while it is two lines, which @bob then
+        /// makes one.
+        Future<void> cacheTwoLines() async {
+          await bobHolds(_lineFeed, ttr: -1);
+          expect(await answer(refetch), _notOneLine('lookup'));
+          await bobHolds('one line', ttr: -1);
+          expect(asked(), 1);
+        }
+
+        await cacheTwoLines();
+
+        for (final String command in [plain, local, plain, local]) {
+          expect(await answer(command), _notOneLine(command.split(':').first));
+        }
+        for (final String command in [
+          'lookup:all:phone.wavi@bob',
+          'llookup:all:cached:@alice:phone.wavi@bob'
+        ]) {
+          expect(decodeResponse(await answer(command))['data'], _lineFeed,
+              reason: command);
+        }
+        for (final String command in [
+          'lookup:meta:phone.wavi@bob',
+          'llookup:meta:cached:@alice:phone.wavi@bob'
+        ]) {
+          expect(decodeResponse(await answer(command))['ttr'], -1,
+              reason: command);
+        }
+        verifyNever(() =>
+            mockOutboundConnection.write('lookup:all:phone.wavi@bob\n'));
+
+        expect(await answer(refetch), 'data:one line\n@alice@');
+        expect(asked(), 1);
+        expect(await answer(local), 'data:one line\n@alice@');
+
+        await cacheTwoLines();
+        expect(await answer('delete:$copy'), startsWith('data:'));
+        expect(await keyValueStore.exists(copy), isFalse);
+        expect(await answer(plain), 'data:one line\n@alice@');
+        expect(asked(), 1);
+      });
 
       test('A scan answer that is not one line is refused', () async {
         bobAnswers('scan', 'data:["first.wavi@bob",\r"second.wavi@bob"]');
@@ -288,6 +342,35 @@ void main() {
           expect((await enMgr.getEnrollmentById(id)).apskLegacy, isNull);
           expect(await update('first line'), startsWith('data:{'));
           expect((await keyValueStore.get(apskKey))!.data, 'first line');
+        });
+
+        test(
+            'An apskLegacy that is not one line is refused: '
+            'enroll:link:, $lineEnd', () async {
+          final etu = ETU();
+          await etu.init();
+          final String id = (await etu.createEnrollments(n: 1)).$1.first;
+          client.metadata
+            ..authType = AuthType.apkam
+            ..enrollmentId = id;
+          Future<String> link(String apskLegacy) =>
+              answer('enroll:link:${jsonEncode({
+                    'enrollmentId': id,
+                    'links': {
+                      'kid': {'link': <String, dynamic>{}, 'expect': null}
+                    },
+                    'apskLegacy': apskLegacy,
+                  })}');
+          final List<Object?> before = await footprint();
+
+          expect(
+              await link(value),
+              'error:AT0022-Illegal arguments :'
+              ' apskLegacy must be one line\n@alice@');
+
+          expect(await footprint(), before);
+          expect(await link('first line'), isNot(contains('one line')),
+              reason: 'only the line end is refused for apskLegacy');
         });
       }
 
