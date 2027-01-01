@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:at_commons/at_commons.dart' show AppMetadata, PublicKeyHash;
+import 'package:at_commons/at_commons.dart'
+    show AppMetadata, Metadata, PublicKeyHash;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_persistence_secondary_server/hive.dart';
 import 'package:at_persistence_secondary_server/sqlite.dart';
@@ -444,6 +445,114 @@ void main() {
         expect(record['metaData']['ttr'], 10);
         expect(DateTime.parse(record['metaData']['updatedAt']),
             DateTime.utc(2026, 12, 1));
+      });
+    });
+
+    onEachStore(() {
+      group('Given a stored record with every metadata field an update can set',
+          () {
+        final AppMetadata appMetadata =
+            AppMetadata(providerId: 'p', additional: {'note': 'old'});
+        final DateTime assertedUpdatedAt = DateTime.utc(2026, 1, 2);
+        // NOTE immutable is false: an immutable record takes no update.
+        final Map<String, Object?> stored = {
+          'ttl': 600000,
+          'ttb': 1,
+          'ttr': 10,
+          'ccd': true,
+          'createdAt': DateTime.utc(2026, 1, 1),
+          'expiresAt': DateTime.utc(2099, 1, 1),
+          'availableAt': DateTime.utc(2026, 1, 3),
+          'dataSignature': 'signature',
+          'isBinary': true,
+          'isEncrypted': true,
+          'sharedKeyEnc': 'sharedkey',
+          'pubKeyCS': 'checksum',
+          'pubKeyHash': PublicKeyHash('hash', 'sha256').toJson(),
+          'encoding': 'base64',
+          'encKeyName': 'keyname',
+          'encAlgo': 'algorithm',
+          'ivNonce': 'nonce',
+          'skeEncKeyName': 'skekeyname',
+          'skeEncAlgo': 'skealgorithm',
+          'immutable': false,
+          'appMetadata': appMetadata.toJson(),
+        };
+
+        /// [stored], but for the two flags an update sets to false when it
+        /// does not name them.
+        final Map<String, Object?> afterUpdate = {
+          ...stored,
+          'isBinary': false,
+          'isEncrypted': false,
+        };
+
+        Map<String, Object?> statable(AtMetaData metaData) => {
+              'ttl': metaData.ttl,
+              'ttb': metaData.ttb,
+              'ttr': metaData.ttr,
+              'ccd': metaData.isCascade,
+              'createdAt': metaData.createdAt?.toUtc(),
+              'expiresAt': metaData.expiresAt?.toUtc(),
+              'availableAt': metaData.availableAt?.toUtc(),
+              'dataSignature': metaData.dataSignature,
+              'isBinary': metaData.isBinary,
+              'isEncrypted': metaData.isEncrypted,
+              'sharedKeyEnc': metaData.sharedKeyEnc,
+              'pubKeyCS': metaData.pubKeyCS,
+              'pubKeyHash': metaData.pubKeyHash?.toJson(),
+              'encoding': metaData.encoding,
+              'encKeyName': metaData.encKeyName,
+              'encAlgo': metaData.encAlgo,
+              'ivNonce': metaData.ivNonce,
+              'skeEncKeyName': metaData.skeEncKeyName,
+              'skeEncAlgo': metaData.skeEncAlgo,
+              'immutable': metaData.immutable,
+              'appMetadata': metaData.appMetadata?.toJson(),
+            };
+
+        late int version;
+
+        setUp(() async {
+          await store('update:ttl:600000:ttb:1:ttr:10:ccd:true'
+              ':cAt:2026-01-01T00:00:00.000Z'
+              ':uAt:2026-01-02T00:00:00.000Z'
+              ':eAt:2099-01-01T00:00:00.000Z'
+              ':aAt:2026-01-03T00:00:00.000Z'
+              ':dataSignature:signature:isBinary:true:isEncrypted:true'
+              ':sharedKeyEnc:sharedkey:pubKeyCS:checksum'
+              ':pubKeyHash:hash:hashingAlgo:sha256:encoding:base64'
+              ':encKeyName:keyname:encAlgo:algorithm:ivNonce:nonce'
+              ':skeEncKeyName:skekeyname:skeEncAlgo:skealgorithm'
+              ':immutable:false'
+              ':appMetadata:${Metadata.encodeAppMetadata(appMetadata)}'
+              ':$phone 123');
+          final AtMetaData metaData =
+              (await keyValueStore.get(phone))!.metaData!;
+          expect(statable(metaData), stored, reason: 'precondition');
+          expect(metaData.updatedAt!.toUtc(), assertedUpdatedAt,
+              reason: 'precondition');
+          version = metaData.version!;
+        });
+
+        Future<void> expectOnlyValueNamed(String command) async {
+          expect(await answerTo(command), commitId, reason: command);
+
+          final AtData record = (await keyValueStore.get(phone))!;
+          expect(record.data, '456');
+          expect(record.metaData!.version, version + 1);
+          expect(statable(record.metaData!), afterUpdate);
+          expect(record.metaData!.updatedAt!.isAfter(assertedUpdatedAt), isTrue,
+              reason: 'updatedAt is the time of this update');
+        }
+
+        test(
+            'when update:expect with its version names only a value, then its metadata is left as an update without expect leaves it',
+            () => expectOnlyValueNamed('update:expect:$version:$phone 456'));
+
+        test(
+            'when an update without expect names only a value, then every field is kept but isBinary and isEncrypted, which become false',
+            () => expectOnlyValueNamed('update:$phone 456'));
       });
     });
   });
