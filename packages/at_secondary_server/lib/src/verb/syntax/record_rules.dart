@@ -113,6 +113,9 @@ void readSyncFrom(CommandReader reader) {
 /// `batch`.
 void readBatch(CommandReader reader) {
   reader.expect('batch:');
+  if (reader.takeLeading('abortOnFailure')) {
+    reader.fields['abortOnFailure'] = 'abortOnFailure';
+  }
   reader.takeJson('json', opening: '[');
 }
 

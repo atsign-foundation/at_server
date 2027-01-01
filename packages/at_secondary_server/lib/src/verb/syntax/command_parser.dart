@@ -82,7 +82,7 @@ enum CommandVerb {
   ]),
   syncFrom('sync:from', readSyncFrom,
       ['from_commit_seq', 'limit', 'skipDeletesUntil', 'regex']),
-  batch('batch:', readBatch, ['json']),
+  batch('batch:', readBatch, ['abortOnFailure', 'json']),
   enroll('enroll:', readEnroll,
       ['operation', 'force', 'listNamespace', 'enrollParams']),
   otp('otp:', readOtp, ['operation', 'otp', 'ttl']),

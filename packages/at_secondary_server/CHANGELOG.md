@@ -1,4 +1,7 @@
 # 3.24.0
+- feat: `batch:abortOnFailure:` stops a batch at its first failure and
+  answers each later entry as skipped; `info` lists `batch.abortOnFailure`.
+  Requires at_commons 5.28.0.
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.

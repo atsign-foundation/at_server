@@ -40,6 +40,7 @@ final Map<String, String> spellings = {
     'sha512', 'privatekey:at_pkam_publickey', 'force', 'low', 'medium', 'high',
     'privatekey:at_secret', 'meta', 'all', 'update', 'delete', 'text', 'key',
     'latest', 'eph', 'strict', 'selfNotifications', 'multiplexed', 'spp',
+    'abortOnFailure',
   ])
     text.toLowerCase(): text
 };
@@ -189,7 +190,9 @@ final String syncFrom =
     '${element('skipDeletesUntil', field('skipDeletesUntil', number))}'
     '${optional(':$syncRegex')}';
 
-final String batch = 'batch:${field('json', jsonArray)}';
+final String batch = 'batch:'
+    '${optional('${spelt('abortOnFailure', word('abortOnFailure'))}:')}'
+    '${field('json', jsonArray)}';
 
 final String operation = spelt('operation', words(['update', 'delete']));
 final String notifyText = '${word(':messageType:')}'

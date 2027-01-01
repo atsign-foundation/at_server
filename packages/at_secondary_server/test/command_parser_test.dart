@@ -370,6 +370,14 @@ final Map<CommandVerb, Map<String, Map<String, String>>> accepted = {
       'json': '[{"id":1,"command":"scan"}]',
     },
     'batch: []': {'json': ' []'},
+    'batch:abortOnFailure:[1]': {
+      'abortOnFailure': 'abortOnFailure',
+      'json': '[1]',
+    },
+    'batch:ABORTONFAILURE: []': {
+      'abortOnFailure': 'abortOnFailure',
+      'json': ' []',
+    },
   },
   CommandVerb.enroll: {
     'enroll:request:{"a":1}': {
@@ -666,6 +674,12 @@ final Map<CommandVerb, List<String>> refused = {
     'batch:',
     'batch:x',
     'batch:{"id":1}',
+    'batch:abortOnFailure:',
+    'batch:abortOnFailure[]',
+    'batch: abortOnFailure:[]',
+    'batch:stopOnFailure:[]',
+    'batch:abortOnFa\u0131lure:[]',
+    'batch:abortOnFailure:abortOnFailure:[]',
     for (final end in lineTerminators) 'batch:[$end]',
   ],
   CommandVerb.enroll: [

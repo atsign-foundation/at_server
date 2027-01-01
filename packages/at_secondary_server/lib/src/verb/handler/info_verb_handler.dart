@@ -49,6 +49,11 @@ class InfoVerbHandler extends AbstractVerbHandler {
       'status': InfoFeatureStatus.beta,
       'description': 'otp:delete: delete an OTP, or the SPP',
     },
+    {
+      'name': InfoFeature.batchAbortOnFailure,
+      'status': InfoFeatureStatus.ga,
+      'description': 'abortOnFailure: a batch stops at its first failure',
+    },
   ];
   static int? approximateStartTimeMillis;
 

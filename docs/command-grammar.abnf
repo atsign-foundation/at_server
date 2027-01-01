@@ -228,7 +228,8 @@ sync-regex  = <1*any that does not begin "limit:" or "skipDeletesUntil:">       
                                          ; error, never a regular expression; "limit" with no ":" after it
                                          ; is one
 
-batch       = %s"batch:" entries
+batch       = %s"batch:" [ abort-on-failure ":" ] entries
+abort-on-failure = "abortOnFailure"      ; => abortOnFailure, as spelt here
 entries     = json-array                 ; => json
 
 
