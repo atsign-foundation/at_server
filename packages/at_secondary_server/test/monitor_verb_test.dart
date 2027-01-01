@@ -16,6 +16,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
+import 'telemetry_test_support.dart';
 import 'test_utils.dart';
 
 void main() {
@@ -36,8 +37,7 @@ void main() {
       () {
     test('A test to verify monitor verb writes all notifications', () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -72,8 +72,7 @@ void main() {
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
       verbParams[AtConstants.regex] = 'wavi';
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -121,8 +120,7 @@ void main() {
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
       verbParams[AtConstants.regex] = 'wavi';
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -155,8 +153,7 @@ void main() {
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
       verbParams[AtConstants.regex] = 'wavi';
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -471,9 +468,7 @@ void main() {
       var mvp = getVerbParam('monitor:selfNotifications');
 
       DummyInboundConnection pkamMC = DummyInboundConnection();
-      pkamMC.metaData.authType = AuthType.pkamLegacy;
-      pkamMC.metaData.isAuthenticated = true;
-      pkamMC.metaData.authType = AuthType.cram;
+      await legacyPkam(pkamMC);
       pkamMC.metaData.sessionID = 'legacy_pkam_monitor_session';
       await MonitorVerbHandler(keyValueStore, notificationManager)
           .processVerb(Response(), mvp, pkamMC);
@@ -484,6 +479,7 @@ void main() {
         {"app_2_namespace": "rw"},
         autoApprove: false,
       );
+      await notificationManager.monitorsIdle;
 
       var notificationJson = jsonDecode(
           pkamMC.lastWrittenData!.replaceAll('notification:', '').trim());
@@ -650,8 +646,7 @@ void main() {
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
       verbParams[AtConstants.regex] = '[';
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await expectLater(
@@ -695,8 +690,7 @@ void main() {
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
       verbParams[AtConstants.monitorSelfNotifications] = 'selfNotifications';
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -743,8 +737,7 @@ void main() {
         'A test to verify received notification is written to monitor connection invoking callback method',
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -791,8 +784,7 @@ void main() {
         'A test to verify sent notification is not written to monitor connection',
         () async {
       HashMap<String, String?> verbParams = HashMap<String, String?>();
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       MonitorVerbHandler monitorVerbHandler =
           MonitorVerbHandler(keyValueStore, notificationManager);
       await monitorVerbHandler.processVerb(
@@ -858,8 +850,7 @@ void main() {
           MonitorVerbHandler(keyValueStore, notificationManager);
       HashMap<String, String?> verbParams =
           monitorVerbHandler.parse(monitorCommand);
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       await monitorVerbHandler.processVerb(
           Response(), verbParams, inboundConnection);
 
@@ -909,8 +900,7 @@ void main() {
           MonitorVerbHandler(keyValueStore, notificationManager);
       HashMap<String, String?> verbParams =
           monitorVerbHandler.parse(monitorCommand);
-      inboundConnection.metaData.isAuthenticated = true;
-      inboundConnection.metaData.authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       await monitorVerbHandler.processVerb(
           Response(), verbParams, inboundConnection);
 
@@ -942,9 +932,7 @@ void main() {
 
   group('monitors', () {
     test('are never given an expired notification', () async {
-      inboundConnection.metaData
-        ..isAuthenticated = true
-        ..authType = AuthType.cram;
+      await legacyPkam(inboundConnection);
       final monitor = MonitorVerbHandler(keyValueStore, notificationManager);
       await monitor.processVerb(Response(), HashMap(), inboundConnection);
       AtNotification received(String id, DateTime expiresAt) =>

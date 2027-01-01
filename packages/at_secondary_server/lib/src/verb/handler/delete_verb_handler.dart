@@ -91,7 +91,6 @@ class DeleteVerbHandler extends ChangeVerbHandler {
       InboundConnection atConnection,
       String typedKey,
       DateTime? deletedAt) async {
-    await super.processVerb(response, verbParams, atConnection);
     // NOTE the keystore's own fold, not a copy of it: the checks below decide
     // by string equality against this value.
     final String keyToDelete = canonicalAtKey(typedKey);

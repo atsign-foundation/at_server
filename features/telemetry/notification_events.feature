@@ -56,8 +56,8 @@ Feature: An atServer with telemetry on reports what becomes of notifications
   new enrollment's id but is not that device; it is not listed.
 
   Scenario: A received notification lists each device it was written to once
-    Given monitor connections as enrollment e1, as enrollment e1 again, as enrollment e2, and by CRAM
-    When @bob's atServer delivers a notification all four may read
+    Given monitor connections as enrollment e1, as enrollment e1 again and as enrollment e2
+    When @bob's atServer delivers a notification all three may read
     Then notification.received has push_count 2
     And pushed_to is [{"atsign.enrollment.id": e1}, {"atsign.enrollment.id": e2}]
     And atsign.keys is ["@alice:phone.wavi@bob"]

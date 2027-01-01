@@ -34,11 +34,14 @@ void main() {
   final List<_Client> clients = <_Client>[];
   AtSecondaryContext? priorContext;
   int at = DateTime.now().millisecondsSinceEpoch;
+  late String everything;
 
   setUpAll(() async => await verbTestsSetUpAll());
 
   setUp(() async {
     await verbTestsSetUp();
+    everything =
+        await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     priorContext = AtSecondaryServerImpl.getInstance().serverContext;
     AtSecondaryServerImpl.getInstance().serverContext = AtSecondaryContext()
       ..inboundMaxUnsentBytes = limit;
@@ -74,7 +77,7 @@ void main() {
   /// atProtocol/1.0, or by WebSocket upgrading /ws over http/1.1. Returns
   /// the client once it has the @ prompt, failing with [unprompted] if it
   /// never arrives, with the atServer's side of the connection,
-  /// authenticated by CRAM.
+  /// logged in under an enrollment for every namespace.
   Future<(_Client, InboundConnection)> connect(
       {required bool webSocket, required String unprompted}) async {
     final Set<InboundConnection> before =
@@ -104,7 +107,8 @@ void main() {
     await _until(() => client.prompted, reason: unprompted);
     (server.metaData as InboundConnectionMetadata)
       ..isAuthenticated = true
-      ..authType = AuthType.cram;
+      ..authType = AuthType.apkam
+      ..enrollmentId = everything;
     return (client, server);
   }
 

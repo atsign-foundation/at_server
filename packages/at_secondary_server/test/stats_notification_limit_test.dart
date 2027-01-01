@@ -7,6 +7,7 @@ import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_manager.dart';
+import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/server/server_context.dart';
 import 'package:at_secondary/src/verb/handler/monitor_verb_handler.dart';
@@ -58,9 +59,11 @@ void main() {
     final InboundConnectionImpl server = atServer.inboundConnectionManager
         .createSocketConnection(serverSide,
             sessionId: 'session-${++sessions}') as InboundConnectionImpl;
-    server.metaData
+    (server.metaData as InboundConnectionMetadata)
       ..isAuthenticated = true
-      ..authType = AuthType.cram;
+      ..authType = AuthType.apkam
+      ..enrollmentId =
+          await createAndPersistAnEnrollment('chat', 'desk', {'*': 'rw'});
     server.acceptRequests((String command, InboundConnection c) async {});
     final List<int> received = <int>[];
     final StreamSubscription<Uint8List> subscription =
