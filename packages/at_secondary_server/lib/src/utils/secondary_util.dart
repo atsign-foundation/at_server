@@ -120,14 +120,15 @@ class SecondaryUtil {
         DateTime.now().millisecondsSinceEpoch;
   }
 
-  /// Throws the [KeyNotFoundException] a read of a [key] that is not stored
-  /// throws, when [atData], read from [key], has passed its ttl.
+  /// Throws [KeyNotFoundException], worded as for a key that is not stored,
+  /// when [atData] has passed its ttl.
+  ///
+  /// [atData] is the record read from [key]; a null one, or one with no expiry,
+  /// returns normally.
   static void refuseExpired(String key, AtData? atData) {
     if (hasExpired(atData?.metaData)) {
       throw KeyNotFoundException(
-          '${key.toLowerCase()} does not exist in keystore',
-          intent: Intent.fetchData,
-          exceptionScenario: ExceptionScenario.keyNotFound);
+          '${key.toLowerCase()} does not exist in keystore');
     }
   }
 

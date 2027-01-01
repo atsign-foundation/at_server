@@ -327,6 +327,19 @@ void main() {
           }
         });
       });
+
+      group('Given an expired record looked up in capitals', () {
+        test(
+            'when its client sends llookup, then the AT0015 names the key in'
+            ' lower case', () async {
+          expect(
+              await answerTo('llookup:public:Offer@alice', aliceClient()),
+              allOf(
+                  startsWith('error:AT0015-'),
+                  contains(
+                      ': public:offer@alice does not exist in keystore\n')));
+        });
+      });
     });
   }
 

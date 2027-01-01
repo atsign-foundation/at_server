@@ -7,7 +7,8 @@
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
 - fix: `lookup:` and `llookup:` answer AT0015 for a record whose ttl has
-  passed, whether or not the atServer has removed it yet.
+  passed. Until the atServer removed such a record, they used to answer
+  `data:null`, or its value to the owner's `lookup:`.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from

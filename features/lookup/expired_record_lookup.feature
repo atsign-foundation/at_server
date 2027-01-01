@@ -5,12 +5,15 @@ Feature: A lookup of a record whose ttl has passed is answered as a lookup of a 
   atServer has removed it yet. A peer's connection stays open after that
   answer, as it does after any other AT0015.
 
-  Races: the answer does not depend on whether the atServer has removed the
-  record yet.
+  Races: in the millisecond a record expires, a lookup of it, still stored, is
+  answered as before it expired; from the next millisecond it is answered
+  AT0015, whether or not the atServer has removed the record, and a lookup
+  never answers AT0015 for a record the removal of expired records would leave.
   Replay: a lookup authenticates nothing, and a resent one gets the answer the
-  record's state gives then. No lookup removes a record because its ttl has
-  passed; features/enrollment/expired_enrollment_data.feature says what a
-  lookup of an expired enrollment's own data does.
+  record's state gives then. A lookup does not remove any of this feature's
+  records for having passed its ttl. A lookup of an expired enrollment's own
+  data does remove that enrollment, as
+  features/enrollment/expired_enrollment_data.feature says.
   DoS: a comparison of the clock with a record already read.
   Forgery: a record past its ttl is only withheld, so nothing another party
   wrote is answered in its place.
