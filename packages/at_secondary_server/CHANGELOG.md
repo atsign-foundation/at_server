@@ -57,6 +57,9 @@
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
 - feat: `stats:11` counts refused notifications under `refused`.
+- feat: a notification that the recipient's atServer refuses with AT0033,
+  AT0034 or AT0035 is not sent again: `notify:status` answers `refused`, and
+  telemetry reports `notification.refused`.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with

@@ -674,9 +674,9 @@ class PerAtSignNotifSender {
     Duration delay = initialDelay;
     bool warned = false;
     while (true) {
-      // Delivery is retried until it succeeds, the notification expires or
-      // the atSign is not in the directory, so a closed manager must break
-      // the loop explicitly:
+      // Delivery is retried until it succeeds, the recipient's gate refuses
+      // it, the notification expires or the atSign is not in the directory,
+      // so a closed manager must break the loop explicitly:
       // otherwise every undelivered notification keeps retrying past
       // server shutdown, against a keystore that `stop()` closes right
       // after us.
@@ -733,6 +733,22 @@ class PerAtSignNotifSender {
           throw Exception('Unexpected response $notifyResponse');
         }
       } catch (e) {
+        if (e is NotAcceptedException ||
+            e is QuarantineLimitException ||
+            e is QuarantineSizeException) {
+          logger.warning('$atSign refused notification ${n.id}'
+              ' (${sanitiseForLogging(n.notification ?? '')}) - giving up on'
+              ' it: ${sanitiseForLogging('$e')}');
+          n.notificationStatus = NotificationStatus.refused;
+          notifMgr.telemetry.settled(n);
+          try {
+            await notifMgr.updateStatus(n);
+          } catch (e) {
+            logger.warning(
+                'Exception $e while setting status refused on ${n.id}');
+          }
+          return;
+        }
         String cause = '$e';
         try {
           await notifMgr.notifyConnectionsPool.secondaryAddressFinder
