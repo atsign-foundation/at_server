@@ -54,8 +54,9 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
-- fix: `scan:@<atSign>` lists the names the connection may look up; an answer
-  from that atSign's atServer that is not a list of names is an error, AT0011.
+- fix: `scan:@<atSign>` lists the names the connection may look up; a `data:`
+  answer from that atSign's atServer that is not a list of names is an error,
+  AT0011.
 - feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0
