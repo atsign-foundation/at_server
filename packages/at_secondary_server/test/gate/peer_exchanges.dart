@@ -4,10 +4,14 @@ import 'package:at_secondary/src/exception/global_exception_handler.dart';
 import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/delete_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_list_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/notify_status_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/proxy_lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/scan_verb_handler.dart';
+import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart' show AuthType;
 import 'package:test/test.dart';
 
@@ -48,12 +52,28 @@ AbstractVerbHandler _handlerOf(String command) {
   if (command.startsWith('notify:list')) {
     return NotifyListVerbHandler(keyValueStore, notificationManager);
   }
+  if (command.startsWith('notify:status')) {
+    return NotifyStatusVerbHandler(keyValueStore, notificationManager);
+  }
   if (command.startsWith('notify:')) {
     return NotifyVerbHandler(keyValueStore, notificationManager);
   }
   if (command.startsWith('scan')) {
     return ScanVerbHandler(
         keyValueStore, mockOutboundClientManager, cacheManager);
+  }
+  if (command.startsWith('update:')) {
+    return UpdateVerbHandler(
+        keyValueStore, statsNotificationService, notificationManager, alice);
+  }
+  if (command.startsWith('delete:')) {
+    return DeleteVerbHandler(
+        keyValueStore, statsNotificationService, notificationManager);
+  }
+  if (command.startsWith('plookup:')) {
+    return ProxyLookupVerbHandler(
+        keyValueStore, mockOutboundClientManager, cacheManager,
+        accessLog: atAccessLog);
   }
   return LookupVerbHandler(
       keyValueStore, mockOutboundClientManager, cacheManager, enMgr,
@@ -68,6 +88,15 @@ Future<String?> answerOn(
 /// What [other]'s atServer is answered with when it sends [command].
 Future<String?> answerTo(Atsign other, String command) =>
     answerOn(RecordingConnection.ofPeer(other), command);
+
+/// What one of this atSign's own clients is answered when it sends [command].
+Future<String?> answerToClient(String command) =>
+    answerOn(RecordingConnection.ofOwnClient(), command);
+
+/// The error code one of this atSign's own clients is refused with when it
+/// sends [command].
+Future<String?> refusalToClient(String command) =>
+    refusalOn(RecordingConnection.ofOwnClient(), command);
 
 /// The error code [command] is refused with on [connection].
 Future<String?> refusalOn(

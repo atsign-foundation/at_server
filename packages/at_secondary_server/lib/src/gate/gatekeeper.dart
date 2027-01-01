@@ -218,6 +218,26 @@ class Gatekeeper {
     }
   }
 
+  /// Lets this atSign's own exchange with [other] about [atKey] go ahead, or
+  /// throws [NotAcceptedException].
+  void requireReaches(String atKey, Atsign other) {
+    if (!admits(atKey, other)) {
+      throw NotAcceptedException(
+          "This atSign's gate does not let it reach $other there");
+    }
+  }
+
+  /// Whether there is any namespace in which this atSign's own exchanges reach
+  /// [other].
+  bool reachesAnywhere(Atsign other) =>
+      _default == GateDefault.ungated || _isAdmittedSomewhere(other);
+
+  /// Whether the gate refuses no exchange: its default is ungated and it has no
+  /// rule.
+  bool get refusesNothing =>
+      _default == GateDefault.ungated &&
+      !_entries.values.any((entry) => entry is ClosedRule);
+
   /// Switches the default.
   Future<void> setDefault(GateDefault mode) => _writes.protect(
       () => _commit((store) => store.putDefault(mode), () => _default = mode));

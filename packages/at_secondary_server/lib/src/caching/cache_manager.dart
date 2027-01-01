@@ -6,6 +6,7 @@ import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dar
 import 'package:at_secondary/src/connection/outbound/outbound_client.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:meta/meta.dart';
@@ -137,6 +138,9 @@ class AtCacheManager {
   ///     delete any `cached:public:` copy (except for encryption public keys,
   ///     which are cached with a ttr of -1)
   ///
+  /// Throws [NotAcceptedException], before connecting, when this atSign's gate
+  /// does not reach the owner of a `cached:@myAtSign:` key there.
+  ///
   /// Note: This method will always use the lookup operation 'all', so that it can fully update the cache.
   Future<AtData?> remoteLookUp(String cachedKeyName,
       {bool maintainCache = false}) async {
@@ -156,6 +160,11 @@ class AtCacheManager {
             await _remoteLookUp('all:$remoteKeyName', handshakeRequired: false);
       } else if (cachedKeyName.startsWith('cached:$atSign')) {
         remoteKeyName = cachedKeyName.replaceAll('cached:$atSign:', '');
+        final Atsign owner =
+            remoteKeyName.substring(remoteKeyName.indexOf('@')).toAtsign();
+        AtSecondaryServerImpl.getInstance()
+            .gatekeeper
+            .requireReaches(remoteKeyName, owner);
         remoteResponse =
             await _remoteLookUp('all:$remoteKeyName', handshakeRequired: true);
       } else {

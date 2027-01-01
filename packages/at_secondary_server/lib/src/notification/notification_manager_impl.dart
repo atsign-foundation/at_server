@@ -4,10 +4,12 @@ import 'dart:math' show min;
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/notification/monitor_sink.dart';
 import 'package:at_secondary/src/notification/notification_key_length.dart';
 import 'package:at_secondary/src/notification/notify_connection_pool.dart';
 import 'package:at_secondary/src/notification/reserved_namespace.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/record_locks.dart';
@@ -203,6 +205,9 @@ class NotificationManager {
   /// Persists the notification, or holds it only in memory when
   /// [ephemeral], and calls [enqueue]. [explicitExpiry] marks an expiry the
   /// client set, which is forwarded as given to atServers that take it.
+  ///
+  /// A notification for another atSign that this atSign's gate does not reach
+  /// is dropped, neither held nor sent.
   Future<void> notify(AtNotification n,
       {bool ephemeral = false,
       bool explicitExpiry = false,
@@ -215,6 +220,13 @@ class NotificationManager {
     if (reserved != null) {
       logger.warning('Not queuing notification ${n.id} for ${n.toAtSign}:'
           ' it uses reserved namespace ${sanitiseForLogging(reserved)}');
+      return;
+    }
+    if (n.type == NotificationType.sent &&
+        !_gatekeeper.admits(n.notification ?? '', n.toAtSign!.toAtsign())) {
+      logger.warning('Not queuing notification ${n.id}'
+          ' (${sanitiseForLogging(n.notification ?? '')}) for ${n.toAtSign}:'
+          " this atSign's gate does not reach it there");
       return;
     }
 
@@ -264,6 +276,9 @@ class NotificationManager {
       n.type == NotificationType.sent
           ? reservedNamespaceOfNotification(n.notification ?? '')
           : null;
+
+  static Gatekeeper get _gatekeeper =>
+      AtSecondaryServerImpl.getInstance().gatekeeper;
 
   Future<List<AtNotification>> getUndelivered() async {
     return await getFilteredSorted(
@@ -674,7 +689,7 @@ class PerAtSignNotifSender {
     Duration delay = initialDelay;
     bool warned = false;
     while (true) {
-      // Delivery is retried until it succeeds, the recipient's gate refuses
+      // Delivery is retried until it succeeds, either atSign's gate refuses
       // it, the notification expires or the atSign is not in the directory,
       // so a closed manager must break the loop explicitly:
       // otherwise every undelivered notification keeps retrying past
@@ -701,6 +716,11 @@ class PerAtSignNotifSender {
           return;
         }
 
+        // The gate may have changed since the notification was queued.
+        if (!_gateReachesRecipientOf(n)) {
+          return await _endAsNotReached(n);
+        }
+
         //   get outbound client and send notify command
         var outBoundClient =
             await notifMgr.notifyConnectionsPool.getOutboundClient(atSign);
@@ -714,6 +734,11 @@ class PerAtSignNotifSender {
         };
         var notifyCommandBody =
             notifMgr.prepareNotifyCommandBody(n, peerFeatures: peerFeatures);
+        // NOTE asked again, with nothing awaited before the send: the gate may
+        // have changed while the recipient's atServer was being connected to.
+        if (!_gateReachesRecipientOf(n)) {
+          return await _endAsNotReached(n);
+        }
         var notifyResponse = await outBoundClient.notify(notifyCommandBody);
         // if response was data:success - great, we're done!
         if (notifyResponse == 'data:success') {
@@ -783,6 +808,24 @@ class PerAtSignNotifSender {
                   maxDelay.inMilliseconds));
         }
       }
+    }
+  }
+
+  /// Whether this atSign's gate lets [n] go to its recipient now.
+  bool _gateReachesRecipientOf(AtNotification n) =>
+      NotificationManager._gatekeeper.admits(n.notification ?? '', atSign);
+
+  /// Ends [n] as refused, by this atSign's own gate.
+  Future<void> _endAsNotReached(AtNotification n) async {
+    logger.warning('Not sending notification ${n.id}'
+        ' (${sanitiseForLogging(n.notification ?? '')}) to $atSign:'
+        " this atSign's gate no longer reaches it there");
+    n.notificationStatus = NotificationStatus.refused;
+    notifMgr.telemetry.settled(n);
+    try {
+      await notifMgr.updateStatus(n);
+    } catch (e) {
+      logger.warning('Exception $e while setting status refused on ${n.id}');
     }
   }
 

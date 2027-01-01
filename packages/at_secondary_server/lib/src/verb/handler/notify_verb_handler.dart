@@ -362,6 +362,12 @@ class NotifyVerbHandler extends AbstractVerbHandler {
           'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId}'
           ' is not authorized to notify key: $keyToNotify');
     }
+    final Atsign sharedWith = verbParams[AtConstants.forAtSign]!.toAtsign();
+    if (sharedWith != currentAtSign) {
+      AtSecondaryServerImpl.getInstance()
+          .gatekeeper
+          .requireReaches(keyToNotify, sharedWith);
+    }
     final atNotificationBuilder = _populateNotificationBuilder(verbParams,
         fromAtSign: currentAtSign, isPublic: isPublic);
     // If the currentAtSign and forAtSign are same, mark as "delivered"

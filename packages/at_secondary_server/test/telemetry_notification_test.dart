@@ -8,7 +8,9 @@ import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dar
 import 'package:at_secondary/src/connection/inbound/inbound_connection_impl.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client.dart'
     show OutboundClient;
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/telemetry/at_server_telemetry.dart';
 import 'package:at_secondary/src/telemetry/notification_telemetry.dart';
 import 'package:at_secondary/src/verb/handler/cram_verb_handler.dart';
@@ -181,6 +183,24 @@ void main() {
 
       expect(
           eventNames(exporter.records), ['atsign.atserver.notification.error']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+        'atsign.keys': ['@bob:phone.wavi@alice'],
+      });
+    });
+
+    test("@alice's gate no longer reaches @bob", () async {
+      final AtSecondaryServerImpl atServer =
+          AtSecondaryServerImpl.getInstance();
+      addTearDown(() => atServer.gatekeeper = Gatekeeper());
+      atServer.gatekeeper = Gatekeeper();
+      await atServer.gatekeeper.close('wavi');
+
+      await send(n1());
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.refused']);
       expect(exporter.records.single.attributes, {
         'atsign.notification.to': '@bob',
         'atsign.notification.ids': ['n1'],

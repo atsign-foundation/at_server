@@ -212,6 +212,10 @@ class LookupVerbHandler extends AbstractVerbHandler {
     } else {
       // keyOwnersAtSign != thisServersAtSign
       // We're looking up data owned by another atSign.
+      // NOTE ahead of the cache, so a copy held here is not served either.
+      AtSecondaryServerImpl.getInstance()
+          .gatekeeper
+          .requireReaches(keyAtAtSign, keyOwnersAtSign.toAtsign());
       await _fetchDataOwnedByOtherAtSign(
           thisServersAtSign, keyAtAtSign, response, operation, byPassCacheStr);
     }

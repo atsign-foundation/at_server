@@ -73,8 +73,14 @@ class ScanVerbHandler extends AbstractVerbHandler {
           throw UnAuthenticatedException(
               'Scan to another atSign cannot be performed without auth');
         }
-        response.data =
-            await _getExternalKeys(forAtSign, scanRegex, atConnection);
+        if (!AtSecondaryServerImpl.getInstance()
+            .gatekeeper
+            .reachesAnywhere(forAtSign)) {
+          throw NotAcceptedException(
+              "This atSign's gate does not let it reach $forAtSign");
+        }
+        response.data = _reachable(forAtSign,
+            await _getExternalKeys(forAtSign, scanRegex, atConnection));
       } else {
         response.data = jsonEncode(await getLocalKeys(
             atConnectionMetadata, scanRegex, showHiddenKeys, currentAtSign));
@@ -84,6 +90,30 @@ class ScanVerbHandler extends AbstractVerbHandler {
       response.errorMessage = e.toString();
       rethrow;
     }
+  }
+
+  /// The keys in [scanResult], [scanned]'s answer to a scan, about which this
+  /// atSign's gate reaches [scanned], whatever owner a key names.
+  String? _reachable(Atsign scanned, String? scanResult) {
+    final Gatekeeper gate = AtSecondaryServerImpl.getInstance().gatekeeper;
+    if (scanResult == null || gate.refusesNothing) {
+      return scanResult;
+    }
+    Object? keys;
+    try {
+      keys = jsonDecode(scanResult.replaceFirst(RegExp('^data:'), ''));
+    } on FormatException {
+      // Refused below, as any other answer that is not a list is.
+    }
+    if (keys is! List) {
+      throw AtConnectException(
+          '$scanned did not answer the scan with a list of keys');
+    }
+    final String reachable = jsonEncode([
+      for (final Object? key in keys)
+        if (key is String && gate.admits(key, scanned)) key
+    ]);
+    return 'data:$reachable';
   }
 
   /// The keys [forAtSign] shares with this atSign, matching [scanRegex],

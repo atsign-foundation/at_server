@@ -680,6 +680,57 @@ void main() {
     });
   });
 
+  group("Given this atSign's own exchanges", () {
+    test(
+        'when an atSign is admitted in one namespace, then it is reached there'
+        ' and about the shared key', () async {
+      final Gatekeeper gate = Gatekeeper(defaultMode: GateDefault.closed);
+      await gate.close('chat', admit: bob);
+      for (final (String key, bool reached) in [
+        ('@bob:status.chat@alice', true),
+        ('@bob:shared_key@alice', true),
+        ('@bob:location@alice', false),
+        ('@bob:pic.photos@alice', false),
+      ]) {
+        expect(() => gate.requireReaches(key, bob),
+            reached ? returnsNormally : throwsA(isA<NotAcceptedException>()),
+            reason: key);
+        expect(() => gate.requireReaches(key, chuck),
+            throwsA(isA<NotAcceptedException>()),
+            reason: key);
+      }
+      expect(gate.reachesAnywhere(bob), isTrue);
+      expect(gate.reachesAnywhere(chuck), isFalse);
+    });
+
+    test(
+        'when the closed default lets an atSign in, then it is reached'
+        ' somewhere, unless a rule covers all that is recorded for it',
+        () async {
+      final Gatekeeper gate = Gatekeeper(defaultMode: GateDefault.closed);
+      await gate.close('chat');
+      await gate.admit('invitations.chat', bob);
+      expect(gate.reachesAnywhere(bob), isFalse);
+      await gate.admit('photos', bob);
+      await gate.admitEverywhere(dave);
+      expect(gate.reachesAnywhere(bob), isTrue);
+      expect(gate.reachesAnywhere(dave), isTrue);
+    });
+
+    test(
+        'when the gate has the ungated default and no rule, then it refuses'
+        ' nothing, until it has either', () async {
+      final Gatekeeper gate = Gatekeeper();
+      await gate.admit('chat', bob);
+      expect(gate.refusesNothing, isTrue);
+      await gate.close('chat');
+      expect(gate.refusesNothing, isFalse);
+      expect(gate.reachesAnywhere(chuck), isTrue);
+      expect(
+          Gatekeeper(defaultMode: GateDefault.closed).refusesNothing, isFalse);
+    });
+  });
+
   group('Given each kind of refused change', () {
     // NOTE a client tells these refusals, which share one error code, apart by
     // their messages.
