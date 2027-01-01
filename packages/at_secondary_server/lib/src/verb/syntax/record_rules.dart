@@ -11,10 +11,16 @@ void readUpdate(CommandReader reader) {
     reader.takeJson('json');
     return;
   }
+  final bool expects = reader.takeElement('expect');
+  if (expects) _readExpected(reader);
   readMetadata(reader);
-  final bool scoped = readScope(reader, 'publicScope', 'public');
-  readKeyOrReserved(reader, 'privatekey:at_pkam_publickey', scoped,
-      ownerOptional: false);
+  if (expects) {
+    _readScopedKey(reader);
+  } else {
+    final bool scoped = readScope(reader, 'publicScope', 'public');
+    readKeyOrReserved(reader, 'privatekey:at_pkam_publickey', scoped,
+        ownerOptional: false);
+  }
   reader.expect(' ');
   reader.takeText('value');
 }
@@ -23,10 +29,7 @@ void readUpdate(CommandReader reader) {
 void readUpdateMeta(CommandReader reader) {
   reader.expect('update:meta');
   _readNc(reader);
-  readScope(reader, 'publicScope', 'public');
-  reader.expect(':');
-  readKey(reader);
-  readOwner(reader);
+  _readScopedKey(reader);
   readMetadata(reader);
 }
 
@@ -118,8 +121,33 @@ void readBatch(CommandReader reader) {
 
 const List<String> _details = ['meta', 'all'];
 
+/// The most digits a `version` has: Hive keeps a number as a double, which is
+/// exact to 15 digits.
+const int _maxVersionDigits = 15;
+
 void _readNc(CommandReader reader) {
   if (reader.takeFlag('nc')) reader.fields['noCommit'] = '';
+}
+
+/// `expected`.
+void _readExpected(CommandReader reader) {
+  if (reader.takeAnyOf('expect', const ['none']) != null) return;
+  // NOTE a version has no leading zero, so nothing but a ":" follows a 0.
+  if (reader.take('0')) {
+    reader.fields['expect'] = '0';
+    return;
+  }
+  reader.takeRun('expect', isDigit,
+      'none, or a version of at most $_maxVersionDigits digits, as expect',
+      max: _maxVersionDigits);
+}
+
+/// `[ scope ] ":" key owner`.
+void _readScopedKey(CommandReader reader) {
+  readScope(reader, 'publicScope', 'public');
+  reader.expect(':');
+  readKey(reader);
+  readOwner(reader);
 }
 
 void _readBypassCacheAndDetail(CommandReader reader) {

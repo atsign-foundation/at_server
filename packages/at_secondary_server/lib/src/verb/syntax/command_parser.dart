@@ -27,6 +27,7 @@ enum CommandVerb {
       [
         'noCommit',
         'json',
+        'expect',
         'publicScope',
         'forAtSign',
         'atKey',

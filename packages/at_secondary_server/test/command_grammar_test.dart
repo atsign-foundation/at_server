@@ -40,6 +40,7 @@ final Map<String, String> spellings = {
     'sha512', 'privatekey:at_pkam_publickey', 'force', 'low', 'medium', 'high',
     'privatekey:at_secret', 'meta', 'all', 'update', 'delete', 'text', 'key',
     'latest', 'eph', 'strict', 'selfNotifications', 'multiplexed', 'spp',
+    'none',
   ])
     text.toLowerCase(): text
 };
@@ -149,9 +150,14 @@ final String nc = sets('noCommit', word(':nc'));
 
 final String pkamKey = spelt('atKey', word('privatekey:at_pkam_publickey'));
 final String updateKey = '(?:${optional(scope)}:$key$owner|:$pkamKey)';
+const String version = '(?:0|[1-9][0-9]{0,14})';
+final String expected =
+    '(?:${spelt('expect', word('none'))}|${field('expect', version)})';
 final String update = 'update${optional(nc)}'
     '(?:${word(':json:')}${field('json', jsonObject)}'
-    '|$metadata$updateKey $value)';
+    '|$metadata$updateKey $value'
+    '|${word(':expect:')}$expected$metadata${optional(scope)}:$key$owner '
+    '$value)';
 
 final String updateMeta =
     'update:meta${optional(nc)}${optional(scope)}:$key$owner$metadata';

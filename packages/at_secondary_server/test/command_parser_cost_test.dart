@@ -22,6 +22,8 @@ final Map<String, String Function(int)> shapes = {
       'update:dataSignature:${letters(n)}:phone@alice v',
   'update: the fraction of a second': (n) =>
       'update:cAt:2026-01-02T03:04:05.${'1' * n}Z:phone@alice v',
+  'update: an expected version': (n) =>
+      'update:expect:${'1' * n}:phone@alice v',
   'update: a key of colons': (n) => 'update${':' * n}',
   'update: elements over and over': (n) => 'update${':ttl:5' * n}:phone v',
   'update:meta: a key': (n) => 'update:meta:${letters(n)}@alice',

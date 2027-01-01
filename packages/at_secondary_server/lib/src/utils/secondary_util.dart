@@ -111,7 +111,8 @@ class SecondaryUtil {
     }
   }
 
-  /// Whether a record with [metaData] has passed its ttl. Unlike
+  /// Whether a record with [metaData] has passed its ttl, in whole
+  /// milliseconds: not yet in the millisecond its expiresAt falls in. Unlike
   /// [isActiveKey], ttb plays no part.
   static bool hasExpired(AtMetaData? metaData) {
     final expiresAt = metaData?.expiresAt;

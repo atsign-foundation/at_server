@@ -54,6 +54,11 @@ const Map<CommandVerb, Set<String>> groupsThatAreNotFields = {
   },
 };
 
+/// The fields of the grammar that are not groups of a verb's pattern.
+const Map<CommandVerb, Set<String>> fieldsThatAreNotGroups = {
+  CommandVerb.update: {'expect'},
+};
+
 /// The fields that hold a word the grammar gives the spelling of.
 const Set<String> spelledFields = {
   'ccd', 'isBinary', 'isEncrypted', 'immutable', 'signingAlgo', 'force', //
@@ -385,6 +390,11 @@ final List<Expected> expected = [
 
   // What only the parser accepts.
   Expected(
+      'an update: with an expect is accepted',
+      'update:expect:none:phone@alice v',
+      const {CommandVerb.update},
+      (it) => it.accepted && it.parser!['expect'] != null),
+  Expected(
       'nothing after messageType:text: is read',
       'notify:messageType:text:@bob:mail me',
       const {CommandVerb.notify},
@@ -569,6 +579,21 @@ const List<(int, String, List<String>)> tokens = [
     ]
   ),
   (
+    5,
+    'update:expect:none',
+    [
+      ':', '@bob', ' ', 'v', 'public', 'ttl', '5', 'expect', 'json', //
+      'privatekey',
+    ]
+  ),
+  (
+    4,
+    'update:expect:',
+    [
+      ':', 'none', '0', '5', '-', ' ', 'v', ':phone@alice v', //
+    ]
+  ),
+  (
     4,
     'update:meta:',
     [
@@ -743,6 +768,7 @@ const List<(String, List<List<String>>, List<String>)> elements = [
     'update',
     [
       [':nc'],
+      [':expect:none', ':Expect:None', ':expect:0', ':expect:7', ':expect:07'],
       ...metadata,
       [':public', ':@bob']
     ],
@@ -933,6 +959,7 @@ Iterable<String> builtFromElements() sync* {
     '999999999999999999', '1234567890123456789', '0000000000000000005', //
   ]) {
     yield* [
+      'update:expect:$number:phone@alice v',
       'update:ttl:$number:phone@alice v',
       'update:ttb:$number:phone@alice v',
       'update:ttr:$number:phone@alice v',
@@ -967,7 +994,7 @@ const List<String> fragments = [
   '\r', '\u2028', 'é', ':@bob', '@alice', 'public:', 'PUBLIC:', 'cached:',
   'CACHED:', 'private:', ':ttl:-5', ':ttr:-1', 'nc:', ':force', 'json:',
   'meta:', 'all:', 'privatekey:', 'at_secret', ':limit:3', 'scan', ':cl',
-  ':eph', 'update:', 'messageType:text:', 'spp', 'list', 'get', ':keyName:',
+  ':eph', 'update:', ':expect:0', 'none', 'messageType:text:', 'spp', 'list', 'get', ':keyName:',
   '2026-01-02', '1234567890123456789',
 ];
 
@@ -1075,7 +1102,9 @@ void main() {
           match[1]!
       };
       expect(verb.fieldNames.toSet(),
-          groups.difference(groupsThatAreNotFields[verb] ?? const {}),
+          groups
+              .difference(groupsThatAreNotFields[verb] ?? const {})
+              .union(fieldsThatAreNotGroups[verb] ?? const {}),
           reason: verb.name);
     }
   });
