@@ -431,32 +431,3 @@ class NotificationCompactionStats extends MetricProvider {
     return 'NotificationCompactionStats';
   }
 }
-
-class LatestCommitEntryOfEachKey extends MetricProvider {
-  LatestCommitEntryOfEachKey(super.atServer);
-
-  @override
-  getMetrics({String? regex = '.*'}) async {
-    final responseMap = <String, List<dynamic>>{};
-    final atCommitLog = atServer.commitLog;
-    // The commit-log box's one-entry-per-atKey invariant guarantees
-    // a single walk yields the latest entry for every atKey.
-    final hasRegex = regex != null && regex.isNotEmpty && regex != '.*';
-    final pattern = hasRegex ? RegExp(regex) : null;
-    await for (final commitEntry in atCommitLog.iterate(
-        where: hasRegex
-            ? (e) => e.atKey != null && pattern!.hasMatch(e.atKey!)
-            : null)) {
-      responseMap[commitEntry.atKey!] = [
-        commitEntry.commitId,
-        commitEntry.operation!.name
-      ];
-    }
-    return jsonEncode(responseMap);
-  }
-
-  @override
-  String getName() {
-    return 'LatestCommitEntryOfEachKey';
-  }
-}

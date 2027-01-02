@@ -315,9 +315,9 @@ config-key  = config-name                ; => configNew
 config-name = 1*ALPHA
 
 stats       = %s"stats" [ ":" ( stat-regex-id ":" stats-regex / stats-ids ) ]
-stat-regex-id = "3" / "15"               ; => statId
+stat-regex-id = "3"                      ; => statId
 stats-ids   = stat-id *( "," stat-id )   ; => statId
-                                         ; read the digits first: "3" or "15" then ":" is the form with a
+                                         ; read the digits first: "3" then ":" is the form with a
                                          ; regular expression
 stat-id     = %x31-39 *17DIGIT
 stats-regex = 1*any                      ; => regex

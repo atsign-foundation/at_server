@@ -382,6 +382,11 @@ final List<Expected> expected = [
           it.pattern!['statId']!
               .split(',')
               .any((id) => id.isEmpty || id.startsWith('0'))),
+  Expected(
+      'only stat 3 takes a regular expression',
+      'stats:15:wavi',
+      const {CommandVerb.stats},
+      (it) => it.refused && it.pattern!['statId'] == '15'),
 
   // What only the parser accepts.
   Expected(

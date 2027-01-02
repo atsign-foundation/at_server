@@ -33,7 +33,6 @@ enum Metric {
   COMMIT_LOG_COMPACTION,
   ACCESS_lOG_COMPACTION,
   NOTIFICATION_COMPACTION,
-  LATEST_COMMIT_ENTRY_OF_EACH_KEY,
   INBOUND_SUMMARY,
   INBOUND_DETAILED,
 }
@@ -53,7 +52,6 @@ final Map statsMap = {
   '12': Metric.COMMIT_LOG_COMPACTION,
   '13': Metric.ACCESS_lOG_COMPACTION,
   '14': Metric.NOTIFICATION_COMPACTION,
-  '15': Metric.LATEST_COMMIT_ENTRY_OF_EACH_KEY,
   '16': Metric.INBOUND_SUMMARY,
   '17': Metric.INBOUND_DETAILED,
 };
@@ -95,8 +93,6 @@ class StatsVerbHandler extends AbstractVerbHandler {
         return AccessLogCompactionStats(atServer);
       case Metric.NOTIFICATION_COMPACTION:
         return NotificationCompactionStats(atServer);
-      case Metric.LATEST_COMMIT_ENTRY_OF_EACH_KEY:
-        return LatestCommitEntryOfEachKey(atServer);
       case Metric.INBOUND_SUMMARY:
         return InboundSummaryMetricImpl(atServer);
       case Metric.INBOUND_DETAILED:
@@ -119,8 +115,8 @@ class StatsVerbHandler extends AbstractVerbHandler {
   /// admits entries for this connection by, or null when it lets every key
   /// through.
   Future<void> addStatToResult(id, result,
-      {String? regex, bool Function(String atKey)? admits}) async {
-    logger.info('addStatToResult for id : $id, regex: $regex');
+      {bool Function(String atKey)? admits}) async {
+    logger.info('addStatToResult for id : $id');
     Metric metric = metricById(id);
     MetricProvider provider = getProvider(metric);
     dynamic value;
@@ -129,8 +125,6 @@ class StatsVerbHandler extends AbstractVerbHandler {
       value = admits == null
           ? await lastCommitId.getMetrics()
           : await lastCommitId.highestAdmitted(admits);
-    } else if (id == '15' && regex != null) {
-      value = await provider.getMetrics(regex: regex);
     } else {
       value = await provider.getMetrics();
     }
@@ -182,10 +176,8 @@ class StatsVerbHandler extends AbstractVerbHandler {
                 enrollmentId: enrollmentId,
                 cram: cram);
     //Iterate through stats_id_list
-    await Future.forEach(
-        statsList,
-        (dynamic element) =>
-            addStatToResult(element, result, regex: regex, admits: admits));
+    await Future.forEach(statsList,
+        (String element) => addStatToResult(element, result, admits: admits));
     // Create response json
     var responseJson = result.toString();
     response.data = responseJson;

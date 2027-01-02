@@ -17,10 +17,19 @@ import 'package:at_commons/at_commons.dart';
 /// '9' - Total Disk Size
 /// '10' - Last login datetime with PKAM
 /// '11' - Notification count
+/// '12' - Commit log compaction
+/// '13' - Access log compaction
+/// '14' - Notification compaction
+/// '16' - Inbound connections summary
+/// '17' - Inbound connections in detail
 /// Syntax: stats - List all the available metrics
 /// We can provide specific metrics id's as a comma separated list
 /// e.g. stats:1,2,3
 /// stats:10
+///
+/// A CRAM connection, and an enrollment holding `*`, may read every metric.
+/// Any other enrollment may read '3' and '7': a request naming another is
+/// refused with AT0009, and `stats` with no id lists those two.
 class Stats extends Verb {
   @override
   String name() => 'stats';

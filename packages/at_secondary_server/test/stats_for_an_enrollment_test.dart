@@ -14,7 +14,10 @@ import 'test_utils.dart';
 /// Catalogue: features/stats/stats_for_an_enrollment.feature
 void main() {
   /// The id of every stat.
-  final List<String> everyStat = [for (var i = 1; i <= 17; i++) '$i'];
+  final List<String> everyStat = [
+    for (var i = 1; i <= 17; i++)
+      if (i != 15) '$i'
+  ];
 
   /// A connection authenticated as an enrollment holding [namespace].
   Future<Connection> enrolled(String namespace) async =>
@@ -146,6 +149,51 @@ void main() {
           await send('stats:5,6,11,17', client);
 
           expect(ids(client), ['5', '6', '11', '17']);
+        });
+      }
+    });
+
+    group(
+        'An id that is not a stat answers AT0003 on any connection that has logged in',
+        () {
+      for (final (
+            String connection,
+            String command,
+            Future<Connection> Function() connected
+          ) in [
+        (
+          'a connection authenticated as an enrollment holding *',
+          'stats:15',
+          holdingEverything
+        ),
+        (
+          'a connection authenticated as an enrollment holding *',
+          'stats:15:wavi',
+          holdingEverything
+        ),
+        (
+          'a connection authenticated as an enrollment holding *',
+          'stats:3,15',
+          holdingEverything
+        ),
+        ('a CRAM connection', 'stats:15', cram),
+        (
+          'a connection authenticated as an enrollment holding wavi',
+          'stats:15',
+          holdingWavi
+        ),
+        (
+          'a connection authenticated as an enrollment holding wavi',
+          'stats:18',
+          holdingWavi
+        ),
+      ]) {
+        test('$connection, $command', () async {
+          final Connection client = await connected();
+
+          await send(command, client);
+
+          expectRefused(client, 'AT0003');
         });
       }
     });

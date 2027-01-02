@@ -87,7 +87,7 @@ void readStats(CommandReader reader) {
   final int start = reader.position;
   _skipStatId(reader);
   final String first = reader.since(start);
-  if ((first == '3' || first == '15') && reader.take(':')) {
+  if (first == '3' && reader.take(':')) {
     reader.fields['statId'] = first;
     reader.takeText('regex');
     return;
