@@ -58,6 +58,8 @@
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
 - feat: `stats:11` counts refused notifications under `refused`.
+- fix: `config:block:add` now closes the connections the blocked atSign's
+  atServer holds to this atServer, so a block takes effect at once.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
