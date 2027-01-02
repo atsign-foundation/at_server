@@ -376,6 +376,25 @@ void main() {
     expect(await lastKeyHolderRevokedAt(), await revocationOf(e4));
   });
 
+  test('An advertisement the store refuses marks its enrollment', () async {
+    // NOTE within the handler's limit on a key, and over the store's once
+    // Hive has encoded it.
+    final String tooLong = 'public:__nskey.${'😀' * 70}$alice';
+    final e4 = await enrolled('e4', {'*': 'rw'});
+    connectAs(e4);
+
+    await expectLater(
+        etu.uvh.processVerb(
+            Response(),
+            etu.uvh.parse('update:$tooLong nskey-generation-1'),
+            inboundConnection),
+        throwsA(isA<DataStoreException>()));
+    await revoke(e4);
+
+    expect(await keyValueStore.exists(tooLong), false);
+    expect(await lastKeyHolderRevokedAt(), await revocationOf(e4));
+  });
+
   group(
       'The mark is per enrollment, so a revocation counts for every namespace '
       'its grants reach', () {

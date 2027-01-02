@@ -5,11 +5,12 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
   and that may have held a namespace private, was revoked. An enrollment
   may have held one when its record has ever carried a key package, or when
   a connection authenticated as it has ever written a namespace-key
-  advertisement, public:__nskey.<namespace>@<atSign>, for any namespace.
-  The first of either marks the enrollment's record, and nothing clears the
-  mark. Each revocation event records the revoked enrollment's mark at that
-  moment. The mark is per enrollment, so a marked enrollment's revocation
-  counts for every namespace its grants reach.
+  advertisement, public:__nskey.<namespace>@<atSign>, for any namespace, or
+  has sent one that the store refused. The first of the three marks the
+  enrollment's record, and nothing clears the mark. Each revocation event
+  records the revoked enrollment's mark at that moment. The mark is per
+  enrollment, so a marked enrollment's revocation counts for every namespace
+  its grants reach.
 
   lastKeyHolderRevokedAt is derived as lastRevokedAt is, from only the
   revocation events whose mark is set and the events recorded before the
@@ -117,6 +118,13 @@ Feature: enroll:infons reports when an enrollment that may have held a namespace
     And E5 is revoked
     Then lastKeyHolderRevokedAt for "app" is null
     And lastRevokedAt for "app" is the moment of E5's revocation
+
+  Scenario: An advertisement the store refuses marks its enrollment
+    Given E4 has rw on "*", and its record has never carried a key package
+    When a connection authenticated as E4 writes an advertisement whose key is too long for the store
+    And E4 is revoked
+    Then the write was refused, and that advertisement does not exist
+    And lastKeyHolderRevokedAt for "app" is the moment of that revocation
 
   Scenario Outline: The mark is per enrollment, so a revocation counts for every namespace its grants reach
     Given <enrollment> has rw on "app" and on "other", and its record has never carried a key package

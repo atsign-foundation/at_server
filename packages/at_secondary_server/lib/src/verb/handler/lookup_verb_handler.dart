@@ -238,6 +238,7 @@ class LookupVerbHandler extends AbstractVerbHandler {
     var lookupData = await keyStore.get(lookupKey);
     var isActive = SecondaryUtil.isActiveKey(lookupData);
     if (!isActive) {
+      SecondaryUtil.refuseExpired(lookupKey, lookupData);
       response.data = null;
       return;
     }
@@ -270,6 +271,7 @@ class LookupVerbHandler extends AbstractVerbHandler {
     var lookupData = await keyStore.get(lookupKey);
     var isActive = SecondaryUtil.isActiveKey(lookupData);
     if (!isActive) {
+      SecondaryUtil.refuseExpired(lookupKey, lookupData);
       response.data = null;
       return;
     }
@@ -340,6 +342,7 @@ class LookupVerbHandler extends AbstractVerbHandler {
     await enMgr.moveExpiredEnrollmentData(lookupKey);
     await enMgr.refuseLapsedApprovedData(lookupKey);
     var lookupValue = await keyStore.get(lookupKey);
+    SecondaryUtil.refuseExpired(lookupKey, lookupValue);
     response.data = SecondaryUtil.prepareResponseData(operation, lookupValue);
     try {
       await accessLog.insert(keyOwnersAtSign, lookup.name(),
