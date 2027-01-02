@@ -6,8 +6,10 @@ Feature: A scan of another atSign lists the names the client may look up
   them. Each name is judged as lookup judges it: as a key shared with @alice,
   by the connection's own grants. A name with no namespace is listed only
   where lookup allows it. A pattern in the scan is passed on to @bob's
-  atServer as it is. An answer that is not a JSON list of names is an error
-  to the client, AT0011, whatever the connection.
+  atServer as it is. A data: answer that is not a JSON list of names is an
+  error to the client, AT0011, whatever the connection, and none of it is
+  quoted to the client. An answer that does not start data:, an error: answer
+  among them, is an error too, and that error may quote or relay it.
 
   Races: the enrollment's grants are read once @bob's atServer has answered,
   so an enrollment that stops being approved meanwhile is listed nothing.

@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:at_demo_data/at_demo_data.dart' as at_demos;
 import 'package:at_functional_test/connection/outbound_connection_wrapper.dart';
 import 'package:at_functional_test/utils/apkam_keys.dart';
+import 'package:at_functional_test/utils/encryption_util.dart';
 import 'package:at_lookup/at_lookup.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
@@ -17,14 +19,19 @@ void main() {
   final int rootPort =
       int.tryParse(Platform.environment['VIRTUALENV_BASE_PORT'] ?? '') ?? 64;
 
-  Future<OutboundConnectionFactory> clientOf(String atSign, AuthType authType,
-      {String enrollmentId = '', String? privateKey}) async {
+  Future<OutboundConnectionFactory> connect(String atSign) async {
     final SecondaryAddress address =
         await CacheableSecondaryAddressFinder(rootDomain, rootPort)
             .findSecondary(atSign);
     final OutboundConnectionFactory client = await OutboundConnectionFactory()
         .initiateConnectionWithListener(atSign, address.host, address.port);
     addTearDown(client.close);
+    return client;
+  }
+
+  Future<OutboundConnectionFactory> clientOf(String atSign, AuthType authType,
+      {String enrollmentId = '', String? privateKey}) async {
+    final OutboundConnectionFactory client = await connect(atSign);
     expect(
         (await client.authenticateConnection(
                 authType: authType,
@@ -51,20 +58,41 @@ void main() {
     }
 
     final cramClient = await clientOf(xavier, AuthType.cram);
+    // NOTE an enroll:request sent on a CRAM connection is given `*`, so the
+    // wavi enrollment is requested with an OTP and then approved.
+    final String otp = await send(cramClient, 'otp:get');
+    expect(otp, startsWith('data:'));
     final ApkamKeys keys = mintApkamKeys();
-    final String enrolled = await send(
-        cramClient,
+    final String symmetricKey = at_demos.apkamSymmetricKeyMap[xavier]!;
+    final String requested = await send(
+        await connect(xavier),
         'enroll:request:${jsonEncode({
               'appName': 'scan',
               'deviceName': 'device-$id',
               'namespaces': {'wavi': 'rw'},
+              'otp': otp.substring('data:'.length),
               'apkamPublicKey': keys.publicKey,
+              'encryptedAPKAMSymmetricKey': EncryptionUtil.encryptKey(
+                  symmetricKey, at_demos.encryptionPublicKeyMap[xavier]!),
             })}');
-    expect(enrolled, startsWith('data:'));
+    expect(requested, startsWith('data:'));
+    final String enrollmentId =
+        jsonDecode(requested.substring('data:'.length))['enrollmentId'];
+    final String approved = await send(
+        cramClient,
+        'enroll:approve:${jsonEncode({
+              'enrollmentId': enrollmentId,
+              'encryptedDefaultEncryptionPrivateKey':
+                  EncryptionUtil.encryptValue(
+                      at_demos.encryptionPrivateKeyMap[xavier]!, symmetricKey),
+              'encryptedDefaultSelfEncryptionKey': EncryptionUtil.encryptValue(
+                  at_demos.aesKeyMap[xavier]!, symmetricKey),
+            })}');
+    expect(approved, startsWith('data:'));
+    expect(
+        jsonDecode(approved.substring('data:'.length))['status'], 'approved');
     final waviClient = await clientOf(xavier, AuthType.apkam,
-        enrollmentId:
-            jsonDecode(enrolled.substring('data:'.length))['enrollmentId'],
-        privateKey: keys.privateKey);
+        enrollmentId: enrollmentId, privateKey: keys.privateKey);
 
     Future<List> scan(OutboundConnectionFactory client) async {
       final String answer = await send(client, 'scan:$jeremy $id');
