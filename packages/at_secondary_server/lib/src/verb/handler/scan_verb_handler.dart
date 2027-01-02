@@ -9,6 +9,7 @@ import 'package:at_secondary/src/constants/wire_param_names.dart';
 import 'package:at_secondary/src/enroll/enroll_datastore_value.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_secondary/src/verb/syntax/command_parser.dart';
@@ -128,11 +129,13 @@ class ScanVerbHandler extends AbstractVerbHandler {
       return await _filterKeysBasedOnEnrollmentId(
           atConnectionMetadata, localKeysList, currentAtSign);
     } else if (atConnectionMetadata.isPolAuthenticated) {
+      final Gatekeeper gate = AtSecondaryServerImpl.getInstance().gatekeeper;
       // TODO: Refactor along with atKey and Scan refactoring.
       localKeysList.removeWhere((key) =>
           key.toString().startsWith('${atConnectionMetadata.fromAtSign}:') ==
               false ||
-          key.toString().startsWith('public:_'));
+          key.toString().startsWith('public:_') ||
+          !gate.admits(key, atConnectionMetadata.fromAtSign!));
       for (int i = 0; i < localKeysList.length; i++) {
         localKeysList[i] = localKeysList[i]
             .replaceAll('${atConnectionMetadata.fromAtSign}:', '');
@@ -203,7 +206,7 @@ class ScanVerbHandler extends AbstractVerbHandler {
   }
 
   /// Whether [key] is hidden from a scan: a `private:`, `privatekey:`,
-  /// `public:_` or `_` key. [showHiddenKeys] re-admits the last two.
+  /// `local:`, `public:_` or `_` key. [showHiddenKeys] re-admits the last two.
   bool _isPrivateKeyForAtSign(String key, bool showHiddenKeys) {
     if ((key.startsWith('public:__') || key.startsWith('_')) &&
         showHiddenKeys) {
@@ -211,6 +214,7 @@ class ScanVerbHandler extends AbstractVerbHandler {
     }
     return key.startsWith('private:') ||
         key.startsWith('privatekey:') ||
+        key.startsWith('local:') ||
         key.startsWith('public:_') ||
         key.startsWith('_');
   }

@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:at_commons/at_commons.dart' hide StringBuffer;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:at_server_spec/at_verb_spec.dart';
@@ -94,11 +96,14 @@ class NotifyListVerbHandler extends AbstractVerbHandler {
     // If authenticated connection from another atSign (polAuthenticated),
     // gets the notifications which were sent to that atSign
     if (atConnectionMetadata.isPolAuthenticated) {
+      final Gatekeeper gate = AtSecondaryServerImpl.getInstance().gatekeeper;
       bool first = true;
       for (var n in (await notifMgr.getFilteredSorted(
           retain: (n) {
             return n.type == NotificationType.sent &&
                 atConnectionMetadata.fromAtSign! == n.toAtSign &&
+                gate.admits(
+                    n.notification ?? '', atConnectionMetadata.fromAtSign!) &&
                 _matchesRequestFilters(
                   n,
                   fromDateInEpoch,

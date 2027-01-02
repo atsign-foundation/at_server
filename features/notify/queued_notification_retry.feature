@@ -1,8 +1,9 @@
 Feature: A notification queued for another atServer is retried until it is delivered or expires
 
   When an attempt to send it fails, this atServer asks the atDirectory for
-  the recipient. Only an answer that the recipient is not found ends the
-  notification before it expires.
+  the recipient. Only two answers end the notification before it expires: the
+  atDirectory's that the recipient is not found, and the recipient's atServer's
+  that it refuses the notification with AT0033, AT0034 or AT0035.
 
   Scenario: A notification a client issues itself still expires
     Given @bob's atServer cannot be reached

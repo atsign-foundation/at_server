@@ -1,7 +1,8 @@
 Feature: Cache upkeep on a reader's atServer commits only real changes
 
   A reader's atServer refreshes its cached copies once a day and deletes a
-  copy when the owner no longer has the record. Each change it makes is
+  copy when the owner no longer has the record, or when the owner's atServer
+  answers the lookup with AT0033, not accepted. Each change it makes is
   committed and synced to the reader's clients, so a change that did not
   happen is not committed. A refresh that finds the owner's value unchanged
   keeps the copy servable for another ttr. The refresh runs at the hour an

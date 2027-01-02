@@ -23,6 +23,7 @@ import 'package:at_secondary/src/connection/outbound/outbound_client.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_connection.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/notification/monitor_sink.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/notification/notify_connection_pool.dart';
@@ -454,6 +455,8 @@ verbTestsSetUp(
   enMgr.logger.level = 'shout';
   keyValueStore.preRemoveHooks.add(enMgr.preRemoveHook);
   keyValueStore.postRemoveHooks.add(enMgr.postRemoveHook);
+
+  AtSecondaryServerImpl.getInstance().gatekeeper = Gatekeeper();
 
   DateTime now = DateTime.now().toUtcMillisecondsPrecision();
   bobOriginalPublicKeyAtData = AtData();

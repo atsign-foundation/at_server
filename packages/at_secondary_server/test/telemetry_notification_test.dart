@@ -187,6 +187,24 @@ void main() {
         'atsign.keys': ['@bob:phone.wavi@alice'],
       });
     });
+
+    test("@bob's atServer refuses n1", () async {
+      final OutboundClient client = MockOutboundClient();
+      when(() => sender.notifyConnectionsPool.getOutboundClient(bob))
+          .thenAnswer((_) async => client);
+      when(() => client.notify(any()))
+          .thenAnswer((_) async => throw NotAcceptedException('not accepted'));
+
+      await send(n1());
+
+      expect(eventNames(exporter.records),
+          ['atsign.atserver.notification.refused']);
+      expect(exporter.records.single.attributes, {
+        'atsign.notification.to': '@bob',
+        'atsign.notification.ids': ['n1'],
+        'atsign.keys': ['@bob:phone.wavi@alice'],
+      });
+    });
   });
 
   group('on the receiving atServer', () {

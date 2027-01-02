@@ -18,6 +18,7 @@ import 'package:at_secondary/src/connection/outbound/outbound_client.dart'
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
 import 'package:at_secondary/src/enroll/enrollment_manager.dart';
 import 'package:at_secondary/src/exception/global_exception_handler.dart';
+import 'package:at_secondary/src/gate/gatekeeper.dart';
 import 'package:at_secondary/src/notification/notification_manager_impl.dart';
 import 'package:at_secondary/src/notification/notify_connection_pool.dart';
 import 'package:at_secondary/src/notification/stats_notification_service.dart';
@@ -126,6 +127,10 @@ class AtSecondaryServerImpl implements AtSecondaryServer {
   late NotificationManager notificationManager;
   late EnrollmentManager enrollmentManager;
   late InboundConnectionManager inboundConnectionManager;
+
+  /// Decides which exchanges with other atSigns this atServer accepts, from
+  /// rules held in memory only.
+  Gatekeeper gatekeeper = Gatekeeper();
 
   @override
   void setExecutor(VerbExecutor executor) {
