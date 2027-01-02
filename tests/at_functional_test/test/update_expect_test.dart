@@ -85,25 +85,18 @@ void main() {
           if (entry['atKey'] == key) entry
       ];
 
-  /// A key holding [value] in a record whose ttl has passed and which the
-  /// atServer still stores: llookup answers `data:null` for such a record,
-  /// and an error once it has been removed.
-  Future<String> expiredButStored(
-      OutboundConnectionFactory on, String value) async {
-    // NOTE the expired-keys pass may remove a record before it is seen to
-    // have expired, so a removed one is replaced by another.
-    for (int record = 0; record < 3; record++) {
-      final String key = unique('lease');
-      await store(on, 'update:ttl:1000:$key $value');
-      String answer = await on.sendRequestToServer('llookup:$key');
-      for (int poll = 0; answer == 'data:$value' && poll < 100; poll++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        answer = await on.sendRequestToServer('llookup:$key');
-      }
-      if (answer == 'data:null') return key;
-      expect(answer, error('AT0015'), reason: key);
+  /// A key that held [value] in a record whose ttl has now passed: llookup
+  /// answers AT0015 for it, whether or not the atServer still stores it.
+  Future<String> expired(OutboundConnectionFactory on, String value) async {
+    final String key = unique('lease');
+    await store(on, 'update:ttl:1000:$key $value');
+    String answer = await on.sendRequestToServer('llookup:$key');
+    for (int poll = 0; answer == 'data:$value' && poll < 100; poll++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      answer = await on.sendRequestToServer('llookup:$key');
     }
-    fail('no expired record was seen still stored');
+    expect(answer, error('AT0015'), reason: key);
+    return key;
   }
 
   /// A client of [atSign]'s atServer enrolled for [namespaces] alone.
@@ -265,7 +258,7 @@ void main() {
     // NOTE the expired-keys pass may remove the record before the update
     // arrives, so this holds the answer for a record expired or removed.
     final OutboundConnectionFactory alice = await client();
-    final String key = await expiredButStored(alice, 'alice');
+    final String key = await expired(alice, 'alice');
 
     expect(
         await alice
@@ -280,14 +273,13 @@ void main() {
     // NOTE the expired-keys pass may remove the record before the update
     // arrives, so this holds the answer for a record expired or removed.
     final OutboundConnectionFactory alice = await client();
-    final String key = await expiredButStored(alice, 'alice');
+    final String key = await expired(alice, 'alice');
 
     expect(
         await alice.sendRequestToServer('update:expect:0:ttl:30000:$key carol'),
         notMet);
 
-    expect(await alice.sendRequestToServer('llookup:$key'),
-        anyOf('data:null', error('AT0015')));
+    expect(await alice.sendRequestToServer('llookup:$key'), error('AT0015'));
   });
 
   test(
