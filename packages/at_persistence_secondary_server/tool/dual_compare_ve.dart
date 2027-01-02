@@ -46,9 +46,45 @@ Future<void> main(List<String> args) async {
       for (final d in diffs.take(8)) {
         print('  $d');
       }
+      for (final d in await _keystoreDifferences(hive, sqlite)) {
+        print('  $d');
+      }
     }
   } finally {
     await hiveFactory.close();
     await sqliteFactory.close();
   }
+}
+
+/// The keys a snapshot counts in [bundle], each with its expiry and birth.
+Future<Map<String, String>> _countedKeys(AtPersistenceBundle bundle) async {
+  final store = bundle.keyValueStore;
+  final counted = <String, String>{};
+  await for (final key
+      in await store.scanKeys(KeyPattern(), includeExpired: true)) {
+    final data = await store.get(key);
+    if (data == null) continue;
+    final metaData = data.metaData;
+    counted[key] = 'expiresAt=${metaData?.expiresAt?.toUtc()} '
+        'availableAt=${metaData?.availableAt?.toUtc()}';
+  }
+  return counted;
+}
+
+/// One line for each key that only one of the two stores holds, at most
+/// [limit] lines.
+Future<List<String>> _keystoreDifferences(
+    AtPersistenceBundle hive, AtPersistenceBundle sqlite,
+    {int limit = 40}) async {
+  final inHive = await _countedKeys(hive);
+  final inSqlite = await _countedKeys(sqlite);
+  final lines = <String>[
+    for (final key in inHive.keys)
+      if (!inSqlite.containsKey(key))
+        'keystore: only in hive: $key ${inHive[key]}',
+    for (final key in inSqlite.keys)
+      if (!inHive.containsKey(key))
+        'keystore: only in sqlite: $key ${inSqlite[key]}',
+  ];
+  return lines.take(limit).toList();
 }

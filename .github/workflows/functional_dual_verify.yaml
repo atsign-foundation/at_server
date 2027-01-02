@@ -140,7 +140,11 @@ jobs:
               dart run tool/dual_compare_ve.dart "$dest" "$atSign" 2>/dev/null \
               | grep -vE '^(SHOUT|INFO|WARNING|FINE)')
             echo "$res"
-            echo "$res" | grep -q '^IDENTICAL' || fail=1
+            if ! echo "$res" | grep -q '^IDENTICAL'; then
+              fail=1
+              mkdir -p "$RUNNER_TEMP/dual_mismatch"
+              cp -r "$dest" "$RUNNER_TEMP/dual_mismatch/$(basename "$dest")"
+            fi
             total=$((total+1))
             rm -rf "$dest"
           done
@@ -149,6 +153,17 @@ jobs:
             echo "::error::Hive and SQLite DB sets diverged in dual mode"
             exit 1
           fi
+
+      # A mismatch names the store and its counts, not the record, so the DB
+      # sets that differ are kept for reading.
+      - name: Keep the DB sets that diverged
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dual-mismatch-db-sets
+          path: ${{ runner.temp }}/dual_mismatch
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Remove container
         if: always()

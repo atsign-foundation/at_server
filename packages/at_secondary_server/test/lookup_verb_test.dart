@@ -796,6 +796,7 @@ void main() {
       // Self key stored by alice
       keyName = 'some_key.wavi$alice';
       AtData aliceData = createRandomAtData(alice);
+      aliceData.metaData!.ttl = null;
       // Insert a key
       await keyValueStore.put('$alice:$keyName', aliceData);
 
@@ -995,6 +996,7 @@ void main() {
 
       String testKey = 'test_key_no_namespace$alice';
       AtData aliceWaviData = createRandomAtData(alice)..metaData!.ttr = 100;
+      aliceWaviData.metaData!.ttl = null;
       await keyValueStore.put('$alice:$testKey', aliceWaviData);
 
       LookupVerbHandler lookupVerb = LookupVerbHandler(

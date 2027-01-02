@@ -121,6 +121,18 @@ class SecondaryUtil {
         DateTime.now().millisecondsSinceEpoch;
   }
 
+  /// Throws [KeyNotFoundException], worded as for a key that is not stored,
+  /// when [atData] has passed its ttl.
+  ///
+  /// [atData] is the record read from [key]; a null one, or one with no expiry,
+  /// returns normally.
+  static void refuseExpired(String key, AtData? atData) {
+    if (hasExpired(atData?.metaData)) {
+      throw KeyNotFoundException(
+          '${key.toLowerCase()} does not exist in keystore');
+    }
+  }
+
   static String signChallenge(String challenge, String privateKey) {
     var key = RSAPrivateKey.fromString(privateKey);
     challenge = challenge.trim();

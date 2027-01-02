@@ -6,6 +6,9 @@
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
+- fix: `lookup:` and `llookup:` answer AT0015 for a record whose ttl has
+  passed. Until the atServer removed such a record, they used to answer
+  `data:null`, or its value to the owner's `lookup:`.
 - feat: `update:expect:none:` stores an update only if the key has no record,
   and `update:expect:<version>:` only if its record is at that version.
   Otherwise the answer is AT0036 and the record is left as it was. `info`
