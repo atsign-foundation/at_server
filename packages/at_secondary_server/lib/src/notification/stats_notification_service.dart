@@ -3,9 +3,12 @@ import 'dart:convert';
 
 import 'package:at_commons/at_commons.dart' show AtConstants;
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/server/at_secondary_config.dart';
 import 'package:at_secondary/src/server/at_secondary_impl.dart';
+import 'package:at_secondary/src/utils/logging_util.dart';
 import 'package:at_secondary/src/utils/secondary_util.dart';
+import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:meta/meta.dart';
 
@@ -119,7 +122,8 @@ class StatsNotificationService {
   }
 
   /// Writes the lastCommitID to all Monitor connections, or nothing while
-  /// the service is off.
+  /// the service is off. A monitor connection whose enrollment is no longer
+  /// approved is closed instead.
   Future<void> writeStatsToMonitor(
       {String? latestCommitID, String? operationType}) async {
     final String? currentAtSign = this.currentAtSign;
@@ -155,8 +159,14 @@ class StatsNotificationService {
     });
     for (var connection in connectionsList) {
       if (connection.isMonitor ?? false) {
-        numOfMonitorConn++;
         try {
+          if (await AbstractVerbHandler.closeIfEnrollmentEnded(connection)) {
+            _logger.warning('Not writing stats to ${describeInboundConnection(
+                connection.metaData as InboundConnectionMetadata)}:'
+                ' its enrollment is no longer approved');
+            continue;
+          }
+          numOfMonitorConn++;
           // Convert notification object to JSON and write to connection
           await connection.write('notification:'
               ' $notifJsonEncoded\n');

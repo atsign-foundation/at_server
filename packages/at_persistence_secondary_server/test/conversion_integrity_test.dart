@@ -97,9 +97,7 @@ void main() {
         atData('encrypted-loc', AtMetaData()..isEncrypted = true));
 
     // 4. A TTL key already expired. (version is always set on real
-    //    stored data — the builder stamps it — so the fixture sets it too;
-    //    AtMetaData.fromJson coerces a null version to 0, which would
-    //    otherwise diverge from Hive's binary adapter that preserves null.)
+    //    stored data — the builder stamps it — so the fixture sets it too.)
     await ks.restore(
         'temp.wavi$owner',
         atData(

@@ -10,6 +10,7 @@ import 'package:at_persistence_secondary_server/at_persistence_secondary_server.
 import 'package:at_persistence_secondary_server/hive.dart';
 import 'package:at_persistence_secondary_server/src/impl/hive/hive_base.dart';
 import 'package:at_persistence_secondary_server/src/impl/hive/hive_keystore_helper.dart';
+import 'package:at_persistence_secondary_server/src/impl/expectation.dart';
 import 'package:at_utf7/at_utf7.dart';
 import 'package:at_utils/at_utils.dart';
 import 'package:hive/hive.dart';
@@ -17,7 +18,7 @@ import 'package:meta/meta.dart';
 
 class HiveAtKeyValueStore
     with HiveBase<AtData?>
-    implements AtKeyValueStore<String, AtData, AtMetaData?> {
+    implements AtKeyValueStore<String, AtData, AtMetaData?>, ConditionalPut {
   final AtSignLogger logger = AtSignLogger('HiveAtKeyValueStore');
   final String expiresAt = 'expiresAt';
   final String availableAt = 'availableAt';
@@ -413,6 +414,30 @@ class HiveAtKeyValueStore
     }
     return result;
   }
+
+  @override
+  Future<int?> putExpecting(String key, AtData value,
+      {required int? version,
+      bool skipCommit = false,
+      AtAssertedTimestamps? assertedTimestamps}) =>
+      _inTurn([key], () async {
+        AtData? stored;
+        try {
+          stored = await get(key);
+        } on KeyNotFoundException {
+          stored = null;
+        }
+        final DateTime now = DateTime.timestamp();
+        final bool live = liveRecordStored(stored, now: now);
+        // NOTE with no live record, the length is checked before the
+        // expectation.
+        if (!live) _checkMaxLength(HiveKeyStoreHelper.prepareKey(key));
+        if (!expectationHolds(stored, version: version, now: now)) {
+          throw const RecordNotAsExpected();
+        }
+        return (live ? _put : _create)(key, value,
+            skipCommit: skipCommit, assertedTimestamps: assertedTimestamps);
+      });
 
   /// hive does not support directly storing emoji characters, therefore keys
   /// are encoded in [HiveKeyStoreHelper.prepareKey] using utf7 before storing.
