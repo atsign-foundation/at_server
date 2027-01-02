@@ -81,10 +81,10 @@ class AtMetadataBuilder {
     // No update or update:meta arrives here with an immutable record. Both
     // share AbstractUpdateVerbHandler.preProcess, which refuses one
     // outright ('Immutable records may not be updated'). That stays true for an
-    // EXPIRED immutable record, but for the opposite reason: such a record is
-    // deleted before the write, so this builder is handed existingMetaData ==
-    // null and inherits nothing from it. The test 'A create over an EXPIRED
-    // record inherits nothing from it', in at_secondary_server's
+    // EXPIRED immutable record, but for the opposite reason: such a record
+    // counts as absent, so this builder is handed existingMetaData == null and
+    // inherits nothing from it. The test 'A create over an EXPIRED record
+    // inherits nothing from it', in at_secondary_server's
     // test/update_verb_test.dart, is what pins that.
     //
     // The guard is not dead code: the verb handlers are not the only writers.
