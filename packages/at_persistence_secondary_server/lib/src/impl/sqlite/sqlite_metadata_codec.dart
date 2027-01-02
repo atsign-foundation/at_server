@@ -17,9 +17,13 @@ class SqliteMetadataCodec {
   static String encode(AtMetaData metaData) =>
       jsonEncode(_stripNulls(metaData.toJson()));
 
-  /// Reconstructs an [AtMetaData] from a stored [metadataJson] column.
-  static AtMetaData decode(String metadataJson) =>
-      AtMetaData().fromJson(jsonDecode(metadataJson) as Map);
+  /// Reconstructs an [AtMetaData] from a stored [metadataJson] column. One
+  /// stored with no version has none.
+  static AtMetaData decode(String metadataJson) {
+    final Map stored = jsonDecode(metadataJson) as Map;
+    // NOTE fromJson reads an absent version as 0.
+    return AtMetaData().fromJson(stored)..version = stored['version'] as int?;
+  }
 
   /// The `expires_at` extract (epoch millis, UTC) — the metadata's derived
   /// `expiresAt` (populated by [AtMetadataBuilder] on write, or carried

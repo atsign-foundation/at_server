@@ -649,14 +649,16 @@ void main() {
           'hyderabad'); // after ttb has passed, the value should exist
 
       //LLOOKUP Verb - After TTL
-      await Future.delayed(Duration(milliseconds: ttl));
+      await Future.delayed(Duration(milliseconds: ttl + 5));
       var localLookUpResponseAfterTtl = Response();
       localLookVerbParam.putIfAbsent(AtConstants.atSign, () => alice);
       localLookVerbParam.putIfAbsent(AtConstants.atKey, () => 'location');
-      await localLookupVerbHandler.processVerb(
-          localLookUpResponseAfterTtl, localLookVerbParam, atConnection);
-      expect(localLookUpResponseAfterTtl.data,
-          null); // after ttl has passed, the value should no longer be live
+      await expectLater(
+          localLookupVerbHandler.processVerb(
+              localLookUpResponseAfterTtl, localLookVerbParam, atConnection),
+          throwsA(isA<KeyNotFoundException>()),
+          reason: 'a record whose ttl has passed is answered as one that is '
+              'not stored');
     });
 
     test('Test to verify reset of TTB', () async {
@@ -1113,7 +1115,7 @@ void main() {
       expect(SecondaryUtil.isActiveKey(await keyValueStore.get(atKey.toString())),
           false,
           reason: 'the premise: this record is expired, so a lookup answers '
-              'null for it. If it is somehow still active the assertion below '
+              'AT0015 for it. If it is somehow still active the assertion below '
               'proves nothing about expiry');
 
       await updateHandler.process(
@@ -1121,7 +1123,7 @@ void main() {
           inboundConnection);
       AtData d = (await keyValueStore.get(atKey.toString()))!;
       expect(d.data, 'second holder',
-          reason: 'an expired record is gone — a lookup of it answers null — '
+          reason: 'an expired record is gone — a lookup of it answers AT0015 — '
               'so it must not go on refusing a create. Otherwise the server '
               'gives two different answers about whether the record exists');
       expect(d.metaData?.immutable, true);
