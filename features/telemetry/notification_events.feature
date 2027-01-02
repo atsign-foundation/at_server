@@ -2,9 +2,10 @@ Feature: An atServer with telemetry on reports what becomes of notifications
 
   The sending atServer reports notification.delivered when the
   recipient's atServer answers data:success, notification.expired when the
-  notification expires before delivery, and notification.error when the
-  recipient atSign is not in the atDirectory. The receiving atServer
-  reports notification.received when another atServer delivers a
+  notification expires before delivery, notification.error when the
+  recipient atSign is not in the atDirectory, and notification.refused when
+  the recipient's atServer answers AT0033, AT0034 or AT0035. The receiving
+  atServer reports notification.received when the sender's atServer delivers a
   notification that it stores, once the live pushes to the monitor
   connections open at that moment have been written or 10 seconds have
   passed. pushed_to lists the enrollment ids of the devices it was written
@@ -120,6 +121,7 @@ Feature: An atServer with telemetry on reports what becomes of notifications
       | @bob's atServer answers data:success | atsign.atserver.notification.delivered |
       | n1 expires before it is delivered    | atsign.atserver.notification.expired   |
       | @bob is not in the atDirectory       | atsign.atserver.notification.error     |
+      | @bob's atServer refuses n1           | atsign.atserver.notification.refused   |
 
   Scenario Outline: The sending atServer reports a key only when it may
     Given @alice's atServer is sending notification n1 to @bob, <key>

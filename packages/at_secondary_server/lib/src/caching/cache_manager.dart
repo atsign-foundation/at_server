@@ -16,6 +16,7 @@ enum CopyRefresh {
   valueUnchanged,
   valueChanged,
   deletedByRemote,
+  refusedDeleted,
   exceptionFromRemote,
   leftoversDeleted,
   writeFailed
@@ -129,6 +130,8 @@ class AtCacheManager {
   /// If [maintainCache] is set to true, then remoteLookUp will update the cache as required:
   ///   * If we get a KeyNotFoundException or a 'null' response, delete from the cache
   ///     (except for encryption public keys e.g. publickey@alice)
+  ///   * If we get a NotAcceptedException, delete from the cache (with the same
+  ///     exception)
   ///   * If we get a valid response with a ttr, update the cache
   ///   * If we get a valid response with no ttr, or a ttr of 0, cache nothing and
   ///     delete any `cached:public:` copy (except for encryption public keys,
@@ -170,6 +173,14 @@ class AtCacheManager {
         logger.info(
             'remoteLookUp: KeyNotFoundException while looking up $remoteKeyName'
             ' - but maintainCache is false, so leaving $cachedKeyName in cache');
+      }
+      rethrow;
+    } on NotAcceptedException {
+      if (maintainCache &&
+          !cachedKeyName.startsWith('cached:public:publickey@')) {
+        logger.info('remoteLookUp: looking up $remoteKeyName was not accepted,'
+            ' so removing any $cachedKeyName');
+        await delete(cachedKeyName);
       }
       rethrow;
     }
@@ -239,8 +250,9 @@ class AtCacheManager {
   }
 
   /// Brings the cached copy [cachedKeyName] up to date with the atServer it
-  /// is from, or removes it when that atServer no longer has the record or
-  /// [isCopyNotKept]. Returns null when there is no copy.
+  /// is from, or removes it when that atServer no longer has the record, when
+  /// it does not accept the lookup, or when [isCopyNotKept]. Returns null when
+  /// there is no copy.
   Future<CopyRefresh?> refresh(String cachedKeyName) async {
     final AtData? oldValue =
         await get(cachedKeyName, applyMetadataRules: false);
@@ -259,6 +271,9 @@ class AtCacheManager {
     } on KeyNotFoundException {
       await delete(cachedKeyName);
       return CopyRefresh.deletedByRemote;
+    } on NotAcceptedException {
+      await delete(cachedKeyName);
+      return CopyRefresh.refusedDeleted;
     } catch (e) {
       logger.info(
           "Exception while trying to get latest value for $cachedKeyName : $e");

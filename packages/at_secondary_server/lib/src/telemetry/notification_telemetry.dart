@@ -18,6 +18,7 @@ base class NotificationTelemetry {
     NotificationStatus.delivered: atServerNotificationDeliveredEventName,
     NotificationStatus.expired: atServerNotificationExpiredEventName,
     NotificationStatus.errored: atServerNotificationErrorEventName,
+    NotificationStatus.refused: atServerNotificationRefusedEventName,
   };
 
   final AtServerTelemetry _telemetry;
@@ -25,8 +26,8 @@ base class NotificationTelemetry {
   bool get isEnabled => _telemetry.isEnabled;
 
   /// Reports how a notification this atServer sends to another atSign
-  /// settled, by its status: delivered, expired or errored. Any other status
-  /// sends nothing.
+  /// settled, by its status: delivered, expired, errored or refused. Any
+  /// other status sends nothing.
   ///
   /// Delivered means the recipient's atServer answered `data:success`, which
   /// it also answers for a notification it drops. The sender chooses the id,

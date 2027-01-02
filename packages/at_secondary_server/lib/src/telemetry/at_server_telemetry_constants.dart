@@ -14,6 +14,8 @@ const String atServerNotificationExpiredEventName =
     '$atServerTelemetryEventPrefix.notification.expired';
 const String atServerNotificationErrorEventName =
     '$atServerTelemetryEventPrefix.notification.error';
+const String atServerNotificationRefusedEventName =
+    '$atServerTelemetryEventPrefix.notification.refused';
 const String atServerNotificationReceivedEventName =
     '$atServerTelemetryEventPrefix.notification.received';
 const String atServerEnrollmentApprovedEventName =
