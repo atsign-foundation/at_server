@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:at_chops/at_chops.dart' show MlDsa65PureDartAlgo;
 import 'package:at_demo_data/at_demo_data.dart';
 import 'package:at_functional_test/conf/config_util.dart';
 import 'package:at_functional_test/connection/outbound_connection_wrapper.dart';
 import 'package:at_functional_test/utils/apkam_keys.dart';
 import 'package:at_functional_test/utils/auth_utils.dart';
 import 'package:at_functional_test/utils/encryption_util.dart';
+import 'package:at_functional_test/utils/ml_dsa_login.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -34,12 +37,30 @@ void main() {
   /// Connections opened by a test, closed in tearDown.
   List<OutboundConnectionFactory> open = [];
 
-  /// The keypair each enrollment this file creates was created with, by
-  /// enrollment id: predecessors, successors and approvers alike, each its
-  /// own.
+  /// The keypair each enrollment created with an RSA key holds, by
+  /// enrollment id, each its own.
   Map<String, ApkamKeys> keysOf = {};
 
   String privateKeyOf(String enrollmentId) => keysOf[enrollmentId]!.privateKey;
+
+  /// The secret key each enrollment created with an ML-DSA-65 key holds, by
+  /// enrollment id, each its own: every successor is one.
+  Map<String, Uint8List> mlDsaSecretKeyOf = {};
+
+  /// Authenticates [connection] as [enrollmentId], with the keypair that
+  /// enrollment was created with, and returns the server's response.
+  Future<String> authenticate(
+      OutboundConnectionFactory connection, String enrollmentId) async {
+    final Uint8List? mlDsaSecretKey = mlDsaSecretKeyOf[enrollmentId];
+    if (mlDsaSecretKey != null) {
+      return authenticateWithMlDsa(connection, enrollmentId, mlDsaSecretKey);
+    }
+    return (await connection.authenticateConnection(
+            authType: AuthType.apkam,
+            enrollmentId: enrollmentId,
+            privateKey: privateKeyOf(enrollmentId)))
+        .trim();
+  }
 
   Future<OutboundConnectionFactory> newConnection() async {
     OutboundConnectionFactory c = await OutboundConnectionFactory()
@@ -64,8 +85,12 @@ void main() {
   /// [appName] and [deviceName] default to run-unique values: an approved
   /// (appName, deviceName) pair may not be re-used by the ordinary path, so
   /// fixed names would pass once and collide on the next run.
+  ///
+  /// Its client authentication signing key is RSA, with no algorithm on the
+  /// record, or ML-DSA-65 when [postQuantum].
   Future<String> createApprovedEnrollment(OutboundConnectionFactory owner,
       {required Map<String, String> namespaces,
+      bool postQuantum = false,
       String? appName,
       String? deviceName,
       int? apkamKeysExpiryInMillis}) async {
@@ -80,12 +105,23 @@ void main() {
     // One enroll:request per connection: the rate limiter is per-connection,
     // and another test file lowers maxRequestsPerTimeFrame server-wide.
     OutboundConnectionFactory requester = await newConnection();
-    ApkamKeys keys = mintApkamKeys();
+    final String keyFields;
+    final void Function(String enrollmentId) recordKeys;
+    if (postQuantum) {
+      final mlDsa = await MlDsa65PureDartAlgo().generateKeyPair();
+      keyFields = '"apkamPublicKey":"${base64Encode(mlDsa.publicKey)}",'
+          '"signingAlgo":"mldsa65"';
+      recordKeys = (id) => mlDsaSecretKeyOf[id] = mlDsa.secretKey;
+    } else {
+      ApkamKeys keys = mintApkamKeys();
+      keyFields = '"apkamPublicKey":"${keys.publicKey}"';
+      recordKeys = (id) => keysOf[id] = keys;
+    }
     String response = await requester.sendRequestToServer(
-        'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp","apkamPublicKey":"${keys.publicKey}","encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"$expiry}');
+        'enroll:request:{"appName":"$appName","deviceName":"$deviceName","namespaces":${jsonEncode(namespaces)},"otp":"$otp",$keyFields,"encryptedAPKAMSymmetricKey":"$encryptedApkamSymmetricKey"$expiry}');
     String enrollmentId =
         jsonDecode(response.replaceFirst('data:', ''))['enrollmentId'];
-    keysOf[enrollmentId] = keys;
+    recordKeys(enrollmentId);
     String approval = await owner.sendRequestToServer(
         'enroll:approve:{"enrollmentId":"$enrollmentId","encryptedDefaultEncryptionPrivateKey":"$encryptedPrivateKey","encryptedDefaultSelfEncryptionKey":"$encryptedSelfKey"}');
     expect(jsonDecode(approval.replaceFirst('data:', ''))['status'], 'approved');
@@ -98,32 +134,25 @@ void main() {
   /// it inherits its predecessor's grants, and one that states them must
   /// state exactly them.
   ///
-  /// The successor is minted a keypair of its own, as a real re-key would
-  /// be, and it is recorded in [keysOf] when the server admits it.
+  /// The successor is minted an ML-DSA-65 keypair of its own, as a real
+  /// re-key would be, and its secret half is recorded in [mlDsaSecretKeyOf]
+  /// when the server admits it.
   Future<String> selfEnroll(String predecessorId,
       {Map<String, String>? namespaces,
       String? appName,
       String? deviceName,
       int? apkamKeysExpiryInMillis,
-      String? signingAlgo,
       Map<String, dynamic>? apsk,
       String? apskLegacy}) async {
     OutboundConnectionFactory predecessor = await newConnection();
-    expect(
-        (await predecessor.authenticateConnection(
-                authType: AuthType.apkam,
-                enrollmentId: predecessorId,
-                privateKey: privateKeyOf(predecessorId)))
-            .trim(),
-        'data:success',
+    expect(await authenticate(predecessor, predecessorId), 'data:success',
         reason: 'the predecessor must be able to authenticate before it self-enrols');
-    ApkamKeys keys = mintApkamKeys();
+    final mlDsa = await MlDsa65PureDartAlgo().generateKeyPair();
     String nsField =
         namespaces == null ? '' : ',"namespaces":${jsonEncode(namespaces)}';
     String expiry = apkamKeysExpiryInMillis == null
         ? ''
         : ',"apkamKeysExpiryInMillis":$apkamKeysExpiryInMillis';
-    String algo = signingAlgo == null ? '' : ',"signingAlgo":"$signingAlgo"';
     String apskField = apsk == null ? '' : ',"apsk":${jsonEncode(apsk)}';
     // JSON-encoded HERE because this is the request envelope, which is JSON.
     // What the server must not do is encode it again when it publishes the
@@ -131,11 +160,11 @@ void main() {
     String apskLegacyField =
         apskLegacy == null ? '' : ',"apskLegacy":${jsonEncode(apskLegacy)}';
     String response = (await predecessor.sendRequestToServer(
-            'enroll:request:{"appName":"${appName ?? 'successor-${Uuid().v4().hashCode}'}","deviceName":"${deviceName ?? 'device-${Uuid().v4().hashCode}'}","apkamPublicKey":"${keys.publicKey}"$nsField$expiry$algo$apskField$apskLegacyField}'))
+            'enroll:request:{"appName":"${appName ?? 'successor-${Uuid().v4().hashCode}'}","deviceName":"${deviceName ?? 'device-${Uuid().v4().hashCode}'}","apkamPublicKey":"${base64Encode(mlDsa.publicKey)}","signingAlgo":"mldsa65"$nsField$expiry$apskField$apskLegacyField}'))
         .trim();
     if (response.startsWith('data:')) {
-      keysOf[jsonDecode(response.replaceFirst('data:', ''))['enrollmentId']] =
-          keys;
+      mlDsaSecretKeyOf[jsonDecode(
+          response.replaceFirst('data:', ''))['enrollmentId']] = mlDsa.secretKey;
     }
     return response;
   }
@@ -143,13 +172,7 @@ void main() {
   /// Opens a fresh connection and authenticates it as [enrollmentId]; a
   /// retrofit successor's first authentication stamps it.
   Future<void> authenticateAsEnrollment(String enrollmentId) async {
-    OutboundConnectionFactory conn = await newConnection();
-    expect(
-        (await conn.authenticateConnection(
-                authType: AuthType.apkam,
-                enrollmentId: enrollmentId,
-                privateKey: privateKeyOf(enrollmentId)))
-            .trim(),
+    expect(await authenticate(await newConnection(), enrollmentId),
         'data:success',
         reason: 'the successor must be able to authenticate');
   }
@@ -180,7 +203,6 @@ void main() {
       String? appName,
       String? deviceName,
       int? apkamKeysExpiryInMillis,
-      String? signingAlgo,
       Map<String, dynamic>? apsk,
       String? apskLegacy}) async {
     String response = await selfEnroll(predecessorId,
@@ -188,7 +210,6 @@ void main() {
         appName: appName,
         deviceName: deviceName,
         apkamKeysExpiryInMillis: apkamKeysExpiryInMillis,
-        signingAlgo: signingAlgo,
         apsk: apsk,
         apskLegacy: apskLegacy);
     Map decoded = jsonDecode(response.replaceFirst('data:', ''));
@@ -231,13 +252,7 @@ void main() {
           await selfEnrollId(predecessorId);
 
       // The successor is not merely recorded: it authenticates.
-      OutboundConnectionFactory successor = await newConnection();
-      expect(
-          (await successor.authenticateConnection(
-                  authType: AuthType.apkam,
-                  enrollmentId: successorId,
-                  privateKey: privateKeyOf(successorId)))
-              .trim(),
+      expect(await authenticate(await newConnection(), successorId),
           'data:success');
     });
 
@@ -572,11 +587,7 @@ void main() {
     /// authentication may close the socket rather than answer.
     Future<String> tryAuthenticateAs(String id) async {
       try {
-        return (await (await newConnection()).authenticateConnection(
-                authType: AuthType.apkam,
-                enrollmentId: id,
-                privateKey: privateKeyOf(id)))
-            .trim();
+        return await authenticate(await newConnection(), id);
       } catch (e) {
         return 'threw: $e';
       }
@@ -765,6 +776,72 @@ void main() {
     });
   });
 
+  group('A self-enrollment moves a legacy key to a post-quantum one', () {
+    /// Sends `enroll:request` with [keyFields] over a connection
+    /// authenticated as [predecessorId], and expects it refused with AT0009
+    /// and [message], nothing stored, and that connection still answered as
+    /// an approved [predecessorId].
+    Future<void> expectRefused(OutboundConnectionFactory owner,
+        String predecessorId, String keyFields, String message) async {
+      OutboundConnectionFactory c = await newConnection();
+      expect(await authenticate(c, predecessorId), 'data:success',
+          reason: 'precondition: the predecessor authenticates');
+      String appName = 'refused-${Uuid().v4()}';
+
+      String response = (await c.sendRequestToServer(
+              'enroll:request:{"appName":"$appName","deviceName":"device","apkamPublicKey":$keyFields}'))
+          .trim();
+
+      expect(response, startsWith('error:'), reason: response);
+      Map error = jsonDecode(response.replaceFirst('error:', ''));
+      expect(error['errorCode'], 'AT0009');
+      expect(error['errorDescription'],
+          contains('Enrollment $predecessorId $message'));
+      String roster = await owner.sendRequestToServer('enroll:list');
+      expect(roster, contains(predecessorId),
+          reason: 'precondition: the roster lists the predecessor, so it '
+              'would list a successor too');
+      expect(roster, isNot(contains(appName)),
+          reason: 'no enrollment is stored');
+      expect(
+          (await enrollmentRecord(owner, predecessorId))
+              .value['approval']['state'],
+          'approved');
+      expect(await c.sendRequestToServer('scan'), startsWith('data:'),
+          reason: 'the connection still answers the predecessor');
+    }
+
+    /// Scenario: features/enrollment/retrofit_predecessor.feature
+    test('An enrollment with a post-quantum key may not be retrofitted',
+        () async {
+      OutboundConnectionFactory owner = await ownerConnection();
+      String predecessorId = await createApprovedEnrollment(owner,
+          namespaces: {'wavi': 'rw'}, postQuantum: true);
+      final requested = await MlDsa65PureDartAlgo().generateKeyPair();
+
+      await expectRefused(
+          owner,
+          predecessorId,
+          '"${base64Encode(requested.publicKey)}","signingAlgo":"mldsa65"',
+          'authenticates with a post-quantum key, and only an enrollment with '
+              'a legacy key may be replaced without an approver');
+    });
+
+    /// Scenario: features/enrollment/retrofit_predecessor.feature
+    test('A retrofit that asks for a legacy key is refused', () async {
+      OutboundConnectionFactory owner = await ownerConnection();
+      String predecessorId =
+          await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
+
+      await expectRefused(
+          owner,
+          predecessorId,
+          '"${mintApkamKeys().publicKey}","signingAlgo":"rsa2048"',
+          'asked to be replaced by one with a legacy key, and a replacement '
+              'without an approver must enrol a post-quantum key');
+    });
+  });
+
   /// Revoking an enrollment revokes everything it approved, to any depth,
   /// and nothing that replaced it. The unit suite pins the decisions; only
   /// over the wire is the CONSEQUENCE observable — a cascaded enrollment stops
@@ -778,11 +855,7 @@ void main() {
     /// a refusal too and must not be read as a broken fixture.
     Future<String> tryAuthenticateAs(String id) async {
       try {
-        return (await (await newConnection()).authenticateConnection(
-                authType: AuthType.apkam,
-                enrollmentId: id,
-                privateKey: privateKeyOf(id)))
-            .trim();
+        return await authenticate(await newConnection(), id);
       } catch (e) {
         return 'threw: $e';
       }
@@ -1144,8 +1217,7 @@ void main() {
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
-      String successorId = await selfEnrollId(predecessorId,
-          signingAlgo: 'mldsa65', apsk: composed);
+      String successorId = await selfEnrollId(predecessorId, apsk: composed);
 
       expect(jsonDecode(await apskValue(owner, successorId)), composed);
     });
@@ -1157,8 +1229,7 @@ void main() {
       OutboundConnectionFactory owner = await ownerConnection();
       String predecessorId =
           await createApprovedEnrollment(owner, namespaces: {'wavi': 'rw'});
-      String successorId = await selfEnrollId(predecessorId,
-          signingAlgo: 'mldsa65');
+      String successorId = await selfEnrollId(predecessorId);
 
       expect(
           await apskValue(owner, successorId),

@@ -14,6 +14,7 @@ import 'package:at_secondary/src/verb/handler/pkam_verb_handler.dart';
 import 'package:at_server_spec/at_server_spec.dart';
 import 'package:test/test.dart';
 
+import 'client_auth_test_support.dart';
 import 'test_utils.dart';
 
 /// A legacy `pkam:`, one carrying no enrollment id, authenticates as
@@ -50,18 +51,23 @@ void main() {
       skipCommit: true);
 
   /// A legacy `pkam:` on a fresh connection, signed with [pair] (the legacy
-  /// keypair by default), naming no enrollment id. [connection] defaults to
-  /// the shared one.
+  /// keypair by default), naming no enrollment id. Signed with [key] when
+  /// given, and naming its algorithm. [connection] defaults to the shared one.
   Future<Response> legacyLogin(String sessionId,
-      {dynamic pair, DummyInboundConnection? connection}) async {
+      {dynamic pair,
+      ClientAuthKey? key,
+      DummyInboundConnection? connection}) async {
     pair ??= legacyPair;
     final DummyInboundConnection conn = connection ?? inboundConnection;
     const challenge = 'a-per-connection-challenge';
     await keyValueStore.put(
         'private:$sessionId$alice', AtData()..data = challenge);
-    final signature = await MlDsa65PureDartAlgo().signBytes(
-        Uint8List.fromList(utf8.encode('$sessionId$alice:$challenge')),
-        secretKey: pair.secretKey);
+    final String message = '$sessionId$alice:$challenge';
+    final String signature = key != null
+        ? await key.sign(message)
+        : base64Encode(await MlDsa65PureDartAlgo().signBytes(
+            Uint8List.fromList(utf8.encode(message)),
+            secretKey: pair.secretKey));
     conn.metaData
       ..isAuthenticated = false
       ..authType = null
@@ -71,7 +77,7 @@ void main() {
     try {
       await PkamVerbHandler(keyValueStore).processVerb(
         r,
-        getVerbParam('pkam:signingAlgo:mldsa65:${base64Encode(signature)}'),
+        getVerbParam('pkam:signingAlgo:${key?.algo ?? 'mldsa65'}:$signature'),
         conn,
       );
     } on AtException catch (e) {
@@ -271,15 +277,22 @@ void main() {
   });
 
   group('a legacy connection carrying primary', () {
-    test('sends enroll:request as a retrofit of primary', () async {
-      await installFlatKey();
-      expect((await legacyLogin('first')).data, 'success');
+    /// Scenario: features/enrollment/retrofit_predecessor.feature
+    test(
+        'primary, minted from the atSign\'s legacy pkam key, may be '
+        'retrofitted', () async {
+      final ClientAuthKey flatKey = await ClientAuthKey.rsa();
+      await installFlatKey(flatKey.publicKey);
+      expect((await legacyLogin('first', key: flatKey)).data, 'success');
+      expect(inboundConnection.metaData.enrollmentId, primary,
+          reason: 'precondition: the connection carries primary');
       final EnrollVerbHandler evh =
           EnrollVerbHandler(keyValueStore, enMgr, notificationManager);
       final EnrollParams ep = EnrollParams()
         ..appName = 'phone'
         ..deviceName = 'device'
-        ..apkamPublicKey = 'a fresh key for the successor';
+        ..apkamPublicKey = (await ClientAuthKey.mlDsa65()).publicKey
+        ..signingAlgo = 'mldsa65';
 
       final r = Response();
       await evh.processVerb(

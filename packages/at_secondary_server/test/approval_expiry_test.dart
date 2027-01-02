@@ -286,7 +286,8 @@ void main() {
     final ep = EnrollParams()
       ..appName = 'a-successor'
       ..deviceName = 'device-a-successor'
-      ..apkamPublicKey = 'apkam public key a-successor';
+      ..apkamPublicKey = 'apkam public key a-successor'
+      ..signingAlgo = 'mldsa65';
     final sr = Response();
     await etu.evh.processVerb(
         sr,

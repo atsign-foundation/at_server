@@ -54,7 +54,6 @@ void main() {
     Map<String, String>? namespaces,
     String appName = 'selfapp',
     String deviceName = 'selfdevice',
-    String? signingAlgo,
     Duration? apkamKeysExpiryDuration,
     Map<String, dynamic>? apsk,
   }) async {
@@ -62,7 +61,7 @@ void main() {
       ..appName = appName
       ..deviceName = deviceName
       ..apkamPublicKey = 'pq apkam public key $appName $deviceName'
-      ..signingAlgo = signingAlgo
+      ..signingAlgo = 'mldsa65'
       ..apkamKeysExpiryDuration = apkamKeysExpiryDuration
       ..apsk = apsk
       ..namespaces = namespaces;
@@ -200,7 +199,10 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: predecessorId, namespaces: {'test': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having(
+            (e) => e.message,
+            'message',
+            contains('"test:rw" exceeds the predecessor'))),
         reason: 'r under rw fits; rw under r is an escalation — per letter, '
             'not merely per namespace');
   });
@@ -211,7 +213,10 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: predecessorId, namespaces: {'__manage': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having(
+            (e) => e.message,
+            'message',
+            contains('"__manage:rw" exceeds the predecessor'))),
         reason: '__manage must be held literally — * does not imply it '
             'anywhere else in the server, and must not here');
   });
@@ -435,10 +440,7 @@ void main() {
       'signingAlgo': 'mldsa65',
       'publicKey': 'cHEtYXBrYW0tcHVibGlj',
     };
-    final r = await selfEnroll(
-        predecessorId: predecessorId,
-        signingAlgo: 'mldsa65',
-        apsk: composed);
+    final r = await selfEnroll(predecessorId: predecessorId, apsk: composed);
     expect(r.isError, false, reason: '${r.errorMessage}');
     final successorId = jsonDecode(r.data!)['enrollmentId'] as String;
 
@@ -457,8 +459,7 @@ void main() {
     final r2 = await selfEnroll(
         predecessorId: predecessorId,
         appName: 'selfapp2',
-        deviceName: 'selfdevice2',
-        signingAlgo: 'mldsa65');
+        deviceName: 'selfdevice2');
     final successor2Id = jsonDecode(r2.data!)['enrollmentId'] as String;
     expect(
         await keyValueStore.exists(
@@ -541,26 +542,17 @@ void main() {
   test(
       'an enrollment with NO recorded signingAlgo keeps the rsa2048 default '
       'even when the wire claims mldsa65', () async {
-    final predecessorId = (await etu.createEnrollments(n: 1)).$1.first;
     final rsaPair = AtChopsUtil.generateAtPkamKeyPair();
-
-    final ep = EnrollParams()
-      ..appName = 'legacy-claim-app'
-      ..deviceName = 'legacy-claim-device'
-      ..apkamPublicKey = rsaPair.atPublicKey.publicKey;
-    inboundConnection.metaData
-      ..isAuthenticated = true
-      ..authType = AuthType.apkam
-      ..sessionID = DateTime.now().millisecondsSinceEpoch.toString();
-    inboundConnection.metadata.enrollmentId = predecessorId;
-    final enrollResponse = Response();
-    await etu.evh.processVerb(
-      enrollResponse,
-      getVerbParam(
-          'enroll:request:${jsonEncode(ep.toJson())}'),
-      inboundConnection,
-    );
-    final successorId = jsonDecode(enrollResponse.data!)['enrollmentId'] as String;
+    final enrollmentId = await etu.createPendingEnrollment(
+        appName: 'legacy-claim-app',
+        deviceName: 'legacy-claim-device',
+        namespaces: {'app_1': 'rw'},
+        apkamKeysExpiryDuration: null,
+        apkamPublicKey: rsaPair.atPublicKey.publicKey);
+    inboundConnection.metaData.authType = AuthType.apkam;
+    await etu.approveEnrollment(etu.primaryEnId, enrollmentId);
+    expect((await enMgr.getEnrollmentById(enrollmentId)).signingAlgo, isNull,
+        reason: 'precondition: the record names no algorithm');
 
     const sessionId = 'legacy-claim-session';
     const challenge = 'another-per-connection-challenge';
@@ -576,7 +568,7 @@ void main() {
     await PkamVerbHandler(keyValueStore).processVerb(
       pkamResponse,
       getVerbParam(
-          'pkam:signingAlgo:mldsa65:enrollmentId:$successorId:'
+          'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
           '${base64Encode(signature)}'),
       inboundConnection,
     );
@@ -597,7 +589,8 @@ void main() {
     await expectLater(
         () => selfEnroll(
             predecessorId: pendingId, namespaces: {'app_x': 'rw'}),
-        throwsA(isA<UnAuthorizedException>()),
+        throwsA(isA<UnAuthorizedException>().having((e) => e.message,
+            'message', contains('$pendingId is not approved'))),
         reason: 'a pending enrollment cannot vouch for anything — only an '
             'approved predecessor is an authority');
   });
@@ -636,7 +629,8 @@ void main() {
           () => selfEnroll(
               predecessorId: predecessorId,
               namespaces: {'app_1': 'r', 'test': 'r'}),
-          throwsA(isA<UnAuthorizedException>()),
+          throwsA(isA<UnAuthorizedException>().having(
+              (e) => e.message, 'message', contains('carries its grants'))),
           reason: 'equality is per letter, not merely per namespace — app_1 '
               'drops from rw to r here while the namespace set matches');
     });

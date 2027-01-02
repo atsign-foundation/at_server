@@ -7,8 +7,9 @@ import 'package:at_chops/at_chops.dart';
 /// PKAM keypair per atSign; passing either as an enrollment's
 /// `apkamPublicKey` makes every enrollment in the pack, and the atSign's own
 /// credential, one key held under many names, so nothing in the pack can tell
-/// which of them authenticated. A retrofit successor gets its own keypair
-/// too: a retrofit is a re-key.
+/// which of them authenticated. A retrofit successor gets an ML-DSA-65
+/// keypair of its own instead: a retrofit moves a legacy key to a
+/// post-quantum one.
 ///
 /// [publicKey] is the string an `enroll:request` carries as `apkamPublicKey`;
 /// [privateKey] is what signs the `pkam:` challenge for that enrollment, and
