@@ -213,7 +213,8 @@ void main() {
         expect(
             await c
                 .sendRequestToServer(batchOf('batch:$row:', ['update:$a 1'])),
-            'error:AT0003-Invalid syntax : a batch is a list of entries');
+            startsWith('error:AT0003-Invalid syntax : Invalid syntax.'
+                ' e.g batch:['));
 
         await expectAbsent(c, a);
       });

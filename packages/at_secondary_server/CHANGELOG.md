@@ -8,8 +8,6 @@
   connection without one, is refused with AT0401 before its syntax is read.
 - feat: `batch:abortOnFailure:` stops a batch at its first failure and
   answers each later entry as skipped; `info` lists `batch.abortOnFailure`.
-- fix: a `batch:` that is not a JSON list answers AT0003 with the text
-  `a batch is a list of entries`.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from

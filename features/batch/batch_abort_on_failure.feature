@@ -72,7 +72,7 @@ Feature: A batch stops at its first failure when asked to
     Given a connection to @alice's atServer that has authenticated with pkam
     And public:<a>@alice does not exist
     When it sends batch:<flag>:[{"id":1,"command":"update:public:<a>@alice 1"}]
-    Then the atServer answers error:AT0003-Invalid syntax : a batch is a list of entries
+    Then the atServer answers error:AT0003 with batch's usage text
     And public:<a>@alice does not exist
 
     Examples:

@@ -35,6 +35,10 @@ void main() {
 
   String batchOf(List<Object?> entries) => 'batch:${jsonEncode(entries)}';
 
+  /// The answer to a `batch:` that is not well formed: its usage.
+  final String usageRefusal = 'error:AT0003-Invalid syntax : Invalid syntax.'
+      ' ${Batch().usage()}\n$alice@';
+
   /// The entries of the batch answer last written to [connection].
   List<dynamic> entriesOf(Connection connection) {
     final String answer = connection.writes.last;
@@ -341,9 +345,7 @@ void main() {
     await send(
         'batch:{"id":1,"command":"update:public:phone$alice 1"}', connection);
 
-    expect(connection.writes, [
-      'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
-    ]);
+    expect(connection.writes, [usageRefusal]);
     expect(await keyValueStore.exists('public:phone$alice'), isFalse);
   });
 
@@ -557,21 +559,18 @@ void main() {
   });
 
   group('Given a batch that is not a list', () {
-    test(
-        'when nothing follows batch:, then it is refused with a batch is a list'
-        ' of entries', () async {
+    test('when nothing follows batch:, then it is refused with its usage text',
+        () async {
       final Connection connection = client(AuthType.cram);
 
       await send('batch:', connection);
 
-      expect(connection.writes, [
-        'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
-      ]);
+      expect(connection.writes, [usageRefusal]);
     });
 
     test(
         'when another word stands where the flag would, then it is refused with'
-        ' a batch is a list of entries', () async {
+        ' its usage text', () async {
       final Connection connection = client(AuthType.cram);
 
       await send(
@@ -579,9 +578,7 @@ void main() {
           '[{"id":1,"command":"update:public:phone$alice 1"}]',
           connection);
 
-      expect(connection.writes, [
-        'error:AT0003-Invalid syntax : a batch is a list of entries\n$alice@'
-      ]);
+      expect(connection.writes, [usageRefusal]);
       expect(await keyValueStore.exists('public:phone$alice'), isFalse);
     });
   });
