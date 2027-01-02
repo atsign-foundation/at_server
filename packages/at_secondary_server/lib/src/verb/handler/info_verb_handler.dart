@@ -49,6 +49,12 @@ class InfoVerbHandler extends AbstractVerbHandler {
       'status': InfoFeatureStatus.beta,
       'description': 'otp:delete: delete an OTP, or the SPP',
     },
+    {
+      'name': InfoFeature.updateExpect,
+      'status': InfoFeatureStatus.ga,
+      'description':
+          'expect: an update stored only if the record is as expected',
+    },
   ];
   static int? approximateStartTimeMillis;
 

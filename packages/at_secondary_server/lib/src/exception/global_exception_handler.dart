@@ -112,7 +112,8 @@ class GlobalExceptionHandler {
         exception is SocketException ||
         exception is AtTimeoutException ||
         exception is AtThrottleLimitExceeded ||
-        exception is IllegalStateException) {
+        exception is IllegalStateException ||
+        exception is UpdateExpectationNotMetException) {
       logger.info(loggable);
       await _sendResponseForException(exception, atConnection);
     } else if (exception is InternalServerError) {

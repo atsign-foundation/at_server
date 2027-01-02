@@ -18,6 +18,7 @@
   and `otp:delete`, and defines `eAtn`, `eph` and the `info` features. The
   `Enroll` verb takes its syntax from at_commons unchanged again; the local
   insertion of `infons` is gone.
+- docs: the `Update` dartdoc describes `expect`.
 
 ## 5.2.1
 - docs: the Scan/Update/UpdateMeta/Delete verb dartdocs describe the

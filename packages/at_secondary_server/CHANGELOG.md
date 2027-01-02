@@ -11,6 +11,10 @@
 - fix: `lookup:` and `llookup:` answer AT0015 for a record whose ttl has
   passed. Until the atServer removed such a record, they used to answer
   `data:null`, or its value to the owner's `lookup:`.
+- feat: `update:expect:none:` stores an update only if the key has no record,
+  and `update:expect:<version>:` only if its record is at that version.
+  Otherwise the answer is AT0036 and the record is left as it was. `info`
+  lists `update.expect`.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from

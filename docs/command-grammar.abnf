@@ -185,8 +185,13 @@ pol   = %s"pol"
 
 nc          = ":nc"                      ; => noCommit = ""
 
-update      = %s"update" [ nc ] ( ":json:" update-params / metadata update-key SP value )
+update      = %s"update" [ nc ] ( ":json:" update-params / metadata update-key SP value
+            / ":expect:" expected metadata [ scope ] ":" key owner SP value )
+                                         ; pkam-key takes no "expect": no record is stored under that name
 update-params = json-object              ; => json
+expected    = "none" / version           ; => expect, as spelt here
+version     = "0" / ( %x31-39 *14DIGIT )
+                                         ; a version the atServer returned for the record
 update-key  = [ scope ] ":" key owner
             / ":" pkam-key
 pkam-key    = "privatekey:at_pkam_publickey"              ; => atKey, as spelt here

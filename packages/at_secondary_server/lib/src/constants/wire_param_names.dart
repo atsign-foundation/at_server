@@ -8,6 +8,9 @@ class WireParams {
   /// `:nc` on update / update:meta / update:json / delete.
   static const String noCommit = 'noCommit';
 
+  /// `:expect:` on update, `none` or a version.
+  static const String expect = 'expect';
+
   /// `:dAt:<ISO 8601 UTC>` on delete.
   static const String deletedAt = 'deletedAt';
 

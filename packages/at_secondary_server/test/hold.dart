@@ -7,7 +7,12 @@ class Hold {
 
   Future<void> get reached => _reached.future;
 
-  void release() => _released.complete();
+  bool get isReached => _reached.isCompleted;
+
+  /// Lets the call go on; a second release does nothing.
+  void release() {
+    if (!_released.isCompleted) _released.complete();
+  }
 
   Future<void> wait() {
     _reached.complete();

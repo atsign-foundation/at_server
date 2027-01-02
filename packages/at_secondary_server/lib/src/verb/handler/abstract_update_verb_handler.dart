@@ -71,11 +71,17 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
   ///
   /// The auto-notification is not queued here; the handler queues it via
   /// [notifyAfterStore] once the keystore write has succeeded.
+  ///
+  /// [expect] is not judged here: the write judges it in one step with the
+  /// store, see [ConditionalPut.putExpecting]. With it, no expired record is
+  /// removed here, and with `expect:none` nothing is carried over from the
+  /// record read.
   Future<UpdatePreProcessResult> preProcess(
       Response response,
       HashMap<String, String?> verbParams,
       UpdateParams updateParams,
-      InboundConnection atConnection) async {
+      InboundConnection atConnection,
+      {UpdateExpect? expect}) async {
     final sharedBy = updateParams.sharedBy;
     final value = updateParams.value;
     final atData = AtData();
@@ -127,12 +133,19 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     // NOTE expiry only, deliberately not SecondaryUtil.isActiveKey: a
     // not-yet-born record still exists and must still refuse a second create.
     if (SecondaryUtil.hasExpired(existingAtMetaData)) {
-      await keyStore.remove(atKey, skipCommit: true);
+      // NOTE with an expectation, the store alone decides what becomes of it.
+      if (expect == null) {
+        await keyStore.remove(atKey, skipCommit: true);
+      }
       existingAtMetaData = null;
     }
 
-    var cacheRefreshMetaMap = hu.validateCacheMetadata(existingAtMetaData,
-        updateParams.metadata!.ttr, updateParams.metadata!.ccd);
+    // NOTE a write expecting no record takes nothing from one.
+    final AtMetaData? inherited =
+        expect != null && expect.version == null ? null : existingAtMetaData;
+
+    var cacheRefreshMetaMap = hu.validateCacheMetadata(
+        inherited, updateParams.metadata!.ttr, updateParams.metadata!.ccd);
     updateParams.metadata!.ttr = cacheRefreshMetaMap[AtConstants.ttr];
     updateParams.metadata!.ccd = cacheRefreshMetaMap[AtConstants.ccd];
 
@@ -154,14 +167,11 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
     }
     atData.metaData = _unsetOrRetainMetadata(
       atData.metaData!,
-      existingAtMetaData,
+      inherited,
     );
 
-    return UpdatePreProcessResult(
-        atKey,
-        atData,
-        effectiveAssertedTimestamps(updateParams.metadata!,
-            existingAtMetaData));
+    return UpdatePreProcessResult(atKey, atData,
+        effectiveAssertedTimestamps(updateParams.metadata!, inherited));
   }
 
   /// Runs [write], which stores [result], so that a write of an approved
@@ -186,6 +196,10 @@ abstract class AbstractUpdateVerbHandler extends ChangeVerbHandler {
       } on KeyNotFoundException {
         stored = null;
       }
+      // NOTE a record whose expiry has passed passes nothing on. One that
+      // expires in this same millisecond still does, as [hasExpired] counts
+      // whole milliseconds, though the store counts it as no record.
+      if (SecondaryUtil.hasExpired(stored?.metaData)) stored = null;
       bool Function(String pub)? isAuthenticationKey;
       try {
         final EnrollDataStoreValue enVal =

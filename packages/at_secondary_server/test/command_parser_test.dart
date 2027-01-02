@@ -7,6 +7,8 @@ const String time = '2026-01-02T03:04:05Z';
 const String thirtySix = 'abcdefghijklmnopqrstuvwxyz-0123_4567';
 const String eighteenDigits = '999999999999999999';
 const String nineteenDigits = '1000000000000000000';
+const String fifteenDigits = '999999999999999';
+const String sixteenDigits = '1000000000000000';
 const List<String> lineTerminators = ['\n', '\r', '\u2028', '\u2029'];
 
 /// Every element of `metadata`, in its order, with the field it becomes.
@@ -160,6 +162,39 @@ final Map<CommandVerb, Map<String, Map<String, String>>> accepted = {
       'json': '{"atKey":"phone"}',
     },
     'update:json@alice v': {'atKey': 'json', 'atSign': 'alice', 'value': 'v'},
+    'update:expect:none:phone@alice v': {
+      'expect': 'none',
+      'atKey': 'phone',
+      'atSign': 'alice',
+      'value': 'v',
+    },
+    'update:NC:EXPECT:NONE$allMetadata:public:phone@alice v': {
+      'noCommit': '',
+      'expect': 'none',
+      ...allMetadataFields,
+      'publicScope': 'public',
+      'atKey': 'phone',
+      'atSign': 'alice',
+      'value': 'v',
+    },
+    'update:expect:0:@bob:phone@alice v': {
+      'expect': '0',
+      'forAtSign': 'bob',
+      'atKey': 'phone',
+      'atSign': 'alice',
+      'value': 'v',
+    },
+    'update:expect:$fifteenDigits:expect@alice v': {
+      'expect': fifteenDigits,
+      'atKey': 'expect',
+      'atSign': 'alice',
+      'value': 'v',
+    },
+    'update:expect@alice v': {
+      'atKey': 'expect',
+      'atSign': 'alice',
+      'value': 'v',
+    },
   },
   CommandVerb.updateMeta: {
     'update:meta:x@alice': {'atKey': 'x', 'atSign': 'alice'},
@@ -522,6 +557,25 @@ final Map<CommandVerb, List<String>> refused = {
     'update:my key@alice v',
     'update:configkey v',
     'update:_foo v',
+    'update:expect:latest:phone@alice v',
+    'update:expect:nonesuch:phone@alice v',
+    'update:expect::phone@alice v',
+    'update:expect:-1:phone@alice v',
+    'update:expect:1.5:phone@alice v',
+    'update:expect:01:phone@alice v',
+    'update:expect:00:phone@alice v',
+    'update:expect:$sixteenDigits:phone@alice v',
+    'update:expect:0@alice v',
+    'update:expect:0',
+    'update:expect:0:phone v',
+    'update:expect:0:expect:0:phone@alice v',
+    'update:expect:0:nc:phone@alice v',
+    'update:ttl:5:expect:0:phone@alice v',
+    'update:expect:0:json:{}',
+    'update:json:expect:0:{}',
+    'update:expect:0:meta:phone@alice v',
+    'update:expect:none:privatekey:at_pkam_publickey v',
+    'update:expect:none:ttl:5:PRIVATEKEY:at_pkam_publickey v',
     for (final end in lineTerminators) ...[
       'update:phone@alice a${end}b',
       'update:phone@alice $end',
@@ -808,6 +862,10 @@ void main() {
       ('notify:public:phone@alice', 'expected a recipient, ":@" and an atSign'),
       ('to:@a@b', 'expected no more text'),
       ('delete:priority:x:phone', 'expected low/medium/high'),
+      (
+        'update:expect:x:phone@alice v',
+        'expected none, or a version of at most 15 digits, as expect'
+      ),
     ]) {
       test('when it is "$command", then the reason is "$reason"', () {
         expect((parseCommand(command) as CommandRefusal).reason, reason);
