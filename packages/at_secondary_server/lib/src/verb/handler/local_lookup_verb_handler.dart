@@ -78,6 +78,8 @@ class LocalLookupVerbHandler extends AbstractVerbHandler {
     if (isActive) {
       logger.finer('isActiveKey($key) : $isActive');
       response.data = SecondaryUtil.prepareResponseData(operation, atData);
+    } else {
+      SecondaryUtil.refuseExpired(key, atData);
     }
   }
 }

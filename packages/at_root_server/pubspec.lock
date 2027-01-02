@@ -46,7 +46,7 @@ packages:
     description:
       path: "packages/at_persistence_root_server"
       ref: trunk
-      resolved-ref: b67fb3a83345f062bf21919d6c5f750aea2d3acc
+      resolved-ref: b2c2cfe6413ec7ee97172bf0e9157a7c0e1e8540
       url: "https://github.com/atsign-foundation/at_server.git"
     source: git
     version: "2.0.7"
