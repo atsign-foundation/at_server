@@ -150,12 +150,13 @@ jobs:
           done
           echo "compared $total atSign(s)"
           if [ "$fail" != "0" ]; then
+            docker cp "$CONT:/apps/logs" "$RUNNER_TEMP/dual_mismatch/logs" || true
             echo "::error::Hive and SQLite DB sets diverged in dual mode"
             exit 1
           fi
 
       # A mismatch names the store and its counts, not the record, so the DB
-      # sets that differ are kept for reading.
+      # sets that differ are kept for reading, with the atServers' logs.
       - name: Keep the DB sets that diverged
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
