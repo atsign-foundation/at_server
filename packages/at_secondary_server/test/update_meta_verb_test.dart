@@ -158,12 +158,14 @@ void main() {
       expect(localLookUpResponse.data,
           'hyderabad'); // ttl not yet reached, value will be live
 
-      await Future.delayed(Duration(milliseconds: ttl));
+      await Future.delayed(Duration(milliseconds: ttl + 5));
       var localLookUpResponse1 = Response();
-      await localLookupVerbHandler.processVerb(
-          localLookUpResponse1, localLookVerbParam, inboundConnection);
-      expect(localLookUpResponse1.data,
-          null); // ttl has passed, value should no longer be live
+      await expectLater(
+          localLookupVerbHandler.processVerb(
+              localLookUpResponse1, localLookVerbParam, inboundConnection),
+          throwsA(isA<KeyNotFoundException>()),
+          reason: 'a record whose ttl has passed is answered as one that is '
+              'not stored');
     });
   });
 }

@@ -268,6 +268,7 @@ abstract class AbstractVerbHandler implements VerbHandler {
     // connection and for one carrying no enrollment id.
     refuseFlatCredentialWrite(inboundConnectionMetadata, atKey);
     refuseTelemetryKeyMutation(atKey);
+    refuseServerOnlyKey(atKey);
     if (isCramConnection(inboundConnectionMetadata)) {
       return true;
     }
@@ -333,6 +334,18 @@ abstract class AbstractVerbHandler implements VerbHandler {
     if (!AtServerTelemetryKeyGuard.isTelemetryKey(atKey)) return;
     throw UnAuthorizedException(AtServerTelemetryKeyGuard.refusal);
   }
+
+  /// Refuses any verb naming a `local:` key, one whose stored name begins
+  /// `local:`, whatever the connection, CRAM included. Only the atServer reads
+  /// and writes them, through its own keystore.
+  void refuseServerOnlyKey(String? atKey) {
+    if (atKey == null || !canonicalAtKey(atKey).startsWith('local:')) return;
+    throw UnAuthorizedException(serverOnlyKeyRefusal);
+  }
+
+  /// What [refuseServerOnlyKey] says.
+  static const String serverOnlyKeyRefusal =
+      'local: keys belong to the atServer and no verb reaches them';
 
   /// What [refuseFlatCredentialWrite] says.
   static const String flatCredentialWriteRefusal =

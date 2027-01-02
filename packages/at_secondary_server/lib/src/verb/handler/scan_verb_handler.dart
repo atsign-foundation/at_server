@@ -234,7 +234,7 @@ class ScanVerbHandler extends AbstractVerbHandler {
   }
 
   /// Whether [key] is hidden from a scan: a `private:`, `privatekey:`,
-  /// `public:_` or `_` key. [showHiddenKeys] re-admits the last two.
+  /// `local:`, `public:_` or `_` key. [showHiddenKeys] re-admits the last two.
   bool _isPrivateKeyForAtSign(String key, bool showHiddenKeys) {
     if ((key.startsWith('public:__') || key.startsWith('_')) &&
         showHiddenKeys) {
@@ -242,6 +242,7 @@ class ScanVerbHandler extends AbstractVerbHandler {
     }
     return key.startsWith('private:') ||
         key.startsWith('privatekey:') ||
+        key.startsWith('local:') ||
         key.startsWith('public:_') ||
         key.startsWith('_');
   }
