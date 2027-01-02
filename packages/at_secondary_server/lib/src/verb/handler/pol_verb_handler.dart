@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/caching/cache_manager.dart';
+import 'package:at_secondary/src/config/at_config.dart';
 import 'package:at_secondary/src/connection/inbound/dummy_inbound_connection.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client.dart';
 import 'package:at_secondary/src/connection/outbound/outbound_client_manager.dart';
+import 'package:at_secondary/src/server/at_secondary_impl.dart';
 import 'package:at_secondary/src/verb/handler/abstract_verb_handler.dart';
 import 'package:at_secondary/src/verb/syntax/command_parser.dart';
 import 'package:at_server_spec/at_server_spec.dart';
@@ -53,8 +55,17 @@ class PolVerbHandler extends AbstractVerbHandler {
     }
     logger.info('pol from $fromAtSign');
 
+    // NOTE a block stored after this connection's from: read the block list,
+    // and before that from: was answered, is refused here.
+    final currentAtSign = AtSecondaryServerImpl.getInstance().currentAtSign;
+    if (await AtConfig(keyStore, currentAtSign)
+        .checkInBlockList(fromAtSign!)) {
+      logger.severe('$fromAtSign is in blocklist of $currentAtSign');
+      throw BlockedConnectionException('Unable to connect');
+    }
+
     final OutboundClient oc = await outboundClientManager.getClient(
-        fromAtSign!, _dummyInboundConnection,
+        fromAtSign, _dummyInboundConnection,
         handshakeRequired: false);
     if (!oc.isConnectionCreated) {
       try {
