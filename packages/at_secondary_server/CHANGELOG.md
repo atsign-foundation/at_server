@@ -54,6 +54,9 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- fix: while a `monitor` replay runs, a live notification the connection's
+  enrollment may not read is not held, or counted toward
+  `connection.inbound_max_unsent_bytes`.
 - feat: `stats:11` counts refused notifications under `refused`.
 
 # 3.23.0

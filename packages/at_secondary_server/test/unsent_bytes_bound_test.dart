@@ -462,6 +462,53 @@ void main() {
     expect(pair.server.heldBytes, 0);
   });
 
+  test(
+      "A live push the connection's enrollment may not read is not held behind a stalled replay",
+      () async {
+    final int t = at;
+    for (int i = 0; i < 2; i++) {
+      await notificationManager.notify(notification('stored-$i'));
+    }
+    final _Pair pair = await connect();
+    (pair.server.metaData as InboundConnectionMetadata)
+      ..isAuthenticated = true
+      ..authType = AuthType.apkam
+      ..enrollmentId = await enrollment();
+    await fillTransport(pair);
+    final Future<void> monitoring = monitor(pair.server, 'monitor:$t');
+    await _until(
+        () => pair.server.unsentBytes > 0 || pair.server.metaData.isClosed,
+        reason: replayWaiting);
+    final int waiting = pair.server.unsentBytes;
+
+    notificationManager.enqueue((AtNotificationBuilder()
+          ..id = 'buzz-0'
+          ..fromAtSign = bob
+          ..toAtSign = alice
+          ..notification = '@alice:phone.buzz@bob'
+          ..atValue = 'v' * (8 * 1024)
+          ..notificationDateTime =
+              DateTime.fromMillisecondsSinceEpoch(++at, isUtc: true)
+          ..type = NotificationType.received)
+        .build());
+    expect(pair.server.heldBytes, 0);
+    expect(notificationManager.queuedPushes, 0);
+    final AtNotification wanted = notification('live-0');
+    notificationManager.enqueue(wanted);
+    expect(pair.server.heldBytes, lineLength(wanted),
+        reason: 'control: a push the enrollment may read is held');
+    expect(pair.server.unsentBytes, waiting,
+        reason: 'the replay is still waiting for the client');
+
+    pair.read();
+    await monitoring;
+    await notificationManager.monitorsIdle;
+    await pair.untilLines(3);
+    expect(pair.ids, ['stored-0', 'stored-1', 'live-0']);
+    expect(pair.server.heldBytes, 0);
+    expect(warnings, isEmpty);
+  });
+
   test('Stats notifications count toward the limit', () async {
     final _Pair pair = await connect();
     logIn(pair.server);

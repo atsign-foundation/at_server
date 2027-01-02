@@ -196,7 +196,7 @@ void main() {
       final Completer<void> reading = gated.holdNextRead();
 
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
-      await pumpEventQueue();
+      await gated.heldReadStarted;
       gated.enqueue(
           received('same', key: '@alice:phone.wavi@carol', from: '@carol'));
       reading.complete();
@@ -229,7 +229,7 @@ void main() {
         if (!reading.isCompleted) reading.complete();
       });
       unawaited(runMonitor(connection, 'monitor:$t'));
-      await pumpEventQueue();
+      await gatedWithTelemetry.heldReadStarted;
       gatedWithTelemetry.enqueue(received('n1'), report: true);
 
       connection.metadata.isClosed = true;
@@ -247,7 +247,7 @@ void main() {
       final _RecordingConnection connection = enrolledConnection();
       final Completer<void> reading = gated.holdNextRead();
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
-      await pumpEventQueue();
+      await gated.heldReadStarted;
 
       for (int i = 0; i < 3; i++) {
         gated.enqueue(_self('s$i'));
@@ -268,7 +268,7 @@ void main() {
       final Completer<void> reading = gated.holdNextRead();
 
       final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
-      await pumpEventQueue();
+      await gated.heldReadStarted;
       await gated.notify(received('n2'));
       reading.complete();
       await monitoring;
@@ -290,6 +290,120 @@ void main() {
       gated.enqueue(received('live', key: '@alice:phone.buzz@bob'));
       await gated.monitorsIdle;
       expect(connection.ids, ['live']);
+    });
+
+    test(
+        "A notification the connection's enrollment may not read is not held while a replay runs",
+        () async {
+      final String e1 =
+          await createAndPersistAnEnrollment('chat', 'phone', {'wavi': 'rw'});
+      final List<String> refused = <String>[];
+      monitor.logger.level = 'warning';
+      final StreamSubscription<LogRecord> logs = monitor.logger.logger.onRecord
+          .where((LogRecord r) => r.level == Level.WARNING)
+          .listen((LogRecord r) => refused.add(r.message));
+      addTearDown(logs.cancel);
+      final int t = DateTime.now().millisecondsSinceEpoch - 1000;
+      final _RecordingConnection connection = apkamConnection(e1);
+      final Completer<void> reading = gated.holdNextRead();
+      final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
+      await gated.heldReadStarted;
+      expect(gated.monitorCount, 1, reason: 'precondition: a replay runs');
+
+      gated.enqueue(received('n1', key: '@alice:phone.buzz@bob'));
+      expect(gated.queuedPushes, 0);
+      expect(
+          refused.single,
+          allOf([
+            contains('n1'),
+            contains('@alice:phone.buzz@bob'),
+            contains('apkam-session'),
+            contains(e1),
+            contains('not authorized'),
+          ]));
+      gated.enqueue(received('n2', key: '@alice:phone.wavi@bob'));
+      expect(gated.queuedPushes, 1,
+          reason: 'control: one the enrollment may read is held');
+
+      reading.complete();
+      await monitoring;
+      await gated.monitorsIdle;
+      expect(connection.ids, ['n2']);
+      expect(refused, hasLength(1));
+    });
+
+    for (final Map<String, String> namespaces in [
+      {'wavi': 'rw'},
+      {'wavi': 'r', 'buzz': 'r'},
+      {'*': 'rw'},
+      {'*': 'rw', '__manage': 'rw'},
+    ]) {
+      test(
+          'Given an enrollment holding $namespaces, when notifications of every key shape arrive during a replay, then those held are those written',
+          () async {
+        final String e1 =
+            await createAndPersistAnEnrollment('chat', 'phone', namespaces);
+        final List<String> keys = [
+          '@alice:phone.wavi@bob',
+          '@alice:phone.buzz@bob',
+          '@alice:phone.home.wavi@bob',
+          '@alice:PHONE.WAVI@bob',
+          '@alice:phone@bob',
+          '@alice:shared_key@bob',
+          'public:publickey@bob',
+          '@alice:phone.__atserver@bob',
+          '@alice:phone.__manage@bob',
+          '@alice:phone.$e1.a.__e@bob',
+          '@alice:phone.another.a.__e@bob',
+          'phone',
+          '',
+        ];
+        final int t = DateTime.now().millisecondsSinceEpoch - 1000;
+        final _RecordingConnection connection = apkamConnection(e1);
+        final Completer<void> reading = gated.holdNextRead();
+        final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
+        await gated.heldReadStarted;
+
+        final List<String> held = <String>[];
+        for (final String key in keys) {
+          final int before = gated.queuedPushes;
+          gated.enqueue(received(key, key: key));
+          if (gated.queuedPushes > before) {
+            held.add(key);
+          }
+        }
+        reading.complete();
+        await monitoring;
+        await gated.monitorsIdle;
+
+        expect(connection.ids, contains('@alice:phone.wavi@bob'));
+        expect(held, connection.ids);
+      });
+    }
+
+    test(
+        'Given a push held during a replay, when the enrollment is revoked before the replay ends, then the push is not written',
+        () async {
+      final String e1 =
+          await createAndPersistAnEnrollment('chat', 'phone', {'wavi': 'rw'});
+      final int t = DateTime.now().millisecondsSinceEpoch - 1000;
+      final _RecordingConnection connection = apkamConnection(e1);
+      final Completer<void> reading = gated.holdNextRead();
+      final Future<void> monitoring = runMonitor(connection, 'monitor:$t');
+      await gated.heldReadStarted;
+      gated.enqueue(received('n1'));
+      expect(gated.queuedPushes, 1, reason: 'precondition: it is held');
+
+      final EnrollDataStoreValue record = await enMgr.getEnrollmentById(e1);
+      record.approval!.state = EnrollmentStatus.revoked.name;
+      await enMgr.put(e1, AtData()..data = jsonEncode(record.toJson()),
+          EnrollmentStatus.revoked);
+      reading.complete();
+      await monitoring;
+      await gated.monitorsIdle;
+
+      expect(connection.ids, isEmpty);
+      expect(gated.queuedPushes, 0);
     });
 
     test('A replay that fails closes the connection', () async {
@@ -602,7 +716,7 @@ void main() {
           await createAndPersistAnEnrollment('chat', 'phone', {'wavi': 'rw'});
       final _RecordingConnection connection = apkamConnection(e1);
       monitor.failEnrollmentReads(
-          [null, DataStoreException('enrollment store unavailable')]);
+          [null, null, DataStoreException('enrollment store unavailable')]);
 
       await runMonitor(connection, 'monitor:$t');
       await pushLive(received('live1'));
@@ -1238,10 +1352,18 @@ class _GatedNotificationManager extends NotificationManager {
       {super.telemetry});
 
   Completer<void>? _hold;
+  Completer<void>? _holding;
   Object? _failure;
 
   /// Holds the next read until the returned completer completes.
-  Completer<void> holdNextRead() => _hold = Completer<void>();
+  Completer<void> holdNextRead() {
+    _holding = Completer<void>();
+    return _hold = Completer<void>();
+  }
+
+  /// Completes once the read that [holdNextRead] holds has begun, by when the
+  /// monitor replaying it has its feed.
+  Future<void> get heldReadStarted => _holding!.future;
 
   /// Makes the next read throw [failure].
   void failNextRead(Object failure) => _failure = failure;
@@ -1259,6 +1381,7 @@ class _GatedNotificationManager extends NotificationManager {
     final Completer<void>? hold = _hold;
     _hold = null;
     if (hold != null) {
+      _holding!.complete();
       await hold.future;
     }
     return super.getFilteredSorted(retain: retain, comparator: comparator);
