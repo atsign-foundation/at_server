@@ -261,7 +261,7 @@ final String config = 'config:(?:block:${field('operation', 'show')}'
 
 const String statId = '[1-9][0-9]{0,17}';
 final String stats = 'stats${optional(':(?:'
-    '${field('statId', '3|15')}:${field('regex', '$any+')}'
+    '${field('statId', '3')}:${field('regex', '$any+')}'
     '|${field('statId', '$statId(?:,$statId)*')})')}';
 
 const String info = 'info(?::brief|:mtlsbrief|:mtls)?';

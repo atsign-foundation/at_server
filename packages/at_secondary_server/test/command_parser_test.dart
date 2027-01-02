@@ -446,7 +446,6 @@ final Map<CommandVerb, Map<String, Map<String, String>>> accepted = {
     'stats:3': {'statId': '3'},
     'stats:3,15,$eighteenDigits': {'statId': '3,15,$eighteenDigits'},
     'stats:3:a:b c': {'statId': '3', 'regex': 'a:b c'},
-    'stats:15:.wavi': {'statId': '15', 'regex': '.wavi'},
   },
   CommandVerb.info: {
     'info': {},
@@ -727,6 +726,7 @@ final Map<CommandVerb, List<String>> refused = {
     'stats:3:',
     'stats:1:.wavi',
     'stats:3,15:.wavi',
+    'stats:15:.wavi',
     'stats 1',
   ],
   CommandVerb.info: ['info:', 'info:BRIEF', 'info:briefs', 'info:x'],

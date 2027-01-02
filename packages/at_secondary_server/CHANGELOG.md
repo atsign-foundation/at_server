@@ -11,6 +11,11 @@
 - fix: `lookup:` and `llookup:` answer AT0015 for a record whose ttl has
   passed. Until the atServer removed such a record, they used to answer
   `data:null`, or its value to the owner's `lookup:`.
+- ⚠️ BREAKING: `stats` answers an enrollment that does not hold `*` only stats
+  3 and 7: naming any other stat answers AT0009, and `stats` with no id lists
+  those two. A CRAM connection and an enrollment holding `*` read every stat.
+- ⚠️ BREAKING: stat 15 is removed: `stats:15` answers AT0003. `scan:cl` lists
+  the commit log.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from

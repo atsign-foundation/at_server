@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
 import 'package:at_secondary/src/caching/cache_manager.dart';
@@ -19,7 +18,6 @@ import 'package:at_server_spec/at_verb_spec.dart';
 import 'package:test/test.dart';
 import 'package:at_secondary/src/utils/handler_util.dart';
 import 'package:at_commons/at_commons.dart';
-import 'package:uuid/uuid.dart';
 
 import 'test_utils.dart';
 
@@ -81,7 +79,7 @@ void main() {
       for (final (String command, Set<String> ids) in [
         ('stats:1', {'1'}),
         ('stats:1,2,3', {'1', '2', '3'}),
-        ('stats:15:.wavi', {'15'}),
+        ('stats:3:.wavi', {'3'}),
       ]) {
         expect(handler.getStatsIDSet(handler.parse(command)['statId']!), ids);
       }
@@ -401,66 +399,7 @@ void main() {
     });
   });
 
-  group('A group of test to validate latestCommitEntryOfEachKey', () {
-    test('A test to validate latestCommitEntryOfEachKey', () async {
-      var lastCommitId = await LastCommitIDMetricImpl(atServer).getMetrics();
-      var randomString = Uuid().v4();
-      await keyValueStore.put(
-          '$alice:phone-$randomString$alice', AtData()..data = '9848033443');
-      // create a new key
-      await keyValueStore.put(
-          '$alice:location-$randomString$alice', AtData()..data = 'Hyderabad');
-      // Update the first key again
-      await keyValueStore.put(
-          '$alice:phone-$randomString$alice', AtData()..data = '9848033444');
-      // Insert and delete a key
-      await keyValueStore.put('$alice:deleteKey-$randomString$alice',
-          AtData()..data = '9848033444');
-      await keyValueStore.remove('$alice:deleteKey-$randomString$alice');
-      var latestCommitIdForEachKey =
-          await LatestCommitEntryOfEachKey(atServer).getMetrics();
-      var latestCommitIdMap = jsonDecode(latestCommitIdForEachKey);
-      expect(latestCommitIdMap['$alice:location-$randomString$alice'][0],
-          (int.parse(lastCommitId) + 2));
-      expect(latestCommitIdMap['$alice:location-$randomString$alice'][1], '+');
-
-      expect(latestCommitIdMap['$alice:phone-$randomString$alice'][0],
-          (int.parse(lastCommitId) + 3));
-      expect(latestCommitIdMap['$alice:phone-$randomString$alice'][1], '*');
-
-      expect(latestCommitIdMap['$alice:deletekey-$randomString$alice'][0],
-          (int.parse(lastCommitId) + 5));
-      expect(latestCommitIdMap['$alice:deletekey-$randomString$alice'][1], '-');
-    });
-
-    test(
-        'A test to validate commit entries when commit log entry count is greater than default sync buffer zie',
-        () async {
-      await LastCommitIDMetricImpl(atServer).getMetrics();
-      var randomString = Uuid().v4();
-      int phoneNumber = 1234;
-      int min = 5;
-      int max = 100;
-      // generate a random integer between 5 and 100
-      int randomNumber = min + Random().nextInt(max - min) + 1;
-      for (int i = 1; i <= randomNumber; i++) {
-        phoneNumber = phoneNumber + i;
-        await keyValueStore.put('$alice:phone-${randomString}_$i$alice',
-            AtData()..data = phoneNumber.toString());
-      }
-      await LastCommitIDMetricImpl(atServer).getMetrics();
-      var latestCommitIdForEachKey =
-          await LatestCommitEntryOfEachKey(atServer).getMetrics();
-      Map<String, dynamic> latestCommitIdMap =
-          jsonDecode(latestCommitIdForEachKey);
-      for (int i = 1; i <= randomNumber; i++) {
-        expect(
-            latestCommitIdMap
-                .containsKey('$alice:phone-${randomString}_$i$alice'),
-            true);
-      }
-    });
-
+  group('A group of lastCommitID metric tests', () {
     test(
         'A test to verify latestCommitId is returned when enrolledNamespace and regex are not supplied',
         () async {
@@ -475,15 +414,6 @@ void main() {
 
       var lastCommitId = await LastCommitIDMetricImpl(atServer).getMetrics();
       expect(lastCommitId, '3');
-    });
-
-    test('A test to check LatestCommitEntryOfEachKey for empty commit log',
-        () async {
-      var latestCommitIdForEachKey =
-          await LatestCommitEntryOfEachKey(atServer).getMetrics();
-      Map<String, dynamic> latestCommitIdMap =
-          jsonDecode(latestCommitIdForEachKey);
-      expect(latestCommitIdMap.isEmpty, true);
     });
   });
 }
