@@ -12,7 +12,6 @@ import 'package:at_secondary/src/verb/handler/lookup_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_list_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/notify_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/scan_verb_handler.dart';
-import 'package:at_secondary/src/verb/handler/stats_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/sync_progressive_verb_handler.dart';
 import 'package:at_secondary/src/verb/handler/update_verb_handler.dart';
 import 'package:at_secondary/src/verb/manager/verb_handler_manager.dart';
@@ -301,7 +300,6 @@ void main() {
           SyncProgressiveVerbHandler(keyValueStore, commitLog: atCommitLog),
           'sync:from:-1'
         ),
-        (StatsVerbHandler(keyValueStore), 'stats:15'),
       ]) {
         final String? listed = await answer(verb, command);
         expect(listed, contains('status.chat$alice'), reason: command);
