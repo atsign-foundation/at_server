@@ -3,6 +3,8 @@
   it is, and no longer follows it to another key. The
   `lookup: depth_of_resolution` setting (environment:
   `lookup_depth_of_resolution`) is gone; one still set is ignored.
+- fix: keys beginning `local:` are the atServer's own: `llookup:`, `lookup:`
+  and `update:json` naming one answer AT0009, and `scan` lists none.
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
