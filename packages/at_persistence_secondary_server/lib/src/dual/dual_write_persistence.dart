@@ -190,7 +190,7 @@ class DualWriteBundle implements AtPersistenceBundle {
 /// Keystore wrapper: writes to primary, then mirrors the affected key's exact
 /// resulting state into secondary. Reads/capabilities delegate to primary.
 class _DualWriteKeyStore
-    implements AtKeyValueStore<String, AtData, AtMetaData?> {
+    implements AtKeyValueStore<String, AtData, AtMetaData?>, ConditionalPut {
   final AtKeyValueStore<String, AtData, AtMetaData?> _primary;
   final AtKeyValueStore<String, AtData, AtMetaData?> _secondary;
 
@@ -234,6 +234,19 @@ class _DualWriteKeyStore
       AtAssertedTimestamps? assertedTimestamps}) async {
     final id = await _primary.put(key, value,
         skipCommit: skipCommit, assertedTimestamps: assertedTimestamps);
+    await _mirror(key);
+    return id;
+  }
+
+  @override
+  Future<int?> putExpecting(String key, AtData value,
+      {required int? version,
+      bool skipCommit = false,
+      AtAssertedTimestamps? assertedTimestamps}) async {
+    final id = await (_primary as ConditionalPut).putExpecting(key, value,
+        version: version,
+        skipCommit: skipCommit,
+        assertedTimestamps: assertedTimestamps);
     await _mirror(key);
     return id;
   }

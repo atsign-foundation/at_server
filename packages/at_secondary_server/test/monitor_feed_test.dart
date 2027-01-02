@@ -118,7 +118,7 @@ void main() {
     await runMonitor(connection);
     final Completer<void> writing = connection.holdNextWrite();
     notificationManager.enqueue(received('n1'));
-    await pumpEventQueue();
+    await connection.heldWriteStarted;
 
     final Future<void> replacing = runMonitor(connection);
     await pumpEventQueue();
@@ -168,6 +168,7 @@ void main() {
 
     notificationManager.enqueue(received('n1'));
     notificationManager.enqueue(received('n2'));
+    await monitor.heldLookupStarted;
     await pumpEventQueue();
     expect(monitor.lookups, 1, reason: "n2's lookup waits behind n1's");
     slowLookup.complete();
@@ -386,7 +387,7 @@ void main() {
       await runMonitor(connection);
       final Completer<void> writing = connection.holdNextWrite();
       gated.enqueue(received('n1'));
-      await pumpEventQueue();
+      await connection.heldWriteStarted;
       gated.enqueue(received('n2'));
       final int t = DateTime.now().millisecondsSinceEpoch - 1000;
       gated.failNextRead(DataStoreException('notification store unavailable'));
@@ -717,7 +718,7 @@ void main() {
         () async {
       final Completer<void> read = monitor.holdNextEnrollmentRead();
       notificationManager.enqueue(received('n1'));
-      await pumpEventQueue();
+      await monitor.heldReadStarted;
 
       connection.metadata.isAuthenticated = false;
       read.complete();
@@ -736,7 +737,7 @@ void main() {
           await createAndPersistAnEnrollment('chat', 'tablet', {'buzz': 'rw'});
       final Completer<void> read = monitor.holdNextEnrollmentRead();
       notificationManager.enqueue(received('n1'));
-      await pumpEventQueue();
+      await monitor.heldReadStarted;
 
       connection.metadata.enrollmentId = e2;
       read.complete();
@@ -756,7 +757,7 @@ void main() {
           await createAndPersistAnEnrollment('chat', 'tablet', {'wavi': 'rw'});
       final Completer<void> read = monitor.holdNextEnrollmentRead();
       notificationManager.enqueue(received('n1'), report: true);
-      await pumpEventQueue();
+      await monitor.heldReadStarted;
 
       connection.metadata.enrollmentId = e2;
       read.complete();
@@ -815,7 +816,7 @@ void main() {
       await runMonitor(connection, 'monitor wavi');
       final Completer<void> writing = connection.holdNextWrite();
       notificationManager.enqueue(received('n0'));
-      await pumpEventQueue();
+      await connection.heldWriteStarted;
       notificationManager.enqueue(received('n1'));
       notificationManager.enqueue(
           received('other-1', key: '@alice:phone.other@carol', from: '@carol'));
@@ -847,7 +848,7 @@ void main() {
       await runMonitor(connection);
       final Completer<void> lookup = monitor.holdNextLookup();
       notificationManager.enqueue(received('n1'), report: true);
-      await pumpEventQueue();
+      await monitor.heldLookupStarted;
 
       connection.metadata.isClosed = true;
       lookup.complete();
@@ -1154,10 +1155,18 @@ class _InstrumentedMonitor extends MonitorVerbHandler {
 
   int lookups = 0;
   Completer<void>? _hold;
+  Completer<void>? _holding;
   Completer<void>? _holdRead;
+  Completer<void>? _holdingRead;
 
   /// Holds the next lookup until the returned completer completes.
-  Completer<void> holdNextLookup() => _hold = Completer<void>();
+  Completer<void> holdNextLookup() {
+    _holding = Completer<void>();
+    return _hold = Completer<void>();
+  }
+
+  /// Completes once the lookup that [holdNextLookup] holds has begun.
+  Future<void> get heldLookupStarted => _holding!.future;
 
   final List<Exception?> _readFailures = <Exception?>[];
 
@@ -1169,7 +1178,13 @@ class _InstrumentedMonitor extends MonitorVerbHandler {
   /// Holds the next enrollment read, after the lookup has read which
   /// enrollment the connection stands on, until the returned completer
   /// completes.
-  Completer<void> holdNextEnrollmentRead() => _holdRead = Completer<void>();
+  Completer<void> holdNextEnrollmentRead() {
+    _holdingRead = Completer<void>();
+    return _holdRead = Completer<void>();
+  }
+
+  /// Completes once the read that [holdNextEnrollmentRead] holds has begun.
+  Future<void> get heldReadStarted => _holdingRead!.future;
 
   @override
   Future<EnrollDataStoreValue?> resolveEnrollment(String enrollmentId) async {
@@ -1182,6 +1197,7 @@ class _InstrumentedMonitor extends MonitorVerbHandler {
     final Completer<void>? hold = _holdRead;
     _holdRead = null;
     if (hold != null) {
+      _holdingRead!.complete();
       await hold.future;
     }
     return super.resolveEnrollment(enrollmentId);
@@ -1197,6 +1213,7 @@ class _InstrumentedMonitor extends MonitorVerbHandler {
     final Completer<void>? hold = _hold;
     _hold = null;
     if (hold != null) {
+      _holding!.complete();
       await hold.future;
     }
     return super.isAuthorized(inboundConnectionMetadata,

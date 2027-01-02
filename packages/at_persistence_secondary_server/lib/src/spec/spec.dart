@@ -27,5 +27,6 @@ export 'keystore/at_keyvalue_store.dart';
 export 'keystore/at_data.dart';
 export 'keystore/at_meta_data.dart';
 export 'keystore/at_metadata_builder.dart';
+export 'keystore/conditional_put.dart';
 export 'notifications/at_notification.dart';
 export 'notifications/at_notification_keystore.dart';
