@@ -83,6 +83,13 @@ class ConfigVerbHandler extends AbstractVerbHandler {
           if (nonCurrentAtSignList.isNotEmpty) {
             result =
                 await atConfigInstance.addToBlockList(nonCurrentAtSignList);
+            // NOTE the block is stored before any connection is closed, so a
+            // from: answered in between has its connection closed here, and
+            // one answered afterwards is refused at its pol.
+            AtSecondaryServerImpl.getInstance()
+                .inboundConnectionManager
+                .pool
+                .closeConnectionsFrom(nonCurrentAtSignList);
           } else {
             ///if list contains only currentAtSign
             result = 'success';

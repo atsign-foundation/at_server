@@ -284,6 +284,26 @@ abstract class AbstractVerbHandler implements VerbHandler {
         operation: operation);
   }
 
+  /// Closes [connection] and returns true when the enrollment it logged in
+  /// under is no longer approved. A connection that carries no enrollment id
+  /// is left as it is.
+  static Future<bool> closeIfEnrollmentEnded(
+      InboundConnection connection) async {
+    final InboundConnectionMetadata metaData =
+        connection.metaData as InboundConnectionMetadata;
+    final String? enrollmentId = metaData.enrollmentId;
+    if (enrollmentId == null) {
+      return false;
+    }
+    if (await AtSecondaryServerImpl.getInstance()
+        .enrollmentManager
+        .isApproved(enrollmentId)) {
+      return false;
+    }
+    await connection.close();
+    return true;
+  }
+
   /// Whether [md] is a CRAM-authenticated connection, the one kind that
   /// holds the atSign itself rather than an enrollment.
   static bool isCramConnection(InboundConnectionMetadata md) =>

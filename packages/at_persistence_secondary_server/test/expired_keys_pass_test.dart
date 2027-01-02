@@ -2,85 +2,33 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
-import 'package:at_persistence_secondary_server/dual.dart';
 import 'package:at_persistence_secondary_server/hive.dart';
-import 'package:at_persistence_secondary_server/sqlite.dart';
 import 'package:hive/hive.dart';
-import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
-typedef Store = AtKeyValueStore<String, AtData, AtMetaData?>;
-
-const String key = 'lock.wavi@alice';
+import 'keystore_harness.dart';
 
 /// The most deleted entries Hive's default strategy leaves uncompacted.
 const int deletedEntriesBeforeCompaction = 60;
 
-AtData record(String value, {int? ttl}) => AtData()
-  ..data = value
-  ..metaData = (AtMetaData()..ttl = ttl);
-
 void main() {
   for (final backend in ['Hive', 'SQLite', 'Dual']) {
     group(backend, () {
-      late Directory tempDir;
-      late AtPersistenceFactory factory;
-      late AtPersistenceBundle bundle;
+      late StoreUnderTest underTest;
       late Store ks;
 
       setUp(() async {
-        tempDir = await Directory.systemTemp.createTemp('expired_keys_pass_');
-        final hiveConfig = HivePersistenceConfig.serverDefaults(
-          storagePath: '${tempDir.path}/hive',
-          commitLogPath: '${tempDir.path}/commitLog',
-          accessLogPath: '${tempDir.path}/accessLog',
-          notificationStoragePath: '${tempDir.path}/notification',
-        );
-        final sqliteConfig = SqlitePersistenceConfig.serverDefaults(
-            storagePath: '${tempDir.path}/sqlite');
-        final AtPersistenceConfig config;
-        switch (backend) {
-          case 'Hive':
-            factory = HiveAtPersistenceFactory();
-            config = hiveConfig;
-          case 'SQLite':
-            factory = SqliteAtPersistenceFactory();
-            config = sqliteConfig;
-          default:
-            factory = DualWriteAtPersistenceFactory(
-                HiveAtPersistenceFactory(), SqliteAtPersistenceFactory());
-            config = DualWritePersistenceConfig(
-                primary: hiveConfig, secondary: sqliteConfig);
-        }
-        bundle = await factory.initialize('@alice', config);
-        ks = bundle.keyValueStore;
+        underTest = await StoreUnderTest.open(backend, 'expired_keys_pass_');
+        ks = underTest.ks;
       });
 
-      tearDown(() async {
-        await factory.close();
-        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
-      });
+      tearDown(() => underTest.close());
 
-      Map<String, Store> storesUnderTest() {
-        final b = bundle;
-        return {
-          backend: ks,
-          if (b is DualWriteBundle) 'Dual secondary': b.secondary.keyValueStore,
-        };
-      }
+      Map<String, Store> storesUnderTest() => underTest.stores;
 
-      HiveAtKeyValueStore hiveStore() {
-        final b = bundle;
-        return (b is DualWriteBundle ? b.primary.keyValueStore : ks)
-            as HiveAtKeyValueStore;
-      }
+      HiveAtKeyValueStore hiveStore() => underTest.hiveStore;
 
-      _InterposedBox interposeBox() {
-        final store = hiveStore();
-        final box = _InterposedBox(store.getBox() as LazyBox);
-        store.hive = _InterposedHive(box);
-        return box;
-      }
+      InterposedBox interposeBox() => underTest.interposeBox();
 
       /// The box's changes from now on, in the order it applied them.
       List<String> recordBoxChanges() {
@@ -766,72 +714,4 @@ void main() {
       }
     });
   }
-}
-
-/// Forwards to a store's own box, reporting a queued delete, failing a put or a
-/// get on request and recording the box file's length after each change.
-class _InterposedBox extends Fake implements LazyBox<dynamic> {
-  final LazyBox<dynamic> _box;
-  void Function()? onDeleteQueued;
-  Object? nextPutError;
-  Object? nextGetError;
-
-  /// The box file's length as each put or delete finished, in call order.
-  final List<int?> fileLengthsAfterChanges = [];
-
-  _InterposedBox(this._box);
-
-  int get fileLength => File(_box.path!).lengthSync();
-
-  Future<void> _recordFileLengthAfter(Future<void> change) {
-    final index = fileLengthsAfterChanges.length;
-    fileLengthsAfterChanges.add(null);
-    change.then((_) => fileLengthsAfterChanges[index] = fileLength).ignore();
-    return change;
-  }
-
-  @override
-  bool get isOpen => _box.isOpen;
-
-  @override
-  bool containsKey(dynamic key) => _box.containsKey(key);
-
-  @override
-  Future<dynamic> get(dynamic key, {dynamic defaultValue}) async {
-    final error = nextGetError;
-    if (error != null) {
-      nextGetError = null;
-      throw error;
-    }
-    return _box.get(key, defaultValue: defaultValue);
-  }
-
-  @override
-  Future<void> put(dynamic key, dynamic value) async {
-    final error = nextPutError;
-    if (error != null) {
-      nextPutError = null;
-      throw error;
-    }
-    await _recordFileLengthAfter(_box.put(key, value));
-  }
-
-  @override
-  Future<void> delete(dynamic key) {
-    final deleted = _recordFileLengthAfter(_box.delete(key));
-    onDeleteQueued?.call();
-    return deleted;
-  }
-
-  @override
-  Future<void> close() => _box.close();
-}
-
-class _InterposedHive extends Fake implements HiveInterface {
-  final _InterposedBox _box;
-
-  _InterposedHive(this._box);
-
-  @override
-  LazyBox<E> lazyBox<E>(String name) => _box as LazyBox<E>;
 }

@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import 'package:at_commons/at_commons.dart';
 import 'package:at_secondary/src/connection/inbound/connected_enrollment.dart';
 import 'package:at_secondary/src/connection/inbound/inbound_connection_metadata.dart';
 import 'package:at_server_spec/at_server_spec.dart';
@@ -125,6 +126,23 @@ class InboundConnectionPool {
     _connections.clear();
     _checkWarningStatesOnRemove();
     return true;
+  }
+
+  /// Closes, and removes from the pool, every connection whose `from:` named
+  /// one of [atSigns], whether or not `pol` followed. A connection that has
+  /// logged in as this atServer's own atSign is kept.
+  void closeConnectionsFrom(Set<Atsign> atSigns) {
+    for (final InboundConnection connection in _connections.toList()) {
+      final metaData = connection.metaData as InboundConnectionMetadata;
+      if (metaData.isAuthenticated ||
+          !atSigns.contains(metaData.fromAtSign)) {
+        continue;
+      }
+      logger.info('Closing a connection from ${metaData.fromAtSign},'
+          ' which $serverAtSign has blocked');
+      connection.close();
+      remove(connection);
+    }
   }
 
   UnmodifiableListView<InboundConnection> getConnections() {

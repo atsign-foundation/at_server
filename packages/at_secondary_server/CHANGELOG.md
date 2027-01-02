@@ -8,6 +8,9 @@
 - ⚠️ BREAKING: a command answered with AT0401 now closes the connection, as a
   failed `pkam:` or `cram:` already did. A verb that needs a login, sent on a
   connection without one, is refused with AT0401 before its syntax is read.
+- fix: `lookup:` and `llookup:` answer AT0015 for a record whose ttl has
+  passed. Until the atServer removed such a record, they used to answer
+  `data:null`, or its value to the owner's `lookup:`.
 - fix: `enroll:listns` and `enroll:infons` on a connection that has logged in
   without an enrollment answer AT0009, not AT0401.
 - fix: the atServer reads every command with one parser, written from
@@ -48,12 +51,17 @@
   seconds in all and 10 seconds of silence; `from:` and `pol` had 10 and 3.
 - fix: `monitor` on a logged-in connection that carries no enrollment id answers
   AT0009; the connection stays open.
+- fix: a connection in monitor mode is closed, and nothing is written to it,
+  when a notification or the stats frame is due and the enrollment whose id
+  it carries is no longer approved.
 - fix: monitoring clients hear of a batch's writes as soon as the batch is
   answered, not at the next stats interval. A refused write no longer
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
 - feat: `stats:11` counts refused notifications under `refused`.
+- fix: `config:block:add` now closes the connections the blocked atSign's
+  atServer holds to this atServer, so a block takes effect at once.
 
 # 3.23.0
 - ⚠️ BREAKING: the `notify:all` verb is retired. An atServer refuses it with
