@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:at_commons/at_commons.dart';
 import 'package:at_persistence_secondary_server/at_persistence_secondary_server.dart';
+import 'package:at_persistence_secondary_server/src/impl/expectation.dart';
 import 'package:at_utils/at_logger.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -18,7 +19,7 @@ import 'sqlite_query_translator.dart';
 /// in-memory cache, and lighting up the SQL-only capabilities
 /// (`supportsSnapshots` / `supportsPathQueries` / true transactions).
 class SqliteAtKeyValueStore
-    implements AtKeyValueStore<String, AtData, AtMetaData?> {
+    implements AtKeyValueStore<String, AtData, AtMetaData?>, ConditionalPut {
   final SqliteDatabase _db;
   final _logger = AtSignLogger('SqliteAtKeyValueStore');
 
@@ -106,6 +107,22 @@ class SqliteAtKeyValueStore
     });
     _changes.add(KeyUpdated(k));
     return result;
+  }
+
+  @override
+  Future<int?> putExpecting(String key, AtData value,
+      {required int? version,
+      bool skipCommit = false,
+      AtAssertedTimestamps? assertedTimestamps}) async {
+    final k = _validateAndNormalize(key);
+    // NOTE no await between this read and the write.
+    final stored = _getSync(k);
+    final now = DateTime.timestamp();
+    if (!expectationHolds(stored, version: version, now: now)) {
+      throw const RecordNotAsExpected();
+    }
+    return (liveRecordStored(stored, now: now) ? put : create)(key, value,
+        skipCommit: skipCommit, assertedTimestamps: assertedTimestamps);
   }
 
   @override
