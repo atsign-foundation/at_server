@@ -44,7 +44,7 @@ class NotifyStatusVerbHandler extends AbstractVerbHandler {
         await super.isAuthorized(inboundConnectionMetadata, atKey: atKey!);
     if (!isAuthorized) {
       throw UnAuthorizedException(
-          'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to fetch notify key: $atKey');
+          'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to read the status of notification $notificationId');
     }
     if (atNotification.isExpired()) {
       status = NotificationStatus.expired;

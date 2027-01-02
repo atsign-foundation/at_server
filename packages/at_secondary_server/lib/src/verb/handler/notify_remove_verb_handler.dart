@@ -44,7 +44,7 @@ class NotifyRemoveVerbHandler extends AbstractVerbHandler {
           await super.isAuthorized(inboundConnectionMetadata, atKey: atKey!);
       if (!isAuthorized) {
         throw UnAuthorizedException(
-            'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to remove notify key: $atKey');
+            'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to remove notification $id');
       }
     }
     await notifMgr.remove(id);

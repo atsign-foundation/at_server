@@ -1105,7 +1105,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notify key: @bob:email.buzz$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notification $notificationIdBuzzKey')));
 
       //3. fetching  notification key with no namespace should throw exception
       notifyFetchCommand = 'notify:fetch:$notificationIdKeyNoNamespace';
@@ -1118,7 +1118,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notify key: @bob:location$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notification $notificationIdKeyNoNamespace')));
 
       //1. notify status on wavi notification key should pass
       String notifyStatusCommand = 'notify:status:$notificationIdWaviKey';
@@ -1143,7 +1143,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notify key: @bob:email.buzz$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to read the status of notification $notificationIdBuzzKey')));
 
       //2. notify status on notification key with no namespace should throw exception
       notifyStatusCommand = 'notify:status:$notificationIdKeyNoNamespace';
@@ -1158,7 +1158,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to fetch notify key: @bob:location$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to read the status of notification $notificationIdKeyNoNamespace')));
     });
     test('A test to verify notify remove on a different notification keys',
         () async {
@@ -1253,7 +1253,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to remove notify key: @bob:email.buzz$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to remove notification $notificationIdBuzzKey')));
 
       //3. removing  notification key with no namespace should throw exception
       notifyRemoveCommand = 'notify:remove:$notificationIdKeyNoNamespace';
@@ -1268,7 +1268,7 @@ void main() {
           throwsA(predicate((dynamic e) =>
               e is UnAuthorizedException &&
               e.message ==
-                  'Connection with enrollment ID $newEnrollmentId is not authorized to remove notify key: @bob:location$alice')));
+                  'Connection with enrollment ID $newEnrollmentId is not authorized to remove notification $notificationIdKeyNoNamespace')));
 
       //4. removing  notification key with no namespace with enrollment with * namespace access should pass
       notifyRemoveCommand = 'notify:remove:$notificationIdKeyNoNamespace';

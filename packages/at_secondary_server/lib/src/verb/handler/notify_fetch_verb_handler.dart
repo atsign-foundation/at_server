@@ -47,7 +47,7 @@ class NotifyFetchVerbHandler extends AbstractVerbHandler {
         await super.isAuthorized(inboundConnectionMetadata, atKey: atKey!);
     if (!isAuthorized) {
       throw UnAuthorizedException(
-          'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to fetch notify key: $atKey');
+          'Connection with enrollment ID ${inboundConnectionMetadata.enrollmentId} is not authorized to fetch notification $notificationId');
     }
     response.data = _getJsonEncodedString(atNotification);
   }
