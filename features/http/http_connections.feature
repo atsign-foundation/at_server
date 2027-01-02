@@ -17,6 +17,14 @@ Feature: The atServer bounds the HTTP connections it holds
   at most the connection it concerns, and never stops the atServer. A soft
   restart closes the HTTP connections the atServer held.
 
+  A GET may name the content type of its answer with the query parameter
+  at_ct: one media type, written as RFC 9110 section 8.3.1 has it, with any
+  spaces or tabs around it ignored. The answer carries it, with its charset
+  always utf-8; an answer of metadata alone is always application/json. A GET
+  whose at_ct is anything else, an empty one included, is answered 400 before
+  any record is read, whatever its at_rt. Of two at_ct in one query the last
+  is the one read.
+
   Races: each connection's protocol is fixed by its own TLS handshake, and
   the count of HTTP connections changes only on the atServer's event loop,
   as a connection is handed over and as it closes or upgrades.
@@ -26,7 +34,8 @@ Feature: The atServer bounds the HTTP connections it holds
   connection is held for at most 10 seconds, one whose answer is not sent
   within 30 seconds is closed, and at most connection.http_max_limit (50 by
   default) are held at once; a URI over 1000 characters, or one that does
-  not decode, is answered 400.
+  not decode, is answered 400. An at_ct is checked in time proportional to
+  its length, within those 1000 characters.
   Forgery and impersonation: unchanged. TLS authenticates the atServer, and
   HTTP authenticates no client and serves only public records.
 
@@ -90,6 +99,46 @@ Feature: The atServer bounds the HTTP connections it holds
   Scenario: An HTTP request whose path does not decode is answered 400
     When a client that negotiated http/1.1 sends GET /%ff
     Then it is answered 400
+
+  Scenario Outline: An HTTP request naming a well-formed content type is answered with it
+    When a client that negotiated http/1.1 sends GET /hello?at_ct=<at_ct>
+    Then it is answered 200 with body hello
+    And its Content-Type is <content type>
+
+    Examples:
+      | at_ct                      | content type                             |
+      | image/png                  | image/png; charset=utf-8                 |
+      | application/ld%2Bjson      | application/ld+json; charset=utf-8       |
+      | text/html;%20charset=utf-8 | text/html; charset=utf-8                 |
+      | text/plain;format=flowed   | text/plain; format=flowed; charset=utf-8 |
+      | text/plain;a=%22b%20c%22   | text/plain; a="b c"; charset=utf-8       |
+      | text/plain;a=%22b%5C%22%22 | text/plain; a="b\""; charset=utf-8       |
+      | text/plain;                | text/plain; charset=utf-8                |
+      | text/plain%20              | text/plain; charset=utf-8                |
+
+  Scenario Outline: An HTTP request naming a content type that is not one well-formed media type is answered 400
+    When a client that negotiated http/1.1 sends GET /hello?<query>
+    Then it is answered 400, and no record is read
+
+    Examples:
+      | query                           |
+      | at_ct=                          |
+      | at_ct=x                         |
+      | at_ct=text/plain,text/html      |
+      | at_ct=image/svg+xml             |
+      | at_ct=text/plain;a              |
+      | at_ct=text/plain;a=%22b         |
+      | at_ct=text/pl%00ain             |
+      | at_ct=text/plain%0A             |
+      | at_ct=text/plain%0D             |
+      | at_ct=text/plain;a=%22b%0A%22   |
+      | at_ct=text/plain;a=%22b%0D%22   |
+      | at_ct=text/plain;a=%22%C5%81%22 |
+      | at_rt=meta&at_ct=x              |
+
+  Scenario: An HTTP request naming a content type of many empty parameters that ends outside a media type is answered 400
+    When a client that negotiated http/1.1 sends GET /hello?at_ct=a/a, then ;%20%20%20%20 twelve times, then (
+    Then it is answered 400, and no record is read
 
   Scenario: An HTTP request the atServer cannot answer is answered 500
     Given the atServer fails unexpectedly while answering GET /hello
