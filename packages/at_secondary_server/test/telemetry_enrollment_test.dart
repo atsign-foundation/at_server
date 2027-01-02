@@ -83,7 +83,8 @@ void main() {
     final EnrollParams params = EnrollParams()
       ..appName = 'chat'
       ..deviceName = 'phone-2'
-      ..apkamPublicKey = 'successor apkam public key';
+      ..apkamPublicKey = 'successor apkam public key'
+      ..signingAlgo = 'mldsa65';
     inboundConnection.metaData
       ..isAuthenticated = true
       ..authType = AuthType.apkam

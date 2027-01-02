@@ -99,11 +99,14 @@ void main() {
 
   /// An `enroll:request` over a connection carrying [predecessorId].
   Future<Response> retrofit(String predecessorId,
-      {required String apkamPublicKey, String appName = 'successor'}) async {
+      {required String apkamPublicKey,
+      String? signingAlgo,
+      String appName = 'successor'}) async {
     final EnrollParams ep = EnrollParams()
       ..appName = appName
       ..deviceName = 'device'
-      ..apkamPublicKey = apkamPublicKey;
+      ..apkamPublicKey = apkamPublicKey
+      ..signingAlgo = signingAlgo;
     inboundConnection.metaData
       ..isAuthenticated = true
       ..authType = AuthType.apkam
@@ -194,7 +197,8 @@ void main() {
       expect(EnrollmentManager.cacheInvalidations, writes);
 
       final ok = await retrofit(predecessorId,
-          apkamPublicKey: 'a fresh key for the successor');
+          apkamPublicKey: 'a fresh key for the successor',
+          signingAlgo: 'mldsa65');
       expect(ok.isError, isFalse, reason: ok.errorMessage);
     });
 

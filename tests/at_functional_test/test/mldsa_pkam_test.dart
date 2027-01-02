@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:at_chops/at_chops.dart' show MlDsa65PureDartAlgo;
 import 'package:at_demo_data/at_demo_data.dart';
 import 'package:at_functional_test/conf/config_util.dart';
 import 'package:at_functional_test/connection/outbound_connection_wrapper.dart';
 import 'package:at_functional_test/utils/encryption_util.dart';
+import 'package:at_functional_test/utils/ml_dsa_login.dart';
 import 'package:test/test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -47,29 +47,6 @@ void main() {
     open = [];
   });
 
-  /// Answers a real `from:` challenge with an ML-DSA signature over
-  /// [secretKey], and returns the server's response to `pkam:`.
-  Future<String> authenticateWithMlDsa(String enrollmentId, Uint8List secretKey,
-      {bool tamper = false}) async {
-    OutboundConnectionFactory client = await newConnection();
-    String challenge = (await client.sendRequestToServer(
-            'from:$atSign:clientConfig:${jsonEncode({'version': '3.0.57'})}'))
-        .replaceAll('data:', '')
-        .trim();
-
-    Uint8List signature = await MlDsa65PureDartAlgo()
-        .signBytes(Uint8List.fromList(utf8.encode(challenge)),
-            secretKey: secretKey);
-    if (tamper) {
-      signature = Uint8List.fromList(signature)..[0] ^= 0xff;
-    }
-
-    return (await client.sendRequestToServer(
-            'pkam:signingAlgo:mldsa65:enrollmentId:$enrollmentId:'
-            '${base64Encode(signature)}'))
-        .trim();
-  }
-
   test('an ML-DSA enrollment authenticates over the wire', () async {
     final mlDsa = await MlDsa65PureDartAlgo().generateKeyPair();
 
@@ -97,7 +74,9 @@ void main() {
 
     // The signature is produced here from the generated secret key and
     // verified by the server through its real at_chops dispatch.
-    expect(await authenticateWithMlDsa(enrollmentId, mlDsa.secretKey),
+    expect(
+        await authenticateWithMlDsa(
+            await newConnection(), enrollmentId, mlDsa.secretKey),
         'data:success');
 
     // Control: a tampered signature must be refused. Without it, the success
@@ -106,7 +85,8 @@ void main() {
     // PkamMlDsa65SigningAlgo and failing verification there, so this cannot
     // pass by way of some unrelated error.
     expect(
-        await authenticateWithMlDsa(enrollmentId, mlDsa.secretKey,
+        await authenticateWithMlDsa(
+            await newConnection(), enrollmentId, mlDsa.secretKey,
             tamper: true),
         'error:{"errorCode":"AT0401","errorDescription":"Exception: pkam '
             'authentication failed"}',

@@ -51,12 +51,14 @@ void main() {
   Future<Response> request(
       {required AuthType? authType,
       required String? enrollmentId,
+      String? signingAlgo,
       Map<String, String>? namespaces,
       String? otp}) async {
     final EnrollParams ep = EnrollParams()
       ..appName = 'dispatch-${Uuid().v4()}'
       ..deviceName = 'device'
       ..apkamPublicKey = 'key-${Uuid().v4()}'
+      ..signingAlgo = signingAlgo
       ..encryptedAPKAMSymmetricKey = 'wrapped'
       ..namespaces = namespaces
       ..otp = otp;
@@ -123,7 +125,9 @@ void main() {
       final String predecessor = await approved({'wavi': 'rw'});
 
       final r = await request(
-          authType: AuthType.apkam, enrollmentId: predecessor);
+          authType: AuthType.apkam,
+          enrollmentId: predecessor,
+          signingAlgo: 'mldsa65');
 
       expect(r.isError, isFalse, reason: r.errorMessage);
       final v = await recordOf(r);
@@ -139,7 +143,9 @@ void main() {
       final String predecessor = await approved({'wavi': 'rw', 'buzz': 'r'});
 
       final r = await request(
-          authType: AuthType.pkamLegacy, enrollmentId: predecessor);
+          authType: AuthType.pkamLegacy,
+          enrollmentId: predecessor,
+          signingAlgo: 'mldsa65');
 
       expect(r.isError, isFalse, reason: r.errorMessage);
       final v = await recordOf(r);
@@ -203,7 +209,8 @@ void main() {
         final EnrollParams ep = EnrollParams()
           ..appName = 'shared-${authType.name}'
           ..deviceName = 'device'
-          ..apkamPublicKey = 'key-${Uuid().v4()}';
+          ..apkamPublicKey = 'key-${Uuid().v4()}'
+          ..signingAlgo = 'mldsa65';
         inboundConnection.metaData
           ..isAuthenticated = true
           ..authType = authType

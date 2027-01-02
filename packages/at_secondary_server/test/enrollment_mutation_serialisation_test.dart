@@ -93,6 +93,7 @@ void main() {
       ..appName = appName
       ..deviceName = 'rf-device'
       ..apkamPublicKey = 'apkam public key $appName'
+      ..signingAlgo = 'mldsa65'
       ..apkamKeysExpiryDuration = apkamKeysExpiryDuration
       ..apsk = apsk;
     final r = Response();
