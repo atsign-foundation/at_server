@@ -59,6 +59,12 @@
   announces the previous write again.
 - fix: a `from:` naming another atSign has its certificate checked before
   the block list is read.
+- fix: every answer the atServer writes is one line. A value that holds a line
+  feed or a carriage return is answered whole by the `all:` form; the plain
+  form of `lookup:`, `llookup:` and `plookup:`, and a `scan:` of another
+  atSign, answer AT0011.
+- fix: `enroll:request`, `enroll:update` and `enroll:link` refuse an
+  `apskLegacy` that is not one line with AT0022.
 - feat: `stats:11` counts refused notifications under `refused`.
 - fix: `config:block:add` now closes the connections the blocked atSign's
   atServer holds to this atServer, so a block takes effect at once.

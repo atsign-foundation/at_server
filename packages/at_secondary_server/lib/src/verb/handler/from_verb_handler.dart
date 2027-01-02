@@ -114,7 +114,7 @@ class FromVerbHandler extends AbstractVerbHandler {
       ..errorMessage = anotherAtSignRefusal;
     await responseManager
         .getResponseHandler(getVerb())
-        .process(atConnection, response);
+        .process(atConnection, response, getVerb());
     await atConnection.close();
   }
 

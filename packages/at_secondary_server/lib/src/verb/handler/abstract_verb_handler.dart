@@ -74,7 +74,7 @@ abstract class AbstractVerbHandler implements VerbHandler {
     try {
       await responseManager
           .getResponseHandler(getVerb())
-          .process(atConnection, response);
+          .process(atConnection, response, getVerb());
     } finally {
       if (thenClose) {
         await atConnection.close();
