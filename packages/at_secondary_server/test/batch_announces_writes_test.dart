@@ -64,10 +64,12 @@ void main() {
               frame
       ];
 
-  /// Sends [commands] as one batch and returns each entry's response.
-  Future<List<dynamic>> batch(_Client from, List<String> commands) async {
+  /// Sends [commands] as one batch, [flag] before its list, and returns each
+  /// entry's response.
+  Future<List<dynamic>> batch(_Client from, List<String> commands,
+      {String flag = ''}) async {
     await send(
-        'batch:${jsonEncode([
+        'batch:$flag${jsonEncode([
               for (final (int i, String command) in commands.indexed)
                 {'id': i + 1, 'command': command}
             ])}',
@@ -131,6 +133,31 @@ void main() {
     expect(responses.last, containsPair('data', '-1'));
     expect(frames(), hasLength(1));
     expect(frames().single['value'], responses.first['data']);
+  });
+
+  test(
+      'Given a batch sent with abortOnFailure whose second write fails, when it'
+      ' is answered, then one frame carries the commit id of the first',
+      () async {
+    final _Client writer = client();
+    await send('update:immutable:true:public:fixed$alice 1', writer);
+    wire.clear();
+
+    final List<dynamic> responses = await batch(
+        writer,
+        [
+          'update:public:phone$alice 1',
+          'update:public:fixed$alice 2',
+          'update:public:email$alice 3',
+        ],
+        flag: 'abortOnFailure:');
+
+    expect(responses[1], contains('error_code'));
+    expect(responses[2], isNull, reason: 'the third write is skipped');
+    expect(frames(), hasLength(1));
+    expect(frames().single['value'], responses.first['data']);
+    expect(frames().single['value'],
+        '${atCommitLog.lastCommittedSequenceNumber()}');
   });
 
   test('A batch that writes nothing is not announced', () async {

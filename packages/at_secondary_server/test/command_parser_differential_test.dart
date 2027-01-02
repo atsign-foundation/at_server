@@ -54,6 +54,12 @@ const Map<CommandVerb, Set<String>> groupsThatAreNotFields = {
   },
 };
 
+/// The fields of the grammar that are not groups of a verb's pattern, which
+/// matches their text as part of another group.
+const Map<CommandVerb, Set<String>> fieldsThatAreNotGroups = {
+  CommandVerb.batch: {'abortOnFailure'},
+};
+
 /// The fields that hold a word the grammar gives the spelling of.
 const Set<String> spelledFields = {
   'ccd', 'isBinary', 'isEncrypted', 'immutable', 'signingAlgo', 'force', //
@@ -463,6 +469,14 @@ final List<Expected> expected = [
           isNamespaceListing(it.parser) &&
           it.pattern!['force'] != null),
   Expected(
+      'abortOnFailure is read apart from the list of a batch:',
+      'batch:abortOnFailure:[1]',
+      const {CommandVerb.batch},
+      (it) =>
+          it.readOtherwise &&
+          it.parser!['abortOnFailure'] != null &&
+          it.pattern!['json']!.endsWith(':${it.parser!['json']}')),
+  Expected(
       'white space before the JSON of an enroll: is not a namespace',
       'enroll:list: {}',
       const {CommandVerb.enroll},
@@ -658,7 +672,14 @@ const List<(int, String, List<String>)> tokens = [
       ':', 'from', '-1', '5', 'limit', 'skipDeletesUntil', 'v', ' ', '-', //
     ]
   ),
-  (4, 'batch:', [':', 'v', ' ', '[1]', '[', ']', '{}']),
+  (
+    4,
+    'batch:',
+    [
+      ':', 'v', ' ', '[1]', '[', ']', '{}', 'abortOnFailure', //
+      'ABORTONFAILURE',
+    ]
+  ),
   (
     5,
     'enroll:',
@@ -1074,8 +1095,12 @@ void main() {
             in RegExp(r'\(\?<(\w+)>').allMatches(specification.syntax()))
           match[1]!
       };
-      expect(verb.fieldNames.toSet(),
-          groups.difference(groupsThatAreNotFields[verb] ?? const {}),
+      expect(
+          verb.fieldNames.toSet(),
+          {
+            ...groups.difference(groupsThatAreNotFields[verb] ?? const {}),
+            ...?fieldsThatAreNotGroups[verb],
+          },
           reason: verb.name);
     }
   });

@@ -9,7 +9,8 @@ Feature: A batch carries only lookup, llookup, plookup, notify, update and delet
   by its position, runs none of it, and keeps the connection open, still
   authenticated as it was. A batch it accepts runs its commands in order,
   each authorized as it would be on its own; one that fails is answered with
-  its own error, and the others still run.
+  its own error, and the others still run, unless the batch was sent with
+  abortOnFailure (batch_abort_on_failure.feature).
 
   Races: the check reads only the batch's own entries, before any of them
   runs.

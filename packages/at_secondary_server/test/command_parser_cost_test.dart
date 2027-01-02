@@ -61,6 +61,7 @@ final Map<String, String Function(int)> shapes = {
   'update:json: a document': (n) => 'update:json:{${letters(n)}',
   'notify: a value': (n) => 'notify:@bob:phone@alice:${letters(n)}',
   'batch: a list': (n) => 'batch:[${letters(n)}',
+  'batch:abortOnFailure: a list': (n) => 'batch:abortOnFailure:[${letters(n)}',
   'enroll: JSON': (n) => 'enroll:request:{${letters(n)}',
   'from: a clientConfig': (n) => 'from:@alice:clientConfig:{${letters(n)}',
 };

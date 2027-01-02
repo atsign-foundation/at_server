@@ -25,6 +25,10 @@ typedef _Change = ({ChangeVerbHandler handler, Response response});
 /// Handles `batch:`: checks every entry is a command a batch may carry, then
 /// runs them in order, answering each in the batch's response. The last change
 /// a batch commits is announced to monitors after that response is written.
+///
+/// With `abortOnFailure`, each entry after the first that fails is answered as
+/// skipped and its command is not run. An entry fails when its answer carries
+/// an error code.
 class BatchVerbHandler extends AbstractVerbHandler {
   static Batch batch = Batch();
   final VerbHandlerManager verbHandlerManager;
@@ -58,6 +62,7 @@ class BatchVerbHandler extends AbstractVerbHandler {
       HashMap<String, String?> verbParams,
       InboundConnection atConnection) async {
     var batchCommand = verbParams['json']!;
+    final bool abortOnFailure = verbParams['abortOnFailure'] != null;
     final List<Object?> batchJson;
     try {
       batchJson = jsonDecode(batchCommand);
@@ -77,31 +82,40 @@ class BatchVerbHandler extends AbstractVerbHandler {
     }
     var batchResponses = <BatchResponse>[];
     _Change? lastChange;
+    bool stopped = false;
     for (final _Entry entry in entries) {
-      try {
-        var response =
-            await entry.handler.processInternal(entry.command, atConnection);
-        var batchResponse = BatchResponse(entry.id, response);
-        batchResponses.add(batchResponse);
-        // NOTE a write with no commit answers -1 and has nothing for a monitor
-        // to sync.
-        if (entry.handler case final ChangeVerbHandler handler
-            when handler.isChange(response) && response.data != '-1') {
-          lastChange = (handler: handler, response: response);
-        }
-      } on Exception catch (e) {
-        logger.info('Entry ${entry.id} of a batch on session'
-            ' ${atConnection.metaData.sessionID}: ${sanitiseForLogging('$e')}');
-        batchResponses.add(BatchResponse(entry.id, _failed(e)));
-      } on Error catch (e, st) {
-        logger.severe('${sanitiseForLogging('$e')} running entry ${entry.id}'
-            ' of a batch on session ${atConnection.metaData.sessionID}\n$st');
-        batchResponses
-            .add(BatchResponse(entry.id, _failed(InternalServerError('$e'))));
+      if (stopped) {
+        batchResponses.add(BatchResponse.skipped(entry.id));
+        continue;
+      }
+      final Response answer = await _answerTo(entry, atConnection);
+      stopped = abortOnFailure && answer.errorCode != null;
+      batchResponses.add(BatchResponse(entry.id, answer));
+      // NOTE a write with no commit answers -1 and has nothing for a monitor
+      // to sync.
+      if (entry.handler case final ChangeVerbHandler handler
+          when handler.isChange(answer) && answer.data != '-1') {
+        lastChange = (handler: handler, response: answer);
       }
     }
     response.data = jsonEncode(batchResponses);
     _lastChanges[response] = lastChange;
+  }
+
+  /// The answer to [entry]: its handler's, or the error its command threw.
+  Future<Response> _answerTo(
+      _Entry entry, InboundConnection atConnection) async {
+    try {
+      return await entry.handler.processInternal(entry.command, atConnection);
+    } on Exception catch (e) {
+      logger.info('Entry ${entry.id} of a batch on session'
+          ' ${atConnection.metaData.sessionID}: ${sanitiseForLogging('$e')}');
+      return _failed(e);
+    } on Error catch (e, st) {
+      logger.severe('${sanitiseForLogging('$e')} running entry ${entry.id}'
+          ' of a batch on session ${atConnection.metaData.sessionID}\n$st');
+      return _failed(InternalServerError('$e'));
+    }
   }
 
   /// Writes the batch's answer, then announces the last change it committed.

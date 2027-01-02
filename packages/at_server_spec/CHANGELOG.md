@@ -14,6 +14,7 @@
   dartdoc describes `eAtn` and `eph`.
 - docs: the `Notify` dartdoc says `messageType:text` is refused, and that
   `info` lists `notify.text` as Retired.
+- docs: the `Batch` verb documents the `abortOnFailure` flag.
 - build: `at_commons` to `^5.24.0`, which lists `enroll:infons`, `otp:list`
   and `otp:delete`, and defines `eAtn`, `eph` and the `info` features. The
   `Enroll` verb takes its syntax from at_commons unchanged again; the local
